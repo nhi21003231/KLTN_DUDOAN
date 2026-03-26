@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+*.pyo
+
+# Virtualenv
+.venv/
+venv/
+
+# Env files
+.env
+.env.*
+
+# macOS
+.DS_Store
+
+# VS Code
+.vscode/
+
+# Runtime uploads (avatars, batch results)
+uploads/
+
+# Logs
+*.log
+
+# Optional: if you don't want to commit trained model bundles
+# models/xgb_splits/*.pkl
+# models/xgb_splits/*.joblib

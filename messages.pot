@@ -1,0 +1,2064 @@
+# Translations template for PROJECT.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the PROJECT project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: PROJECT VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-01-10 23:05+0700\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.17.0\n"
+
+#: app.py:559 templates/change_password.html:245
+msgid "Mật khẩu mới phải có độ dài tối thiểu 8 ký tự."
+msgstr ""
+
+#: app.py:561 templates/change_password.html:246
+msgid "Mật khẩu mới phải có ít nhất 1 chữ thường."
+msgstr ""
+
+#: app.py:563 templates/change_password.html:247
+msgid "Mật khẩu mới phải có ít nhất 1 chữ hoa."
+msgstr ""
+
+#: app.py:565 templates/change_password.html:248
+msgid "Mật khẩu mới phải có ít nhất 1 chữ số."
+msgstr ""
+
+#: app.py:567 templates/change_password.html:249
+msgid "Mật khẩu mới phải có ít nhất 1 ký tự đặc biệt."
+msgstr ""
+
+#: app.py:1518 app.py:1703
+msgid "MSSV không được để trống"
+msgstr ""
+
+#: app.py:1520
+msgid "Đăng ký thành công"
+msgstr ""
+
+#: app.py:1527 app.py:1563
+msgid "Vui lòng nhập đầy đủ tài khoản và mật khẩu"
+msgstr ""
+
+#: app.py:1534 app.py:1540 app.py:1568 app.py:1574
+msgid "Sai tài khoản hoặc mật khẩu"
+msgstr ""
+
+#: app.py:1538
+msgid ""
+"Tài khoản này không phải sinh viên. Vui lòng dùng đăng nhập dành cho Quản"
+" trị viên - Giảng viên."
+msgstr ""
+
+#: app.py:1542
+msgid "Không kết nối được MySQL. Vui lòng kiểm tra XAMPP/MySQL."
+msgstr ""
+
+#: app.py:1572
+msgid "Tài khoản này là sinh viên. Vui lòng dùng trang đăng nhập sinh viên."
+msgstr ""
+
+#: app.py:1585 app.py:1692 app.py:3539
+#, python-format
+msgid "Lỗi server: %(error)s"
+msgstr ""
+
+#: app.py:1607
+msgid "Vui lòng đăng nhập trước"
+msgstr ""
+
+#: app.py:1617 templates/change_password.html:240
+msgid ""
+"Vui lòng nhập đầy đủ mật khẩu hiện tại, mật khẩu mới và xác nhận mật khẩu"
+" mới."
+msgstr ""
+
+#: app.py:1623 templates/change_password.html:259
+msgid "Mật khẩu xác nhận không khớp"
+msgstr ""
+
+#: app.py:1638
+msgid "Không tìm thấy tài khoản"
+msgstr ""
+
+#: app.py:1641
+msgid "Mật khẩu hiện tại không đúng"
+msgstr ""
+
+#: app.py:1649 app.py:1650
+#, python-format
+msgid "Lỗi đổi mật khẩu: %(error)s"
+msgstr ""
+
+#: app.py:1653 app.py:1654
+msgid "Đổi mật khẩu thành công"
+msgstr ""
+
+#: app.py:1662 app.py:3411
+msgid "Không tìm thấy sinh viên"
+msgstr ""
+
+#: app.py:1668
+msgid "Không được phép cập nhật điểm mới"
+msgstr ""
+
+#: app.py:1677 app.py:1708
+msgid "Không tìm thấy sinh viên với MSSV này"
+msgstr ""
+
+#: app.py:1746
+msgid "Không có điểm hợp lệ để dự đoán. Lưu ý: KLTN chỉ nhận điểm từ 1.5-4.0."
+msgstr ""
+
+#: app.py:2367 templates/dashboard.html:174 templates/index.html:505
+msgid "Cảnh báo học tập!"
+msgstr ""
+
+#: app.py:2368
+msgid ""
+"Nguy cơ trễ tốt nghiệp của bạn đã tăng so với lần dự đoán trước. Bạn nên "
+"xem chi tiết để có kế hoạch điều chỉnh phù hợp."
+msgstr ""
+
+#: app.py:2370
+#, python-brace-format
+msgid ""
+"Nguy cơ trễ tốt nghiệp của bạn đã tăng so với lần dự đoán trước (thêm "
+"môn: {added_list}). Bạn nên xem chi tiết để có kế hoạch điều chỉnh phù "
+"hợp."
+msgstr ""
+
+#: app.py:2383 templates/dashboard.html:172 templates/index.html:506
+msgid "Bạn đã tiến bộ hơn!"
+msgstr ""
+
+#: app.py:2384
+msgid ""
+"Nguy cơ trễ tốt nghiệp của bạn đã giảm so với lần dự đoán trước. Bạn nên "
+"xem chi tiết để có kế hoạch điều chỉnh phù hợp."
+msgstr ""
+
+#: app.py:2386
+#, python-brace-format
+msgid ""
+"Nguy cơ trễ tốt nghiệp của bạn đã giảm so với lần dự đoán trước (thêm "
+"môn: {added_list}). Bạn nên xem chi tiết để có kế hoạch điều chỉnh phù "
+"hợp."
+msgstr ""
+
+#: app.py:2399 templates/dashboard.html:173 templates/index.html:507
+#: templates/index.html:2878
+msgid "Kết quả ổn định"
+msgstr ""
+
+#: app.py:2400
+msgid ""
+"Nguy cơ trễ tốt nghiệp của bạn không thay đổi so với lần dự đoán trước. "
+"Bạn nên xem chi tiết để có kế hoạch điều chỉnh phù hợp."
+msgstr ""
+
+#: app.py:2402
+#, python-brace-format
+msgid ""
+"Nguy cơ trễ tốt nghiệp của bạn không thay đổi so với lần dự đoán trước "
+"(thêm môn: {added_list}). Bạn nên xem chi tiết để có kế hoạch điều chỉnh "
+"phù hợp."
+msgstr ""
+
+#: app.py:2423
+#, python-brace-format
+msgid ""
+"Cảnh báo: Kết quả dự đoán lần này thấp hơn lần trước (thêm môn: "
+"{added_list}). Hãy cố gắng cải thiện nhé."
+msgstr ""
+
+#: app.py:2427
+msgid ""
+"Cảnh báo: Kết quả dự đoán lần này thấp hơn lần trước. Hãy cố gắng cải "
+"thiện nhé."
+msgstr ""
+
+#: app.py:2432
+#, python-brace-format
+msgid ""
+"Chúc mừng! Kết quả dự đoán lần này tốt hơn lần trước (thêm môn: "
+"{added_list}). Giữ vững và tiếp tục phát huy."
+msgstr ""
+
+#: app.py:2436
+msgid ""
+"Chúc mừng! Kết quả dự đoán lần này tốt hơn lần trước. Giữ vững và tiếp "
+"tục phát huy."
+msgstr ""
+
+#: app.py:2439 app.py:2469
+msgid "Kết quả dự đoán lần này bằng lần trước. Hãy cố gắng cải thiện nhé."
+msgstr ""
+
+#: app.py:2447
+#, python-brace-format
+msgid ""
+"Cảnh báo: Kết quả lần này tệ hơn lần trước ({drop_s} giảm độ tin cậy) sau"
+" khi thêm môn: {added_list}. Hãy xem xét ôn tập để cải thiện."
+msgstr ""
+
+#: app.py:2451
+#, python-brace-format
+msgid ""
+"Cảnh báo: Kết quả lần này tệ hơn lần trước ({drop_s} giảm độ tin cậy). "
+"Hãy xem xét ôn tập để cải thiện."
+msgstr ""
+
+#: app.py:2460
+#, python-brace-format
+msgid ""
+"Chúc mừng! Kết quả lần này tốt hơn lần trước ({inc_s} tăng độ tin cậy) "
+"sau khi thêm môn: {added_list}."
+msgstr ""
+
+#: app.py:2464
+#, python-brace-format
+msgid "Chúc mừng! Kết quả lần này tốt hơn lần trước ({inc_s} tăng độ tin cậy)."
+msgstr ""
+
+#: app.py:2595
+msgid "Vui lòng chọn lớp cho sinh viên."
+msgstr ""
+
+#: app.py:2598
+msgid ""
+"Lớp đã chọn không tồn tại trong danh sách. Vui lòng tạo lớp mới bằng nút "
+"[+]."
+msgstr ""
+
+#: app.py:2602 app.py:2783
+msgid "Vui lòng nhập Họ đệm và Tên cho giảng viên/admin."
+msgstr ""
+
+#: app.py:2628
+msgid "Đã tạo user thành công."
+msgstr ""
+
+#: app.py:2643
+msgid "Không tìm thấy user để xóa"
+msgstr ""
+
+#: app.py:2645
+msgid "Không thể xóa chính tài khoản đang đăng nhập"
+msgstr ""
+
+#: app.py:2671
+msgid "Đã xóa user."
+msgstr ""
+
+#: app.py:2685
+msgid "Không tìm thấy user để reset mật khẩu"
+msgstr ""
+
+#: app.py:2687
+msgid "Không thể reset mật khẩu của chính tài khoản đang đăng nhập"
+msgstr ""
+
+#: app.py:2703
+#, python-format
+msgid "Đã reset mật khẩu user '%(username)s' về 1."
+msgstr ""
+
+#: app.py:2708 app.py:2988
+msgid "Thao tác không hợp lệ."
+msgstr ""
+
+#: app.py:2843
+msgid "Đã cập nhật user."
+msgstr ""
+
+#: app.py:2955
+msgid "Vui lòng nhập username giảng viên."
+msgstr ""
+
+#: app.py:2959
+msgid "Không tìm thấy user theo username này."
+msgstr ""
+
+#: app.py:2961
+msgid "User này không phải giảng viên (role != teacher)."
+msgstr ""
+
+#: app.py:2983
+msgid "Đã cập nhật lớp chủ nhiệm."
+msgstr ""
+
+#: app.py:3069
+msgid "Năm 6"
+msgstr ""
+
+#: app.py:3071
+msgid "Năm 5"
+msgstr ""
+
+#: app.py:3073
+msgid "Năm 4"
+msgstr ""
+
+#: app.py:3075
+msgid "Năm 3"
+msgstr ""
+
+#: app.py:3077
+msgid "Năm 2"
+msgstr ""
+
+#: app.py:3079
+msgid "Năm 1"
+msgstr ""
+
+#: app.py:3101
+msgid "MSSV không tồn tại trong bảng users (role=student). Không thể nhập điểm."
+msgstr ""
+
+#: app.py:3139
+msgid "Đã tạo dòng điểm cho sinh viên và lưu lên MySQL."
+msgstr ""
+
+#: app.py:3141
+msgid "Đã cập nhật điểm lên MySQL."
+msgstr ""
+
+#: app.py:3143
+msgid "Không có thay đổi để lưu."
+msgstr ""
+
+#: app.py:3145
+#, python-format
+msgid "Lỗi lưu điểm: %(error)s"
+msgstr ""
+
+#: app.py:3184
+msgid ""
+"Vui lòng nhập ít nhất một điểm môn học hợp lệ. Lưu ý: KLTN chỉ nhận điểm "
+"từ 1.5-4.0."
+msgstr ""
+
+#: app.py:3271 app.py:3516
+#, python-format
+msgid "Lỗi xử lý: %(error)s"
+msgstr ""
+
+#: app.py:3370
+msgid "Bạn chưa được phân công lớp chủ nhiệm"
+msgstr ""
+
+#: app.py:3404
+msgid "Không có MSSV để dự đoán"
+msgstr ""
+
+#: app.py:3432
+msgid "Không có điểm hợp lệ để dự đoán"
+msgstr ""
+
+#: app.py:3547
+msgid "Không tìm thấy file trong request"
+msgstr ""
+
+#: app.py:3551 app.py:4240
+msgid "Không có file được chọn"
+msgstr ""
+
+#: app.py:3554
+msgid "File phải có định dạng CSV, XLS hoặc XLSX"
+msgstr ""
+
+#: app.py:3563
+#, python-format
+msgid "Lỗi đọc file: %(error)s"
+msgstr ""
+
+#: app.py:3573
+#, python-format
+msgid "File thiếu các cột: %(cols)s"
+msgstr ""
+
+#: app.py:3587 app.py:3589
+#, python-format
+msgid "Sinh viên %(n)s"
+msgstr ""
+
+#: app.py:4073 app.py:4135 app.py:4157 app.py:4234
+msgid "Vui lòng đăng nhập lại."
+msgstr ""
+
+#: app.py:4139
+msgid "Không có quyền truy cập."
+msgstr ""
+
+#: app.py:4161
+msgid "Không có quyền cập nhật."
+msgstr ""
+
+#: app.py:4189
+#, python-format
+msgid "Lỗi lưu thông tin: %(error)s"
+msgstr ""
+
+#: app.py:4237
+msgid "Thiếu trường file avatar"
+msgstr ""
+
+#: app.py:4245
+msgid "Định dạng ảnh không hỗ trợ (png/jpg/jpeg/webp)."
+msgstr ""
+
+#: app.py:4253
+msgid "File rỗng."
+msgstr ""
+
+#: app.py:4255 templates/profile.html:124
+msgid "Ảnh quá lớn (tối đa 2MB)."
+msgstr ""
+
+#: app.py:4278
+#, python-format
+msgid "Lỗi lưu ảnh: %(error)s"
+msgstr ""
+
+#: templates/_lang_switch.html:2 templates/_language_switcher.html:2
+msgid "Chuyển ngôn ngữ"
+msgstr ""
+
+#: templates/_lang_switch.html:5 templates/_lang_switch.html:6
+#: templates/_language_switcher.html:5 templates/_language_switcher.html:6
+msgid "Tiếng Việt"
+msgstr ""
+
+#: templates/_lang_switch.html:11 templates/_lang_switch.html:12
+#: templates/_language_switcher.html:11 templates/_language_switcher.html:12
+msgid "Tiếng Anh"
+msgstr ""
+
+#: templates/admin_homeroom.html:6
+msgid "Admin - Cập nhật lớp chủ nhiệm"
+msgstr ""
+
+#: templates/admin_homeroom.html:15 templates/admin_scores.html:15
+#: templates/admin_user_edit.html:15 templates/admin_users.html:15
+#: templates/batch_dashboard.html:26 templates/batch_detail.html:26
+#: templates/change_password.html:15 templates/dashboard.html:29
+#: templates/history.html:20 templates/history_detail.html:15
+#: templates/history_teacher.html:15 templates/index.html:59
+#: templates/profile.html:15
+msgid "CHỨC NĂNG"
+msgstr ""
+
+#: templates/admin_homeroom.html:16 templates/admin_scores.html:16
+#: templates/admin_user_edit.html:16 templates/admin_users.html:16
+#: templates/batch_dashboard.html:27 templates/batch_detail.html:27
+#: templates/change_password.html:16 templates/dashboard.html:30
+#: templates/history.html:21 templates/history_detail.html:16
+#: templates/history_teacher.html:16 templates/index.html:60
+#: templates/profile.html:16
+msgid "Thu gọn/Mở rộng menu"
+msgstr ""
+
+#: templates/admin_homeroom.html:22 templates/admin_scores.html:22
+#: templates/admin_user_edit.html:22 templates/admin_users.html:22
+msgid "Nhập/Cập nhật điểm"
+msgstr ""
+
+#: templates/admin_homeroom.html:27 templates/admin_scores.html:27
+#: templates/admin_user_edit.html:27 templates/admin_users.html:27
+#: templates/admin_users.html:74
+msgid "Quản lý users"
+msgstr ""
+
+#: templates/admin_homeroom.html:30 templates/admin_scores.html:30
+#: templates/admin_user_edit.html:30 templates/admin_users.html:30
+msgid "Chức năng quản lý users"
+msgstr ""
+
+#: templates/admin_homeroom.html:33 templates/admin_scores.html:33
+#: templates/admin_user_edit.html:33 templates/admin_users.html:33
+#: templates/admin_users.html:108
+msgid "Thêm user"
+msgstr ""
+
+#: templates/admin_homeroom.html:37 templates/admin_scores.html:37
+#: templates/admin_user_edit.html:37 templates/admin_users.html:37
+#: templates/admin_users.html:207
+msgid "Danh sách users"
+msgstr ""
+
+#: templates/admin_homeroom.html:43 templates/admin_homeroom.html:74
+#: templates/admin_scores.html:43 templates/admin_user_edit.html:43
+#: templates/admin_users.html:43
+msgid "Lớp chủ nhiệm"
+msgstr ""
+
+#: templates/admin_homeroom.html:50 templates/admin_homeroom.html:105
+msgid "Cập nhật lớp chủ nhiệm"
+msgstr ""
+
+#: templates/admin_homeroom.html:61 templates/admin_scores.html:61
+#: templates/admin_user_edit.html:61 templates/admin_users.html:61
+#: templates/batch_dashboard.html:76 templates/batch_detail.html:62
+#: templates/change_password.html:42 templates/dashboard.html:58
+#: templates/history.html:49 templates/history_teacher.html:40
+#: templates/index.html:89 templates/profile.html:6 templates/profile.html:44
+msgid "Thông tin cá nhân"
+msgstr ""
+
+#: templates/admin_homeroom.html:62 templates/admin_scores.html:62
+#: templates/admin_user_edit.html:62 templates/admin_users.html:62
+#: templates/batch_dashboard.html:77 templates/batch_detail.html:63
+#: templates/change_password.html:6 templates/change_password.html:43
+#: templates/change_password.html:53 templates/change_password.html:79
+#: templates/dashboard.html:59 templates/history.html:50
+#: templates/history_teacher.html:41 templates/index.html:90
+#: templates/profile.html:45 templates/scores.html:30
+msgid "Đổi mật khẩu"
+msgstr ""
+
+#: templates/admin_homeroom.html:64 templates/admin_scores.html:64
+#: templates/admin_user_edit.html:64 templates/admin_users.html:64
+#: templates/batch_dashboard.html:78 templates/batch_detail.html:64
+#: templates/change_password.html:44 templates/dashboard.html:60
+#: templates/history.html:51 templates/history_teacher.html:42
+#: templates/index.html:91 templates/profile.html:46 templates/scores.html:31
+msgid "Đăng xuất"
+msgstr ""
+
+#: templates/admin_homeroom.html:86
+msgid "Tìm giảng viên"
+msgstr ""
+
+#: templates/admin_homeroom.html:91
+msgid "Username giảng viên"
+msgstr ""
+
+#: templates/admin_homeroom.html:92
+msgid "VD: gv001"
+msgstr ""
+
+#: templates/admin_homeroom.html:96
+msgid "Tìm"
+msgstr ""
+
+#: templates/admin_homeroom.html:111
+msgid "Giảng viên:"
+msgstr ""
+
+#: templates/admin_homeroom.html:116 templates/batch_dashboard.html:129
+#: templates/batch_dashboard.html:346 templates/index.html:526
+#: templates/profile.html:56
+msgid "Họ tên"
+msgstr ""
+
+#: templates/admin_homeroom.html:122 templates/admin_user_edit.html:122
+#: templates/admin_users.html:155 templates/profile.html:73
+msgid "Email"
+msgstr ""
+
+#: templates/admin_homeroom.html:128 templates/admin_user_edit.html:126
+#: templates/admin_users.html:159
+msgid "SĐT"
+msgstr ""
+
+#: templates/admin_homeroom.html:135 templates/admin_homeroom.html:136
+#: templates/admin_user_edit.html:132 templates/admin_users.html:181
+msgid "Chọn lớp chủ nhiệm"
+msgstr ""
+
+#: templates/admin_homeroom.html:145 templates/admin_user_edit.html:141
+#: templates/admin_users.html:189
+msgid "Chưa có lớp trong CSDL."
+msgstr ""
+
+#: templates/admin_homeroom.html:151 templates/admin_user_edit.html:159
+#: templates/admin_users.html:352
+msgid "Lưu"
+msgstr ""
+
+#: templates/admin_scores.html:6
+msgid "Trang Chủ - Quản trị viên"
+msgstr ""
+
+#: templates/admin_scores.html:50 templates/admin_users.html:50
+msgid "Trang Admin"
+msgstr ""
+
+#: templates/admin_scores.html:74
+msgid "Trang Admin - Nhập/Cập nhật điểm"
+msgstr ""
+
+#: templates/admin_scores.html:87
+msgid "Tìm sinh viên"
+msgstr ""
+
+#: templates/admin_scores.html:92 templates/admin_scores.html:122
+#: templates/batch_dashboard.html:130 templates/batch_dashboard.html:347
+#: templates/index.html:527 templates/profile.html:57
+msgid "MSSV"
+msgstr ""
+
+#: templates/admin_scores.html:93
+msgid "Nhập MSSV để tải dữ liệu"
+msgstr ""
+
+#: templates/admin_scores.html:96
+msgid "Tải dữ liệu"
+msgstr ""
+
+#: templates/admin_scores.html:101
+msgid "Đang chỉnh sửa:"
+msgstr ""
+
+#: templates/admin_scores.html:108
+msgid "MSSV này không tồn tại trong bảng"
+msgstr ""
+
+#: templates/admin_scores.html:108
+msgid "(role=student) nên không thể nhập điểm."
+msgstr ""
+
+#: templates/admin_scores.html:116
+msgid "Nhập điểm"
+msgstr ""
+
+#: templates/admin_scores.html:126 templates/admin_user_edit.html:105
+#: templates/admin_user_edit.html:114 templates/admin_users.html:138
+#: templates/admin_users.html:147 templates/profile.html:65
+msgid "Họ đệm"
+msgstr ""
+
+#: templates/admin_scores.html:127 templates/admin_scores.html:131
+msgid "(không bắt buộc)"
+msgstr ""
+
+#: templates/admin_scores.html:130 templates/admin_user_edit.html:109
+#: templates/admin_user_edit.html:118 templates/admin_users.html:142
+#: templates/admin_users.html:151 templates/profile.html:69
+msgid "Tên"
+msgstr ""
+
+#: templates/admin_scores.html:144
+msgid "(giữ nguyên)"
+msgstr ""
+
+#: templates/admin_scores.html:149
+msgid "Đạt (1)"
+msgstr ""
+
+#: templates/admin_scores.html:149
+msgid "Không đạt (0)"
+msgstr ""
+
+#: templates/admin_scores.html:157
+msgid "(giữ nguyên nếu để trống)"
+msgstr ""
+
+#: templates/admin_scores.html:165 templates/scores.html:29
+msgid "Cập nhật điểm"
+msgstr ""
+
+#: templates/admin_user_edit.html:6
+msgid "Admin - Sửa user"
+msgstr ""
+
+#: templates/admin_user_edit.html:50
+msgid "Sửa user"
+msgstr ""
+
+#: templates/admin_user_edit.html:74
+msgid "Cập nhật user"
+msgstr ""
+
+#: templates/admin_user_edit.html:75
+msgid "ID:"
+msgstr ""
+
+#: templates/admin_user_edit.html:86
+msgid "Thông tin"
+msgstr ""
+
+#: templates/admin_user_edit.html:90 templates/admin_users.html:113
+#: templates/admin_users.html:249
+msgid "Tài khoản"
+msgstr ""
+
+#: templates/admin_user_edit.html:95 templates/admin_users.html:126
+#: templates/admin_users.html:250
+msgid "Role"
+msgstr ""
+
+#: templates/admin_user_edit.html:106 templates/admin_users.html:139
+msgid "VD: Nguyễn Văn"
+msgstr ""
+
+#: templates/admin_user_edit.html:110 templates/admin_users.html:143
+msgid "VD: An"
+msgstr ""
+
+#: templates/admin_user_edit.html:115 templates/admin_users.html:148
+msgid "VD: Trần Văn"
+msgstr ""
+
+#: templates/admin_user_edit.html:119 templates/admin_users.html:152
+msgid "VD: A"
+msgstr ""
+
+#: templates/admin_user_edit.html:123 templates/admin_users.html:156
+msgid "VD: gv1@domain.com"
+msgstr ""
+
+#: templates/admin_user_edit.html:127 templates/admin_users.html:160
+msgid "VD: 0901234567"
+msgstr ""
+
+#: templates/admin_user_edit.html:131 templates/admin_users.html:180
+msgid "Chủ nhiệm lớp"
+msgstr ""
+
+#: templates/admin_user_edit.html:148
+msgid "Reset mật khẩu"
+msgstr ""
+
+#: templates/admin_user_edit.html:150
+msgid "Để trống nếu không đổi"
+msgstr ""
+
+#: templates/admin_user_edit.html:151 templates/admin_users.html:120
+#: templates/change_password.html:58 templates/change_password.html:65
+#: templates/change_password.html:75 templates/login.html:34
+#: templates/login_teacher.html:28
+msgid "Hiện/ẩn mật khẩu"
+msgstr ""
+
+#: templates/admin_user_edit.html:158 templates/admin_users.html:351
+#: templates/profile.html:93
+msgid "Hủy"
+msgstr ""
+
+#: templates/admin_users.html:6
+msgid "Admin - Quản lý users"
+msgstr ""
+
+#: templates/admin_users.html:114
+msgid "VD: Admin/gv001/21001234"
+msgstr ""
+
+#: templates/admin_users.html:117 templates/login.html:31
+#: templates/login_teacher.html:25 templates/login_teacher.html:27
+msgid "Mật khẩu"
+msgstr ""
+
+#: templates/admin_users.html:119 templates/login.html:33
+msgid "Nhập mật khẩu"
+msgstr ""
+
+#: templates/admin_users.html:128
+msgid "Sinh viên"
+msgstr ""
+
+#: templates/admin_users.html:129
+msgid "Giảng viên"
+msgstr ""
+
+#: templates/admin_users.html:134
+msgid "Tạo user"
+msgstr ""
+
+#: templates/admin_users.html:164 templates/batch_dashboard.html:131
+#: templates/batch_dashboard.html:348 templates/index.html:546
+msgid "Lớp"
+msgstr ""
+
+#: templates/admin_users.html:166
+msgid "Chọn lớp"
+msgstr ""
+
+#: templates/admin_users.html:167 templates/index.html:374
+#: templates/index.html:518
+msgid "-- Chọn lớp --"
+msgstr ""
+
+#: templates/admin_users.html:172 templates/admin_users.html:341
+msgid "Tạo lớp mới"
+msgstr ""
+
+#: templates/admin_users.html:195
+msgid "Ngành"
+msgstr ""
+
+#: templates/admin_users.html:196
+msgid "VD: Hệ thống thông tin"
+msgstr ""
+
+#: templates/admin_users.html:196 templates/index.html:160
+#: templates/index.html:161
+msgid "Hệ thống Thông tin"
+msgstr ""
+
+#: templates/admin_users.html:210 templates/batch_dashboard.html:144
+#: templates/batch_dashboard.html:154
+msgid "Hiển thị"
+msgstr ""
+
+#: templates/admin_users.html:211 templates/batch_dashboard.html:148
+msgid "Trang"
+msgstr ""
+
+#: templates/admin_users.html:217
+msgid "Lọc theo quyền"
+msgstr ""
+
+#: templates/admin_users.html:219
+msgid "Tất cả"
+msgstr ""
+
+#: templates/admin_users.html:228
+msgid "Áp dụng"
+msgstr ""
+
+#: templates/admin_users.html:236
+msgid "Tìm tài khoản..."
+msgstr ""
+
+#: templates/admin_users.html:237
+msgid "Tìm kiếm"
+msgstr ""
+
+#: templates/admin_users.html:251
+msgid "Thao tác"
+msgstr ""
+
+#: templates/admin_users.html:270
+msgid "Reset mật khẩu user này về 1?"
+msgstr ""
+
+#: templates/admin_users.html:273
+msgid "Reset mật khẩu về 1"
+msgstr ""
+
+#: templates/admin_users.html:274
+msgid "Đặt lại mật khẩu"
+msgstr ""
+
+#: templates/admin_users.html:278
+msgid "Sửa"
+msgstr ""
+
+#: templates/admin_users.html:280
+msgid "Xóa user này?"
+msgstr ""
+
+#: templates/admin_users.html:284
+msgid "Xóa"
+msgstr ""
+
+#: templates/admin_users.html:291
+msgid "Chưa có user nào."
+msgstr ""
+
+#: templates/admin_users.html:342 templates/index.html:567
+#: templates/index.html:2881 templates/index.html:2894
+msgid "Đóng"
+msgstr ""
+
+#: templates/admin_users.html:345
+msgid "Tên lớp"
+msgstr ""
+
+#: templates/admin_users.html:346
+msgid "VD: DHHTTT17A"
+msgstr ""
+
+#: templates/admin_users.html:361
+msgid "Vui lòng nhập tên lớp."
+msgstr ""
+
+#: templates/admin_users.html:362
+msgid "Không tạo được lớp."
+msgstr ""
+
+#: templates/batch_dashboard.html:7
+msgid "Dashboard kết quả dự đoán hàng loạt"
+msgstr ""
+
+#: templates/batch_dashboard.html:33 templates/batch_detail.html:33
+#: templates/change_password.html:22 templates/dashboard.html:36
+#: templates/history.html:27 templates/history_detail.html:22
+#: templates/history_teacher.html:22 templates/index.html:66
+#: templates/profile.html:22
+msgid "Trang chủ"
+msgstr ""
+
+#: templates/batch_dashboard.html:37 templates/batch_detail.html:37
+msgid "Dashboard hàng loạt"
+msgstr ""
+
+#: templates/batch_dashboard.html:41 templates/batch_detail.html:41
+msgid "Lịch sử (SV)"
+msgstr ""
+
+#: templates/batch_dashboard.html:48 templates/batch_detail.html:48
+msgid "Hệ thống cảnh báo sớm"
+msgstr ""
+
+#: templates/batch_dashboard.html:53
+msgid "Tải về file kết quả"
+msgstr ""
+
+#: templates/batch_dashboard.html:58
+msgid "Tải Excel (.xlsx)"
+msgstr ""
+
+#: templates/batch_dashboard.html:63
+msgid "Tải PDF"
+msgstr ""
+
+#: templates/batch_dashboard.html:81 templates/batch_detail.html:67
+#: templates/dashboard.html:63 templates/index.html:95
+msgid "Đăng nhập"
+msgstr ""
+
+#: templates/batch_dashboard.html:91
+msgid "Cảnh báo"
+msgstr ""
+
+#: templates/batch_dashboard.html:93
+msgid "Kết quả hàng loạt:"
+msgstr ""
+
+#: templates/batch_dashboard.html:93
+msgid "sinh viên có nguy cơ trễ tốt nghiệp, cần can thiệp sớm."
+msgstr ""
+
+#: templates/batch_dashboard.html:96 templates/batch_detail.html:87
+#: templates/index.html:142
+msgid "Lớp:"
+msgstr ""
+
+#: templates/batch_dashboard.html:106
+msgid "Tổng quan"
+msgstr ""
+
+#: templates/batch_dashboard.html:110
+msgid "Cảnh báo cao"
+msgstr ""
+
+#: templates/batch_dashboard.html:111 templates/batch_dashboard.html:132
+msgid "Nguy cơ"
+msgstr ""
+
+#: templates/batch_dashboard.html:112
+msgid "An toàn"
+msgstr ""
+
+#: templates/batch_dashboard.html:114
+msgid "Lỗi"
+msgstr ""
+
+#: templates/batch_dashboard.html:122
+msgid "Danh sách sinh viên cần can thiệp sớm"
+msgstr ""
+
+#: templates/batch_dashboard.html:137
+msgid "Đang tải dữ liệu..."
+msgstr ""
+
+#: templates/batch_dashboard.html:144
+msgid "sinh viên / trang — Tổng"
+msgstr ""
+
+#: templates/batch_dashboard.html:144 templates/batch_dashboard.html:154
+msgid "sinh viên"
+msgstr ""
+
+#: templates/batch_dashboard.html:147
+msgid "Trang trước"
+msgstr ""
+
+#: templates/batch_dashboard.html:150
+msgid "Trang sau"
+msgstr ""
+
+#: templates/batch_dashboard.html:163
+msgid "Nguyên nhân cảnh báo cao"
+msgstr ""
+
+#: templates/batch_dashboard.html:169
+msgid "Thiếu môn bắt buộc:"
+msgstr ""
+
+#: templates/batch_dashboard.html:170
+msgid "Chưa đạt TOEIC:"
+msgstr ""
+
+#: templates/batch_dashboard.html:171
+msgid "GPA thấp:"
+msgstr ""
+
+#: templates/batch_dashboard.html:178
+msgid ""
+"Tổng hợp theo nhóm sinh viên có nguy cơ cao (hoặc toàn bộ nếu không có "
+"nhóm cao)."
+msgstr ""
+
+#: templates/batch_dashboard.html:336 templates/index.html:558
+msgid "Thiếu thư viện XLSX để xuất Excel."
+msgstr ""
+
+#: templates/batch_dashboard.html:337 templates/index.html:559
+msgid "Thiếu thư viện PDF để xuất file."
+msgstr ""
+
+#: templates/batch_dashboard.html:338
+msgid "Không lấy được dữ liệu đầy đủ để xuất."
+msgstr ""
+
+#: templates/batch_dashboard.html:339 templates/index.html:560
+msgid "Không có dữ liệu để xuất"
+msgstr ""
+
+#: templates/batch_dashboard.html:340
+msgid "HỆ THỐNG CẢNH BÁO SỚM"
+msgstr ""
+
+#: templates/batch_dashboard.html:341 templates/index.html:544
+msgid "Ngành Hệ thống Thông tin – Trường ĐH Công Nghiệp TP.HCM"
+msgstr ""
+
+#: templates/batch_dashboard.html:342 templates/index.html:447
+#: templates/index.html:545
+msgid "Kết quả dự đoán hàng loạt"
+msgstr ""
+
+#: templates/batch_dashboard.html:343
+#, python-brace-format
+msgid "Kết quả dự đoán hàng loạt - Lớp {class}"
+msgstr ""
+
+#: templates/batch_dashboard.html:344 templates/index.html:547
+msgid "Ngày xuất:"
+msgstr ""
+
+#: templates/batch_dashboard.html:345 templates/index.html:525
+msgid "STT"
+msgstr ""
+
+#: templates/batch_dashboard.html:349
+#, python-format
+msgid "Nguy cơ trễ (%%)"
+msgstr ""
+
+#: templates/batch_dashboard.html:350
+#, python-format
+msgid "Nguy cơ (%%)"
+msgstr ""
+
+#: templates/batch_dashboard.html:351
+msgid "Mức cảnh báo"
+msgstr ""
+
+#: templates/batch_dashboard.html:352 templates/index.html:333
+#: templates/index.html:551
+msgid "Kết quả dự đoán"
+msgstr ""
+
+#: templates/batch_dashboard.html:353
+msgid "Kết quả"
+msgstr ""
+
+#: templates/batch_dashboard.html:354 templates/index.html:553
+msgid "TỔNG KẾT DỰ ĐOÁN"
+msgstr ""
+
+#: templates/batch_dashboard.html:355 templates/index.html:554
+msgid "Tổng số sinh viên:"
+msgstr ""
+
+#: templates/batch_dashboard.html:356 templates/index.html:555
+msgid "Đủ điều kiện tốt nghiệp:"
+msgstr ""
+
+#: templates/batch_dashboard.html:357 templates/index.html:556
+msgid "Nguy cơ trễ hạn:"
+msgstr ""
+
+#: templates/batch_dashboard.html:358 templates/index.html:557
+msgid "Không đủ điều kiện:"
+msgstr ""
+
+#: templates/batch_dashboard.html:359
+msgid "Không có dữ liệu."
+msgstr ""
+
+#: templates/batch_dashboard.html:360 templates/batch_detail.html:81
+#: templates/dashboard.html:191
+msgid "Chi tiết"
+msgstr ""
+
+#: templates/batch_dashboard.html:361 templates/dashboard.html:187
+#: templates/history.html:425
+msgid "Cao"
+msgstr ""
+
+#: templates/batch_dashboard.html:362 templates/dashboard.html:181
+#: templates/dashboard.html:188 templates/history.html:419
+#: templates/history.html:426 templates/index.html:578
+msgid "Trung bình"
+msgstr ""
+
+#: templates/batch_dashboard.html:363 templates/dashboard.html:189
+#: templates/history.html:427
+msgid "Thấp"
+msgstr ""
+
+#: templates/batch_dashboard.html:364 templates/index.html:579
+msgid "Tốt nghiệp - Giỏi"
+msgstr ""
+
+#: templates/batch_dashboard.html:365 templates/index.html:580
+msgid "Tốt nghiệp - Khá"
+msgstr ""
+
+#: templates/batch_dashboard.html:366 templates/index.html:581
+msgid "Tốt nghiệp - Trung bình"
+msgstr ""
+
+#: templates/batch_dashboard.html:367 templates/dashboard.html:183
+#: templates/history.html:156 templates/history.html:195
+#: templates/history.html:228 templates/history.html:421
+#: templates/history_detail.html:80 templates/index.html:582
+msgid "Vượt quá thời hạn do không hoàn thành TOEIC"
+msgstr ""
+
+#: templates/batch_dashboard.html:368 templates/dashboard.html:184
+#: templates/history.html:158 templates/history.html:197
+#: templates/history.html:230 templates/history.html:422
+#: templates/history_detail.html:82 templates/index.html:583
+msgid "Vượt quá thời hạn do không hoàn thành môn học"
+msgstr ""
+
+#: templates/batch_dashboard.html:369 templates/dashboard.html:185
+#: templates/history.html:163 templates/history.html:202
+#: templates/history.html:235 templates/history.html:423
+#: templates/history_detail.html:84 templates/index.html:584
+msgid "Đình chỉ"
+msgstr ""
+
+#: templates/batch_dashboard.html:370
+msgid "Chưa tốt nghiệp"
+msgstr ""
+
+#: templates/batch_detail.html:7
+msgid "Chi tiết kết quả dự đoán"
+msgstr ""
+
+#: templates/batch_detail.html:52
+msgid "Quay lại Dashboard"
+msgstr ""
+
+#: templates/batch_detail.html:87
+msgid "MSSV:"
+msgstr ""
+
+#: templates/batch_detail.html:100
+msgid "Nguyên nhân dự đoán"
+msgstr ""
+
+#: templates/batch_detail.html:102
+msgid "Thiếu môn bắt buộc"
+msgstr ""
+
+#: templates/batch_detail.html:106
+msgid "Chưa đạt TOEIC"
+msgstr ""
+
+#: templates/batch_detail.html:110
+msgid "GPA thấp"
+msgstr ""
+
+#: templates/batch_detail.html:114
+msgid "Gợi ý can thiệp sớm"
+msgstr ""
+
+#: templates/batch_detail.html:122 templates/history.html:116
+#: templates/history_detail.html:164 templates/history_teacher.html:59
+#: templates/index.html:533
+msgid "Kết quả phân tích"
+msgstr ""
+
+#: templates/change_password.html:26 templates/dashboard.html:7
+#: templates/dashboard.html:40 templates/dashboard.html:113
+#: templates/history.html:7 templates/history.html:31
+#: templates/history_detail.html:26 templates/index.html:70
+#: templates/profile.html:26
+msgid "Lịch sử dự đoán"
+msgstr ""
+
+#: templates/change_password.html:33 templates/dashboard.html:47
+#: templates/history.html:38 templates/history_detail.html:33
+#: templates/history_teacher.html:29 templates/index.html:78
+#: templates/profile.html:33
+msgid "Dự đoán tốt nghiệp"
+msgstr ""
+
+#: templates/change_password.html:55
+msgid "Mật khẩu hiện tại"
+msgstr ""
+
+#: templates/change_password.html:57
+msgid "Nhập mật khẩu hiện tại"
+msgstr ""
+
+#: templates/change_password.html:62
+msgid "Mật khẩu mới"
+msgstr ""
+
+#: templates/change_password.html:64
+msgid "Nhập mật khẩu mới"
+msgstr ""
+
+#: templates/change_password.html:70
+msgid ""
+"Mật khẩu tối thiểu 8 ký tự, gồm: 1 chữ thường, 1 chữ hoa, 1 số, 1 ký tự "
+"đặc biệt."
+msgstr ""
+
+#: templates/change_password.html:72
+msgid "Xác nhận mật khẩu mới"
+msgstr ""
+
+#: templates/change_password.html:74
+msgid "Nhập lại mật khẩu mới"
+msgstr ""
+
+#: templates/change_password.html:85
+msgid "Quay lại"
+msgstr ""
+
+#: templates/dashboard.html:69 templates/history.html:62
+msgid "Bảng điều khiển sinh viên"
+msgstr ""
+
+#: templates/dashboard.html:75 templates/history.html:68
+msgid "Cảnh báo học tập"
+msgstr ""
+
+#: templates/dashboard.html:76 templates/history.html:69
+msgid "Chưa có dữ liệu cảnh báo."
+msgstr ""
+
+#: templates/dashboard.html:91
+msgid "Nguy cơ tốt nghiệp của bạn"
+msgstr ""
+
+#: templates/dashboard.html:94 templates/dashboard.html:128
+#: templates/dashboard.html:149 templates/dashboard.html:194
+#: templates/history.html:98 templates/history.html:428
+msgid "Chưa có dữ liệu."
+msgstr ""
+
+#: templates/dashboard.html:102 templates/history.html:84
+msgid "Xu hướng nguy cơ tốt nghiệp theo thời gian"
+msgstr ""
+
+#: templates/dashboard.html:120
+msgid "Ngày dự đoán"
+msgstr ""
+
+#: templates/dashboard.html:121
+msgid "Nguy cơ trễ"
+msgstr ""
+
+#: templates/dashboard.html:122
+msgid "So với lần trước"
+msgstr ""
+
+#: templates/dashboard.html:123
+msgid "Trạng thái"
+msgstr ""
+
+#: templates/dashboard.html:134
+msgid "Phân trang lịch sử dự đoán"
+msgstr ""
+
+#: templates/dashboard.html:145
+msgid "Lịch sử dự đoán (tóm tắt)"
+msgstr ""
+
+#: templates/dashboard.html:175 templates/history.html:413
+msgid "Nguy cơ trễ tốt nghiệp hiện tại của bạn."
+msgstr ""
+
+#: templates/dashboard.html:176 templates/history.html:414
+msgid "Nguyên nhân: "
+msgstr ""
+
+#: templates/dashboard.html:177 templates/history.html:415
+#: templates/index.html:571
+#, python-brace-format
+msgid "Bạn có khả năng tốt nghiệp loại {level}"
+msgstr ""
+
+#: templates/dashboard.html:178 templates/history.html:416
+#: templates/index.html:575
+msgid "Xuất sắc"
+msgstr ""
+
+#: templates/dashboard.html:179 templates/history.html:417
+#: templates/index.html:576
+msgid "Giỏi"
+msgstr ""
+
+#: templates/dashboard.html:180 templates/history.html:418
+#: templates/index.html:577
+msgid "Khá"
+msgstr ""
+
+#: templates/dashboard.html:182 templates/history.html:160
+#: templates/history.html:199 templates/history.html:232
+#: templates/history.html:420
+msgid "Vượt quá thời hạn tốt nghiệp"
+msgstr ""
+
+#: templates/dashboard.html:186 templates/history.html:165
+#: templates/history.html:204 templates/history.html:237
+#: templates/history.html:424
+msgid "Thôi học"
+msgstr ""
+
+#: templates/dashboard.html:190 templates/history.html:432
+msgid "Ngày"
+msgstr ""
+
+#: templates/dashboard.html:192 templates/history.html:429
+msgid "Nguy cơ trễ tốt nghiệp"
+msgstr ""
+
+#: templates/dashboard.html:193 templates/history.html:430
+msgid "Nguy cơ trễ: "
+msgstr ""
+
+#: templates/dashboard.html:195 templates/history.html:431
+msgid "Không tải được dữ liệu dashboard."
+msgstr ""
+
+#: templates/dashboard.html:196
+msgid "Không tải được dữ liệu."
+msgstr ""
+
+#: templates/history.html:79
+msgid "Xem lịch sử"
+msgstr ""
+
+#: templates/history.html:79
+msgid "Lịch sử"
+msgstr ""
+
+#: templates/history.html:95
+msgid "Tóm tắt"
+msgstr ""
+
+#: templates/history.html:110
+msgid "Lịch sử dự đoán của sinh viên"
+msgstr ""
+
+#: templates/history.html:115 templates/history_teacher.html:56
+msgid "Thời gian"
+msgstr ""
+
+#: templates/history.html:118 templates/history_teacher.html:60
+msgid "Kết quả XGBoost"
+msgstr ""
+
+#: templates/history.html:119 templates/history_teacher.html:61
+msgid "Kết quả (giả định có TOEIC)"
+msgstr ""
+
+#: templates/history.html:149 templates/history.html:188
+#: templates/history.html:221 templates/history_detail.html:76
+msgid "Bạn có khả năng tốt nghiệp loại khá"
+msgstr ""
+
+#: templates/history.html:151 templates/history.html:190
+#: templates/history.html:223 templates/history_detail.html:74
+msgid "Bạn có khả năng tốt nghiệp loại giỏi"
+msgstr ""
+
+#: templates/history.html:153 templates/history.html:192
+#: templates/history.html:225 templates/history_detail.html:78
+msgid "Bạn có khả năng tốt nghiệp loại trung bình"
+msgstr ""
+
+#: templates/history.html:259 templates/history.html:261
+#: templates/history_teacher.html:115 templates/history_teacher.html:117
+msgid "Trước"
+msgstr ""
+
+#: templates/history.html:289 templates/history.html:291
+#: templates/history_teacher.html:145 templates/history_teacher.html:147
+msgid "Sau"
+msgstr ""
+
+#: templates/history.html:298
+msgid "Chưa có lịch sử dự đoán nào."
+msgstr ""
+
+#: templates/history_detail.html:6 templates/history_detail.html:92
+msgid "Chi tiết dự đoán"
+msgstr ""
+
+#: templates/history_detail.html:36
+msgid "Quay lại lịch sử"
+msgstr ""
+
+#: templates/history_detail.html:93
+msgid "Thời gian:"
+msgstr ""
+
+#: templates/history_detail.html:95
+msgid "Mã:"
+msgstr ""
+
+#: templates/history_detail.html:116
+msgid "So sánh với lần trước"
+msgstr ""
+
+#: templates/history_detail.html:132
+msgid "Điểm đầu vào"
+msgstr ""
+
+#: templates/history_detail.html:139
+msgid "Môn"
+msgstr ""
+
+#: templates/history_detail.html:140 templates/index.html:192
+#: templates/index.html:207 templates/index.html:230 templates/index.html:245
+#: templates/scores.html:19
+msgid "Điểm"
+msgstr ""
+
+#: templates/history_detail.html:156
+msgid "Không có dữ liệu đầu vào."
+msgstr ""
+
+#: templates/history_detail.html:174
+msgid "Chưa có phân tích bổ sung."
+msgstr ""
+
+#: templates/history_detail.html:182
+msgid "Xác suất dự đoán (XGBoost)"
+msgstr ""
+
+#: templates/history_detail.html:221
+msgid "Không có dữ liệu xác suất."
+msgstr ""
+
+#: templates/history_detail.html:229
+msgid "Kịch bản giả định có TOEIC"
+msgstr ""
+
+#: templates/history_detail.html:268
+msgid "Không có dữ liệu TOEIC giả định."
+msgstr ""
+
+#: templates/history_teacher.html:6
+msgid "Lịch sử dự đoán (Giảng viên)"
+msgstr ""
+
+#: templates/history_teacher.html:51
+msgid "Lịch sử dự đoán do bạn tạo"
+msgstr ""
+
+#: templates/history_teacher.html:57
+msgid "MSSV dự đoán"
+msgstr ""
+
+#: templates/history_teacher.html:58
+msgid "Họ tên sinh viên"
+msgstr ""
+
+#: templates/history_teacher.html:62
+msgid "Input"
+msgstr ""
+
+#: templates/history_teacher.html:154
+msgid "Chưa có bản ghi nào bạn tạo."
+msgstr ""
+
+#: templates/index.html:37 templates/index.html:494
+msgid "Trang chủ - Sinh viên"
+msgstr ""
+
+#: templates/index.html:106
+msgid "Dự đoán kết quả tốt nghiệp sinh viên"
+msgstr ""
+
+#: templates/index.html:107
+msgid "Ngành Hệ thống Thông tin – Trường Đại học Công Nghiệp Hồ Chí Minh"
+msgstr ""
+
+#: templates/index.html:115
+msgid "Dự đoán từng sinh viên"
+msgstr ""
+
+#: templates/index.html:122
+msgid "Dự đoán hàng loạt"
+msgstr ""
+
+#: templates/index.html:133
+msgid "THÔNG TIN CỦA SINH VIÊN"
+msgstr ""
+
+#: templates/index.html:137
+msgid "Mã số sinh viên:"
+msgstr ""
+
+#: templates/index.html:139 templates/index.html:149
+msgid "Tự động điền từ DB"
+msgstr ""
+
+#: templates/index.html:147
+msgid "Sinh viên năm:"
+msgstr ""
+
+#: templates/index.html:153
+msgid "Họ và tên:"
+msgstr ""
+
+#: templates/index.html:155
+msgid "Tự động ghép họ đệm + tên"
+msgstr ""
+
+#: templates/index.html:158
+msgid "Ngành:"
+msgstr ""
+
+#: templates/index.html:176
+msgid "Nhập điểm các môn học"
+msgstr ""
+
+#: templates/index.html:191 templates/index.html:206 templates/index.html:229
+#: templates/index.html:244
+msgid "Tên môn học"
+msgstr ""
+
+#: templates/index.html:220
+msgid "Những môn chưa học"
+msgstr ""
+
+#: templates/index.html:269 templates/index.html:495
+msgid "Đạt"
+msgstr ""
+
+#: templates/index.html:270 templates/index.html:496
+msgid "Không đạt"
+msgstr ""
+
+#: templates/index.html:274 templates/index.html:285 templates/index.html:497
+msgid "Chọn điểm"
+msgstr ""
+
+#: templates/index.html:318 templates/index.html:439
+msgid "Đang xử lý..."
+msgstr ""
+
+#: templates/index.html:320
+msgid "Đang phân tích và dự đoán..."
+msgstr ""
+
+#: templates/index.html:344 templates/index.html:563
+msgid "Nếu có TOEIC thì khả năng tốt nghiệp của bạn là"
+msgstr ""
+
+#: templates/index.html:372
+msgid "Chọn lớp để dự đoán"
+msgstr ""
+
+#: templates/index.html:378
+msgid "Tải sinh viên lớp"
+msgstr ""
+
+#: templates/index.html:379
+msgid "Dự đoán cho lớp"
+msgstr ""
+
+#: templates/index.html:441
+msgid "Đang xử lý file và dự đoán hàng loạt..."
+msgstr ""
+
+#: templates/index.html:450
+msgid "Xuất kết quả"
+msgstr ""
+
+#: templates/index.html:460
+msgid "Xuất Excel"
+msgstr ""
+
+#: templates/index.html:465
+msgid "Xuất PDF"
+msgstr ""
+
+#: templates/index.html:493
+msgid "Trang chủ - Giảng viên"
+msgstr ""
+
+#: templates/index.html:498
+msgid "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại!"
+msgstr ""
+
+#: templates/index.html:499
+msgid "Không tìm thấy dữ liệu sinh viên!"
+msgstr ""
+
+#: templates/index.html:500
+msgid "Không có dữ liệu điểm sinh viên cho tài khoản giảng viên/admin."
+msgstr ""
+
+#: templates/index.html:501
+msgid "Lỗi kết nối đến server!"
+msgstr ""
+
+#: templates/index.html:502
+msgid "Vui lòng nhập ít nhất một điểm môn học!"
+msgstr ""
+
+#: templates/index.html:503
+msgid "Lỗi: "
+msgstr ""
+
+#: templates/index.html:504
+msgid "Lỗi kết nối: "
+msgstr ""
+
+#: templates/index.html:508
+msgid "Không có dữ liệu so sánh TOEIC."
+msgstr ""
+
+#: templates/index.html:509
+msgid "Tốt nghiệp:"
+msgstr ""
+
+#: templates/index.html:510
+msgid "Vượt quá thời hạn tốt nghiệp do:"
+msgstr ""
+
+#: templates/index.html:511
+#, python-brace-format, python-format
+msgid "Có TOEIC tăng xác suất {pct}%% - Nên có TOEIC!"
+msgstr ""
+
+#: templates/index.html:512
+#, python-brace-format, python-format
+msgid "Có TOEIC cải thiện nhẹ (+{pct}%%)"
+msgstr ""
+
+#: templates/index.html:513
+msgid "TOEIC không ảnh hưởng đáng kể"
+msgstr ""
+
+#: templates/index.html:514
+msgid "Có TOEIC giúp bạn từ \"chưa tốt nghiệp\" thành \"có thể tốt nghiệp\"!"
+msgstr ""
+
+#: templates/index.html:515
+#, python-brace-format, python-format
+msgid "Có TOEIC cải thiện kết quả tốt nghiệp {pct}%%"
+msgstr ""
+
+#: templates/index.html:516
+msgid "TOEIC không thay đổi kết quả dự đoán"
+msgstr ""
+
+#: templates/index.html:517
+msgid "So với không có TOEIC:"
+msgstr ""
+
+#: templates/index.html:519
+msgid "-- Chưa được phân công lớp --"
+msgstr ""
+
+#: templates/index.html:520
+msgid "Lỗi khi lấy danh sách lớp:"
+msgstr ""
+
+#: templates/index.html:521
+msgid "Vui lòng chọn lớp"
+msgstr ""
+
+#: templates/index.html:522
+msgid "Đang tải danh sách sinh viên..."
+msgstr ""
+
+#: templates/index.html:523
+msgid "Lỗi khi tải danh sách: "
+msgstr ""
+
+#: templates/index.html:524
+msgid "Không có sinh viên"
+msgstr ""
+
+#: templates/index.html:528
+msgid "Không có sinh viên để dự đoán"
+msgstr ""
+
+#: templates/index.html:529
+msgid "Bạn chưa chọn sinh viên nào. Dự đoán cho toàn bộ lớp?"
+msgstr ""
+
+#: templates/index.html:530
+msgid "Không có dự đoán nào."
+msgstr ""
+
+#: templates/index.html:531
+msgid "Lưu ý:"
+msgstr ""
+
+#: templates/index.html:532
+msgid ""
+"Đây là các môn học có ảnh hưởng lớn đến kết quả tốt nghiệp. Chủ động học "
+"tốt các môn này sẽ giúp bạn tăng khả năng tốt nghiệp đúng hạn và đạt kết "
+"quả cao hơn."
+msgstr ""
+
+#: templates/index.html:534
+msgid "Gợi ý định hướng học tập tương lai"
+msgstr ""
+
+#: templates/index.html:535
+msgid "Để nâng cao kết quả chung và tăng khả năng tốt nghiệp đúng hạn,"
+msgstr ""
+
+#: templates/index.html:536
+msgid "bạn nên chú ý các môn học sau trong các học kỳ tới:"
+msgstr ""
+
+#: templates/index.html:537
+msgid "Điểm hiện tại:"
+msgstr ""
+
+#: templates/index.html:538
+msgid "Mục tiêu:"
+msgstr ""
+
+#: templates/index.html:539
+msgid "Chưa đạt"
+msgstr ""
+
+#: templates/index.html:540
+msgid "Mức độ quan trọng"
+msgstr ""
+
+#: templates/index.html:541
+msgid "Mức độ quan trọng:"
+msgstr ""
+
+#: templates/index.html:542
+#, python-brace-format
+msgid "Kết quả phân tích cho {name}"
+msgstr ""
+
+#: templates/index.html:543
+msgid "HỆ THỐNG DỰ ĐOÁN KẾT QUẢ TỐT NGHIỆP SINH VIÊN"
+msgstr ""
+
+#: templates/index.html:548
+#, python-brace-format
+msgid "Đã xử lý {total} bản ghi."
+msgstr ""
+
+#: templates/index.html:549
+msgid "Thành công:"
+msgstr ""
+
+#: templates/index.html:550
+msgid "Lỗi:"
+msgstr ""
+
+#: templates/index.html:552
+#, python-format
+msgid "Xác suất (%%)"
+msgstr ""
+
+#: templates/index.html:561
+msgid "Chúc mừng!"
+msgstr ""
+
+#: templates/index.html:562
+#, python-brace-format
+msgid "Bạn có khả năng tốt nghiệp loại {level}!"
+msgstr ""
+
+#: templates/index.html:564 templates/index.html:2860
+msgid "Nút dự đoán cố định"
+msgstr ""
+
+#: templates/index.html:565 templates/index.html:2863
+msgid "Dự đoán kết quả"
+msgstr ""
+
+#: templates/index.html:566 templates/index.html:2884
+msgid "So sánh nguy cơ trễ tốt nghiệp"
+msgstr ""
+
+#: templates/index.html:568 templates/index.html:2895
+msgid "Xem chi tiết"
+msgstr ""
+
+#: templates/index.html:569
+msgid "Xem chi tiết cảnh báo"
+msgstr ""
+
+#: templates/index.html:570
+#, python-brace-format
+msgid "Bạn có khả năng {status}"
+msgstr ""
+
+#: templates/index.html:572
+#, python-brace-format
+msgid "để nâng cao lên <b>Tốt nghiệp - loại {level}</b> thì cần:"
+msgstr ""
+
+#: templates/index.html:573
+#, python-brace-format
+msgid "để nâng cao lên <b>{target}</b> thì cần:"
+msgstr ""
+
+#: templates/index.html:574
+msgid "Chỉ hỗ trợ file CSV, XLS, XLSX"
+msgstr ""
+
+#: templates/index.html:585
+msgid "File quá lớn. Kích thước tối đa là 16MB"
+msgstr ""
+
+#: templates/index.html:586
+msgid "Vui lòng chọn file để xử lý"
+msgstr ""
+
+#: templates/index.html:587
+msgid "Các cột bắt buộc: "
+msgstr ""
+
+#: templates/index.html:588
+msgid "Lỗi khi dự đoán: "
+msgstr ""
+
+#: templates/index.html:589
+msgid "Vui lòng nhập MSSV"
+msgstr ""
+
+#: templates/index.html:590
+msgid "Đang tải..."
+msgstr ""
+
+#: templates/index.html:591
+msgid "Điểm này đã có trong cơ sở dữ liệu và không thể chỉnh sửa"
+msgstr ""
+
+#: templates/index.html:592
+msgid "Chọn điểm để dự đoán kết quả tốt nghiệp"
+msgstr ""
+
+#: templates/index.html:593
+msgid "Vui lòng tải thông tin sinh viên trước"
+msgstr ""
+
+#: templates/index.html:823
+msgid "Bảo mật cơ sở dữ liệu"
+msgstr ""
+
+#: templates/index.html:824
+msgid "Hệ thống thông tin quản lý"
+msgstr ""
+
+#: templates/index.html:825
+msgid "Pháp luật đại cương"
+msgstr ""
+
+#: templates/index.html:826
+msgid "Hoạch định tài nguyên doanh nghiệp"
+msgstr ""
+
+#: templates/index.html:827
+msgid "Công nghệ mới"
+msgstr ""
+
+#: templates/index.html:828
+msgid "Thực tập doanh nghiệp"
+msgstr ""
+
+#: templates/index.html:829
+msgid "Khóa luận tốt nghiệp"
+msgstr ""
+
+#: templates/index.html:831
+msgid "Giáo dục thể chất"
+msgstr ""
+
+#: templates/index.html:832
+msgid "Giáo dục quốc phòng"
+msgstr ""
+
+#: templates/index.html:833
+msgid "Những nguyên lý cơ bản của chủ nghĩa Mác – Lênin"
+msgstr ""
+
+#: templates/index.html:834
+msgid "Nhập môn tin học"
+msgstr ""
+
+#: templates/index.html:835
+msgid "Toán cao cấp 1"
+msgstr ""
+
+#: templates/index.html:836
+msgid "Mạng máy tính"
+msgstr ""
+
+#: templates/index.html:837
+msgid "Hệ cơ sở dữ liệu"
+msgstr ""
+
+#: templates/index.html:838
+msgid "Toán cao cấp 2"
+msgstr ""
+
+#: templates/index.html:839
+msgid "Hệ quản trị cơ sở dữ liệu"
+msgstr ""
+
+#: templates/index.html:840
+msgid "Phân tích quản lý yêu cầu"
+msgstr ""
+
+#: templates/index.html:841
+msgid "Nhập môn an toàn thông tin"
+msgstr ""
+
+#: templates/index.html:842
+msgid "Phân tích thiết kế hệ thống"
+msgstr ""
+
+#: templates/index.html:843
+msgid "Tư tưởng Hồ Chí Minh"
+msgstr ""
+
+#: templates/index.html:844
+msgid "Đường lối cách mạng của Đảng Cộng sản Việt Nam"
+msgstr ""
+
+#: templates/login.html:6
+msgid "Đăng nhập hệ thống sinh viên"
+msgstr ""
+
+#: templates/login.html:19
+msgid "CỔNG THÔNG TIN SINH VIÊN"
+msgstr ""
+
+#: templates/login.html:20
+msgid "ĐĂNG NHẬP HỆ THỐNG"
+msgstr ""
+
+#: templates/login.html:23
+msgid "Mã sinh viên"
+msgstr ""
+
+#: templates/login.html:24
+msgid "Nhập mã sinh viên"
+msgstr ""
+
+#: templates/login.html:40 templates/login_teacher.html:34
+msgid "ĐĂNG NHẬP"
+msgstr ""
+
+#: templates/login.html:43
+msgid "Đăng nhập dành cho Quản trị viên - Giảng viên"
+msgstr ""
+
+#: templates/login.html:73 templates/login_teacher.html:65
+msgid "Đăng nhập thất bại"
+msgstr ""
+
+#: templates/login.html:77 templates/login_teacher.html:69
+msgid "Lỗi kết nối"
+msgstr ""
+
+#: templates/login_teacher.html:6
+msgid "Đăng nhập Giảng viên"
+msgstr ""
+
+#: templates/login_teacher.html:17
+msgid "CỔNG QUẢN TRỊ - GIẢNG VIÊN"
+msgstr ""
+
+#: templates/login_teacher.html:18
+msgid "ĐĂNG NHẬP DÀNH CHO CỔNG QUẢN TRỊ - GIẢNG VIÊN"
+msgstr ""
+
+#: templates/login_teacher.html:21 templates/login_teacher.html:22
+msgid "Tên đăng nhập"
+msgstr ""
+
+#: templates/login_teacher.html:37
+msgid "Đăng nhập sinh viên"
+msgstr ""
+
+#: templates/profile.html:55
+msgid "Nhấn để thay đổi ảnh đại diện"
+msgstr ""
+
+#: templates/profile.html:59
+msgid "Chọn ảnh đại diện"
+msgstr ""
+
+#: templates/profile.html:77
+msgid "Số điện thoại"
+msgstr ""
+
+#: templates/profile.html:101
+msgid "Lưu thông tin"
+msgstr ""
+
+#: templates/profile.html:121
+msgid "Chưa cập nhật"
+msgstr ""
+
+#: templates/profile.html:122
+msgid "Lưu thất bại"
+msgstr ""
+
+#: templates/profile.html:123
+msgid "Đã lưu thông tin cá nhân."
+msgstr ""
+
+#: templates/profile.html:125
+msgid "Upload thất bại"
+msgstr ""
+
+#: templates/scores.html:5
+msgid "Thông tin điểm sinh viên"
+msgstr ""
+
+#: templates/scores.html:13
+msgid "Xin chào,"
+msgstr ""
+
+#: templates/scores.html:14
+msgid "Dự đoán tốt nghiệp sử dụng mô hình XGBoost duy nhất"
+msgstr ""
+
+#: templates/scores.html:18
+msgid "Môn học"
+msgstr ""
+

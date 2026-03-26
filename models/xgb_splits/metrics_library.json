@@ -1,0 +1,77 @@
+{
+  "created_at": "2026-01-11T06:27:28.044262+00:00",
+  "splits_dir": "/Users/mac/Downloads/test/XGBoot_5_11012026_chaykitangdan/XGBoot_5_11012026_chaykitangdan/splits",
+  "models_dir": "/Users/mac/Downloads/test/XGBoot_5_11012026_chaykitangdan/XGBoot_5_11012026_chaykitangdan/models/xgb_splits",
+  "results": [
+    {
+      "split": "ki1",
+      "csv": "ki1.csv",
+      "n_rows": 701,
+      "n_features": 4,
+      "accuracy": 0.6879432624113475
+    },
+    {
+      "split": "ki2",
+      "csv": "ki2.csv",
+      "n_rows": 701,
+      "n_features": 6,
+      "accuracy": 0.6524822695035462
+    },
+    {
+      "split": "ki3",
+      "csv": "ki3.csv",
+      "n_rows": 701,
+      "n_features": 9,
+      "accuracy": 0.6879432624113475
+    },
+    {
+      "split": "ki4",
+      "csv": "ki4.csv",
+      "n_rows": 701,
+      "n_features": 11,
+      "accuracy": 0.7446808510638298
+    },
+    {
+      "split": "ki5",
+      "csv": "ki5.csv",
+      "n_rows": 701,
+      "n_features": 13,
+      "accuracy": 0.7375886524822695
+    },
+    {
+      "split": "ki6",
+      "csv": "ki6.csv",
+      "n_rows": 701,
+      "n_features": 15,
+      "accuracy": 0.7588652482269503
+    },
+    {
+      "split": "ki7",
+      "csv": "ki7.csv",
+      "n_rows": 701,
+      "n_features": 17,
+      "accuracy": 0.7801418439716312
+    },
+    {
+      "split": "ki8",
+      "csv": "ki8.csv",
+      "n_rows": 701,
+      "n_features": 20,
+      "accuracy": 0.8085106382978723
+    },
+    {
+      "split": "ki9",
+      "csv": "ki9.csv",
+      "n_rows": 701,
+      "n_features": 22,
+      "accuracy": 0.8439716312056738
+    },
+    {
+      "split": "ki10",
+      "csv": "ki10.csv",
+      "n_rows": 701,
+      "n_features": 22,
+      "accuracy": 0.8439716312056738
+    }
+  ]
+}

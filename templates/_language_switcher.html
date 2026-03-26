@@ -1,0 +1,20 @@
+{# Simple language switcher (VI/EN) #}
+<div class="dropdown" aria-label="{{ _('Chuyển ngôn ngữ') }}">
+  <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
+          data-bs-toggle="dropdown" aria-expanded="false"
+          aria-label="{{ _('Chuyển ngôn ngữ') }}" title="{{ _('Chuyển ngôn ngữ') }}">
+    <i class="fas fa-globe" aria-hidden="true"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li>
+      <a class="dropdown-item {{ 'active' if current_lang == 'vi' else '' }}" href="{{ url_for_lang('vi') }}">
+        {{ _('Tiếng Việt') }}
+      </a>
+    </li>
+    <li>
+      <a class="dropdown-item {{ 'active' if current_lang == 'en' else '' }}" href="{{ url_for_lang('en') }}">
+        {{ _('Tiếng Anh') }}
+      </a>
+    </li>
+  </ul>
+</div>

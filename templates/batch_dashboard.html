@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang }}">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ _('Dashboard kết quả dự đoán hàng loạt') }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script>
+        (function () {
+            try {
+                var role = (localStorage.getItem('role') || '').toString().toLowerCase();
+                document.documentElement.setAttribute('data-role', role);
+            } catch (e) { }
+            document.documentElement.setAttribute('data-role-ready', '1');
+        })();
+    </script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/index.css') }}">
+</head>
+
+<body>
+    <div class="app-shell">
+        <aside class="app-sidebar" id="appSidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-title">{{ _('CHỨC NĂNG') }}</div>
+                <button class="sidebar-toggle" type="button" id="sidebarToggle" aria-label="{{ _('Thu gọn/Mở rộng menu') }}">
+                    <i class="fas fa-th"></i>
+                </button>
+            </div>
+            <a class="sidebar-link" href="/">
+                <i class="fas fa-home"></i>
+                <span class="sidebar-text">{{ _('Trang chủ') }}</span>
+            </a>
+            <a class="sidebar-link active" href="#" aria-current="page">
+                <i class="fas fa-chart-pie"></i>
+                <span class="sidebar-text">{{ _('Dashboard hàng loạt') }}</span>
+            </a>
+            <a class="sidebar-link d-none" id="sidebarHistoryStudent" href="/history">
+                <i class="fas fa-history"></i>
+                <span class="sidebar-text">{{ _('Lịch sử (SV)') }}</span>
+            </a>
+        </aside>
+
+        <div class="app-main">
+            <nav class="navbar navbar-expand-lg navbar-light app-topbar">
+                <div class="container-fluid">
+                    <span class="navbar-brand"><i class="fas fa-triangle-exclamation me-2"></i>{{ _('Hệ thống cảnh báo sớm') }}</span>
+                    <div class="ms-auto d-flex align-items-center gap-2">
+                        {% include '_lang_switch.html' %}
+                        <div class="btn-group">
+                            <button type="button" class="btn btn-outline-primary btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="fas fa-download me-2"></i>{{ _('Tải về file kết quả') }}
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                <li>
+                                    <a class="dropdown-item" href="#" id="exportExcelBtn">
+                                        {{ _('Tải Excel (.xlsx)') }}
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item" href="#" id="exportPdfBtn">
+                                        {{ _('Tải PDF') }}
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
+                        <div id="userDropdown" class="dropdown d-none">
+                            <a href="#" class="d-flex align-items-center text-decoration-none dropdown-toggle"
+                                id="dropdownMenuButton" data-bs-toggle="dropdown" aria-expanded="false">
+                                <img src="https://ui-avatars.com/api/?name=User" alt="avatar" width="32" height="32"
+                                    class="rounded-circle me-2" id="userAvatar">
+                                <span id="userFullName" class="fw-bold text-primary"></span>
+                            </a>
+                            <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="dropdownMenuButton">
+                                <li><a class="dropdown-item" href="/profile"><i class="fas fa-user me-2"></i>{{ _('Thông tin cá nhân') }}</a></li>
+                                <li><a class="dropdown-item" href="/change_password"><i class="fas fa-key me-2"></i>{{ _('Đổi mật khẩu') }}</a></li>
+                                <li><a class="dropdown-item text-danger" href="#" id="logoutMenu"><i class="fas fa-sign-out-alt me-2"></i>{{ _('Đăng xuất') }}</a></li>
+                            </ul>
+                        </div>
+                        <button id="loginBtn" class="btn btn-outline-primary btn-sm d-none">{{ _('Đăng nhập') }}</button>
+                    </div>
+                </div>
+            </nav>
+
+            <div class="container-fluid main-container px-3 batch-dashboard">
+                <div class="dashboard-alert mb-3" role="status">
+                    <div class="dashboard-card dashboard-alert dashboard-alert--warning">
+                        <div class="dashboard-alert__icon" aria-hidden="true"><i class="fas fa-triangle-exclamation"></i></div>
+                        <div class="dashboard-alert__body">
+                            <div class="dashboard-alert__title">{{ _('Cảnh báo') }}</div>
+                            <div class="dashboard-alert__desc">
+                                {{ _('Kết quả hàng loạt:') }} <strong>{{ counts.high + counts.risk }}</strong> {{ _('sinh viên có nguy cơ trễ tốt nghiệp, cần can thiệp sớm.') }}
+                            </div>
+                            {% if payload.requested_lop %}
+                            <div class="dashboard-alert__reason text-muted">{{ _('Lớp:') }} <strong>{{ payload.requested_lop }}</strong></div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="batch-dashboard-layout">
+                    <div class="batch-dashboard-layout__left">
+                        <div class="dashboard-card mb-3">
+                            <div class="dashboard-card__header">
+                                <div class="dashboard-card__title">{{ _('Tổng quan') }}</div>
+                            </div>
+                            <div class="dashboard-card__body">
+                                <div class="d-flex flex-wrap gap-2">
+                                    <span class="badge bg-danger">{{ counts.high }} {{ _('Cảnh báo cao') }}</span>
+                                    <span class="badge bg-warning text-dark">{{ counts.risk }} {{ _('Nguy cơ') }}</span>
+                                    <span class="badge bg-success">{{ counts.safe }} {{ _('An toàn') }}</span>
+                                    {% if counts.error %}
+                                    <span class="badge bg-secondary">{{ counts.error }} {{ _('Lỗi') }}</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="dashboard-card">
+                            <div class="dashboard-card__header">
+                                <div class="dashboard-card__title">{{ _('Danh sách sinh viên cần can thiệp sớm') }}</div>
+                            </div>
+                            <div class="dashboard-card__body p-0">
+                                <div class="table-responsive">
+                                    <table class="table table-hover mb-0 dashboard-table" id="batchTable">
+                                        <thead>
+                                            <tr>
+                                                <th>{{ _('Họ tên') }}</th>
+                                                <th>{{ _('MSSV') }}</th>
+                                                <th>{{ _('Lớp') }}</th>
+                                                <th>{{ _('Nguy cơ') }}</th>
+                                                <th></th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="batchTbody">
+                                            <tr><td colspan="5" class="text-muted">{{ _('Đang tải dữ liệu...') }}</td></tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                {% if total_pages and total_pages > 1 %}
+                                <div class="p-3 d-flex justify-content-between align-items-center">
+                                                <div class="text-muted small">{{ _('Hiển thị') }} {{ page_size }} {{ _('sinh viên / trang — Tổng') }} {{ total_items }} {{ _('sinh viên') }}</div>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <a class="btn btn-outline-secondary btn-sm {% if page <= 1 %}disabled{% endif %}"
+                                                         href="{{ url_for('batch_dashboard', batch_id=batch_id, page=page-1) }}">{{ _('Trang trước') }}</a>
+                                                     <span class="text-muted small">{{ _('Trang') }} {{ page }} / {{ total_pages }}</span>
+                                        <a class="btn btn-outline-secondary btn-sm {% if page >= total_pages %}disabled{% endif %}"
+                                                         href="{{ url_for('batch_dashboard', batch_id=batch_id, page=page+1) }}">{{ _('Trang sau') }}</a>
+                                    </div>
+                                </div>
+                                {% else %}
+                                          <div class="p-3 text-muted small">{{ _('Hiển thị') }} {{ total_items }} {{ _('sinh viên') }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="batch-dashboard-layout__right">
+                        <div class="dashboard-card mb-3">
+                            <div class="dashboard-card__header">
+                                <div class="dashboard-card__title">{{ _('Nguyên nhân cảnh báo cao') }}</div>
+                            </div>
+                            <div class="dashboard-card__body">
+                                <div class="row g-2 align-items-center">
+                                    <div class="col-7">
+                                        <ul class="mb-0" style="padding-left: 18px;">
+                                            <li>{{ _('Thiếu môn bắt buộc:') }} <strong id="rMiss">0</strong></li>
+                                            <li>{{ _('Chưa đạt TOEIC:') }} <strong id="rToeic">0</strong></li>
+                                            <li>{{ _('GPA thấp:') }} <strong id="rGpa">0</strong></li>
+                                        </ul>
+                                    </div>
+                                    <div class="col-5">
+                                        <canvas id="reasonsChart" height="140"></canvas>
+                                    </div>
+                                </div>
+                                <div class="text-muted small mt-2">{{ _('Tổng hợp theo nhóm sinh viên có nguy cơ cao (hoặc toàn bộ nếu không có nhóm cao).') }}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/pdfmake.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/vfs_fonts.min.js"></script>
+    <script>
+        window.__BATCH_PAYLOAD__ = {{ payload|tojson }};
+        window.__BATCH_REASONS_TOTAL__ = {{ reasons_total|tojson }};
+
+        document.addEventListener('DOMContentLoaded', function () {
+            const token = localStorage.getItem('access_token');
+            const username = localStorage.getItem('mssv');
+            const roleLower = (localStorage.getItem('role') || '').toString().toLowerCase();
+
+            // Sidebar links
+            const hStudent = document.getElementById('sidebarHistoryStudent');
+            if (hStudent) hStudent.classList.toggle('d-none', roleLower !== 'student');
+
+            // Sidebar collapse state
+            (function () {
+                const key = 'sidebar_collapsed';
+                try {
+                    if (localStorage.getItem(key) === '1') document.body.classList.add('sidebar-collapsed');
+                } catch (e) { }
+            })();
+
+            const toggleBtn = document.getElementById('sidebarToggle');
+            if (toggleBtn) {
+                toggleBtn.addEventListener('click', function () {
+                    document.body.classList.toggle('sidebar-collapsed');
+                    try {
+                        localStorage.setItem('sidebar_collapsed', document.body.classList.contains('sidebar-collapsed') ? '1' : '0');
+                    } catch (e) { }
+                });
+            }
+
+            // User dropdown
+            const userDropdown = document.getElementById('userDropdown');
+            const loginBtn = document.getElementById('loginBtn');
+            if (!token || !username) {
+                if (loginBtn) loginBtn.classList.remove('d-none');
+            } else {
+                if (userDropdown) userDropdown.classList.remove('d-none');
+                if (loginBtn) loginBtn.classList.add('d-none');
+
+                let fullname = localStorage.getItem('fullname');
+                const userFullNameEl = document.getElementById('userFullName');
+                const userAvatarEl = document.getElementById('userAvatar');
+                function _getAvatarV() {
+                    try { return localStorage.getItem('avatar_v') || ''; } catch (e) { return ''; }
+                }
+                function _avatarUrl(u, displayName) {
+                    const v = _getAvatarV();
+                    const qs = new URLSearchParams();
+                    if (displayName) qs.set('name', displayName);
+                    if (v) qs.set('v', v);
+                    return `/avatar/${encodeURIComponent(u || '')}?${qs.toString()}`;
+                }
+                function applyName(nameText) {
+                    const displayName = nameText ? nameText : username;
+                    if (userFullNameEl) userFullNameEl.textContent = displayName;
+                    if (userAvatarEl) userAvatarEl.src = _avatarUrl(username, displayName);
+                }
+                applyName(fullname);
+                if (!fullname) {
+                    fetch('/api/me')
+                        .then(res => res.json())
+                        .then(data => {
+                            if (data && data.ok === true && data.fullname) {
+                                fullname = data.fullname;
+                                try { localStorage.setItem('fullname', fullname); } catch (e) { }
+                                applyName(fullname);
+                            }
+                        })
+                        .catch(function () { });
+                }
+
+                const logoutMenu = document.getElementById('logoutMenu');
+                if (logoutMenu) {
+                    logoutMenu.addEventListener('click', function (e) {
+                        e.preventDefault();
+                        localStorage.removeItem('access_token');
+                        localStorage.removeItem('mssv');
+                        localStorage.removeItem('fullname');
+                        localStorage.removeItem('role');
+                        window.location.href = '/logout';
+                    });
+                }
+            }
+
+            // Render reasons chart
+            const total = window.__BATCH_REASONS_TOTAL__ || {};
+            const miss = Number(total['Thiếu môn bắt buộc'] || 0);
+            const toeic = Number(total['Chưa đạt TOEIC'] || 0);
+            const gpa = Number(total['GPA thấp'] || 0);
+            document.getElementById('rMiss').textContent = String(Math.round(miss));
+            document.getElementById('rToeic').textContent = String(Math.round(toeic));
+            document.getElementById('rGpa').textContent = String(Math.round(gpa));
+
+            const ctx = document.getElementById('reasonsChart');
+            if (ctx) {
+                const css = getComputedStyle(document.documentElement);
+                const cWarning = (css.getPropertyValue('--bs-warning') || '').trim();
+                const cInfo = (css.getPropertyValue('--bs-info') || '').trim();
+                const cSecondary = (css.getPropertyValue('--bs-secondary') || '').trim();
+                new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Thiếu môn', 'TOEIC', 'GPA thấp'],
+                        datasets: [{
+                            data: [miss, toeic, gpa],
+                            backgroundColor: [cWarning || '#f0ad4e', cInfo || '#5bc0de', cSecondary || '#6c757d'],
+                            borderWidth: 0,
+                        }]
+                    },
+                    options: {
+                        plugins: { legend: { display: false } },
+                        cutout: '68%'
+                    }
+                });
+            }
+
+            async function fetchFullBatchPayload() {
+                // Dashboard payload is paginated; for export we need full results.
+                try {
+                    const res = await fetch(`/batch_dashboard/${encodeURIComponent(String('{{ batch_id }}'))}/data`);
+                    const data = await res.json();
+                    if (data && data.ok === true && data.payload) return data.payload;
+                } catch (e) { }
+                return null;
+            }
+
+            function _sanitizeFilePart(s) {
+                try {
+                    return String(s || '').trim().replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_\-]/g, '');
+                } catch (e) {
+                    return '';
+                }
+            }
+
+            function _formatDateDDMMYYYY(d) {
+                const dd = String(d.getDate()).padStart(2, '0');
+                const mm = String(d.getMonth() + 1).padStart(2, '0');
+                const yy = String(d.getFullYear());
+                return `${dd}/${mm}/${yy}`;
+            }
+
+            const I18N = {
+                missingXlsxLib: {{ _('Thiếu thư viện XLSX để xuất Excel.')|tojson }},
+                missingPdfLib: {{ _('Thiếu thư viện PDF để xuất file.')|tojson }},
+                exportFetchFailed: {{ _('Không lấy được dữ liệu đầy đủ để xuất.')|tojson }},
+                noDataToExport: {{ _('Không có dữ liệu để xuất')|tojson }},
+                batchSystemTitle: {{ _('HỆ THỐNG CẢNH BÁO SỚM')|tojson }},
+                batchProgramLine: {{ _('Ngành Hệ thống Thông tin – Trường ĐH Công Nghiệp TP.HCM')|tojson }},
+                batchResultTitle: {{ _('Kết quả dự đoán hàng loạt')|tojson }},
+                batchResultTitleWithClass: {{ _('Kết quả dự đoán hàng loạt - Lớp {class}')|tojson }},
+                exportDateLabel: {{ _('Ngày xuất:')|tojson }},
+                colNo: {{ _('STT')|tojson }},
+                colName: {{ _('Họ tên')|tojson }},
+                colStudentId: {{ _('MSSV')|tojson }},
+                colClass: {{ _('Lớp')|tojson }},
+                colRiskDelayPct: {{ _('Nguy cơ trễ (%%)')|tojson }},
+                colRiskPct: {{ _('Nguy cơ (%%)')|tojson }},
+                colWarningLevel: {{ _('Mức cảnh báo')|tojson }},
+                colPredictionResult: {{ _('Kết quả dự đoán')|tojson }},
+                colResult: {{ _('Kết quả')|tojson }},
+                batchSummaryTitle: {{ _('TỔNG KẾT DỰ ĐOÁN')|tojson }},
+                totalStudentsLabel: {{ _('Tổng số sinh viên:')|tojson }},
+                eligibleLabel: {{ _('Đủ điều kiện tốt nghiệp:')|tojson }},
+                riskLabel: {{ _('Nguy cơ trễ hạn:')|tojson }},
+                ineligibleLabel: {{ _('Không đủ điều kiện:')|tojson }},
+                noDataRow: {{ _('Không có dữ liệu.')|tojson }},
+                viewDetail: {{ _('Chi tiết')|tojson }},
+                riskHigh: {{ _('Cao')|tojson }},
+                riskMedium: {{ _('Trung bình')|tojson }},
+                riskLow: {{ _('Thấp')|tojson }},
+                labelGradGood: {{ _('Tốt nghiệp - Giỏi')|tojson }},
+                labelGradFair: {{ _('Tốt nghiệp - Khá')|tojson }},
+                labelGradAverage: {{ _('Tốt nghiệp - Trung bình')|tojson }},
+                labelOverdueToeic: {{ _('Vượt quá thời hạn do không hoàn thành TOEIC')|tojson }},
+                labelOverdueSubjects: {{ _('Vượt quá thời hạn do không hoàn thành môn học')|tojson }},
+                labelSuspend: {{ _('Đình chỉ')|tojson }},
+                notGraduated: {{ _('Chưa tốt nghiệp')|tojson }},
+            };
+
+            function translateRiskLevel(levelRaw) {
+                const s = String(levelRaw || '').trim().toLowerCase();
+                if (!s) return '';
+                if (s.includes('cao')) return I18N.riskHigh;
+                if (s.includes('trung')) return I18N.riskMedium;
+                if (s.includes('thấp') || s.includes('thap')) return I18N.riskLow;
+                return levelRaw;
+            }
+
+            function translateOutcomeLabel(labelRaw) {
+                const s = String(labelRaw || '').trim();
+                const lower = s.toLowerCase();
+                if (!lower) return '';
+
+                if (lower.includes('giỏi') || lower.includes('gioi')) return I18N.labelGradGood;
+                if (lower.includes('khá') || lower.includes('kha')) return I18N.labelGradFair;
+                if (lower.includes('trung bình') || lower.includes('trung binh')) return I18N.labelGradAverage;
+                if (lower.includes('toeic') && (lower.includes('không đạt') || lower.includes('khong dat') || lower.includes('thiếu') || lower.includes('thieu') || lower.includes('không hoàn thành') || lower.includes('khong hoan thanh'))) {
+                    return I18N.labelOverdueToeic;
+                }
+                if (lower.includes('không hoàn thành môn học') || lower.includes('khong hoan thanh mon hoc')) return I18N.labelOverdueSubjects;
+                if (lower.includes('đình chỉ') || lower.includes('dinh chi')) return I18N.labelSuspend;
+                if (lower.includes('chưa tốt nghiệp') || lower.includes('chua tot nghiep')) return I18N.notGraduated;
+
+                // Fallback: normalize legacy prefix
+                return s.replace('Đã tốt nghiệp - ', 'Tốt nghiệp - ').replace('Đã tốt nghiệp', 'Tốt nghiệp');
+            }
+
+            function _exportRowsFromPayload(fullPayload) {
+                const resultsAll = Array.isArray(fullPayload && fullPayload.results) ? fullPayload.results : [];
+                const rowsAll = resultsAll
+                    .filter(r => r && typeof r === 'object' && !r.error)
+                    .slice()
+                    .sort((a, b) => (Number(b.risk_pct || 0) - Number(a.risk_pct || 0)));
+
+                return rowsAll.map((r, idx) => {
+                    const info = r.student_info || {};
+                    return {
+                        stt: idx + 1,
+                        hoTen: safeText(info.name) || '-',
+                        mssv: safeText(info.student_id || r.mssv) || '-',
+                        lop: safeText(info.lop) || '-',
+                        nguyCo: safeText(r.risk_pct ?? ''),
+                        mucCanhBao: safeText(r.risk_level || ''),
+                        ketQua: safeText(r.graduation_status || ''),
+                    };
+                });
+            }
+
+            function _classifyOutcome(statusText) {
+                const s = String(statusText || '').toLowerCase();
+                if (!s) return 'ineligible';
+                const hasTotNghiep = s.includes('tốt nghiệp') || s.includes('tot nghiep');
+                const hasDelay = s.includes('vượt quá') || s.includes('vuot qua') || s.includes('trễ') || s.includes('tre') || s.includes('nguy cơ') || s.includes('nguy co');
+                if (hasDelay) return 'risk';
+                if (hasTotNghiep) return 'eligible';
+                return 'ineligible';
+            }
+
+            function _computeSummaryFromPayload(fullPayload) {
+                const resultsAll = Array.isArray(fullPayload && fullPayload.results) ? fullPayload.results : [];
+                const valid = resultsAll.filter(r => r && typeof r === 'object' && !r.error);
+                const total = valid.length;
+                let eligible = 0;
+                let risk = 0;
+                let ineligible = 0;
+                valid.forEach(r => {
+                    const t = _classifyOutcome(r.graduation_status);
+                    if (t === 'eligible') eligible += 1;
+                    else if (t === 'risk') risk += 1;
+                    else ineligible += 1;
+                });
+                function pct(n) {
+                    if (!total) return 0;
+                    return Math.round((n * 100) / total);
+                }
+                return {
+                    total,
+                    eligible,
+                    risk,
+                    ineligible,
+                    eligiblePct: pct(eligible),
+                    riskPct: pct(risk),
+                    ineligiblePct: pct(ineligible),
+                };
+            }
+
+            async function exportBatchExcel() {
+                if (typeof XLSX === 'undefined') {
+                    alert(I18N.missingXlsxLib);
+                    return;
+                }
+                const fullPayload = await fetchFullBatchPayload();
+                if (!fullPayload) {
+                    alert(I18N.exportFetchFailed);
+                    return;
+                }
+                const rowsAll = _exportRowsFromPayload(fullPayload);
+                if (!rowsAll.length) {
+                    alert(I18N.noDataToExport);
+                    return;
+                }
+
+                const summary = _computeSummaryFromPayload(fullPayload);
+
+                const lopLabel = safeText(fullPayload.requested_lop || '');
+                const exportDate = _formatDateDDMMYYYY(new Date());
+
+                const data = [];
+                data.push([I18N.batchSystemTitle]);
+                data.push([I18N.batchProgramLine]);
+                data.push([]);
+                data.push([lopLabel ? I18N.batchResultTitleWithClass.replace('{class}', lopLabel) : I18N.batchResultTitle]);
+                data.push([`${I18N.exportDateLabel} ${exportDate}`]);
+                data.push([]);
+
+                const header = [I18N.colNo, I18N.colName, I18N.colStudentId, I18N.colClass, I18N.colRiskDelayPct, I18N.colWarningLevel, I18N.colPredictionResult];
+                data.push(header);
+                rowsAll.forEach(r => {
+                    data.push([r.stt, r.hoTen, r.mssv, r.lop, r.nguyCo, translateRiskLevel(r.mucCanhBao), translateOutcomeLabel(r.ketQua)]);
+                });
+
+                data.push([]);
+                data.push([I18N.batchSummaryTitle]);
+                data.push([`- ${I18N.totalStudentsLabel} ${summary.total}`]);
+                data.push([`- ${I18N.eligibleLabel} ${summary.eligible} (${summary.eligiblePct}%)`]);
+                data.push([`- ${I18N.riskLabel} ${summary.risk} (${summary.riskPct}%)`]);
+                data.push([`- ${I18N.ineligibleLabel} ${summary.ineligible} (${summary.ineligiblePct}%)`]);
+
+                const ws = XLSX.utils.aoa_to_sheet(data);
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'KetQua');
+
+                const fileSuffix = lopLabel ? ('_' + _sanitizeFilePart(lopLabel)) : '';
+                XLSX.writeFile(wb, `ket_qua_du_doan_hang_loat${fileSuffix}.xlsx`);
+            }
+
+            async function exportBatchPdf() {
+                if (typeof pdfMake === 'undefined') {
+                    alert(I18N.missingPdfLib);
+                    return;
+                }
+                const fullPayload = await fetchFullBatchPayload();
+                if (!fullPayload) {
+                    alert(I18N.exportFetchFailed);
+                    return;
+                }
+                const rowsAll = _exportRowsFromPayload(fullPayload);
+                if (!rowsAll.length) {
+                    alert(I18N.noDataToExport);
+                    return;
+                }
+
+                const summary = _computeSummaryFromPayload(fullPayload);
+
+                const lopLabel = safeText(fullPayload.requested_lop || '');
+                const exportDate = _formatDateDDMMYYYY(new Date());
+
+                const body = [[
+                    I18N.colNo, I18N.colName, I18N.colStudentId, I18N.colClass, I18N.colRiskPct, I18N.colWarningLevel, I18N.colResult
+                ]];
+                rowsAll.forEach(r => {
+                    body.push([String(r.stt), r.hoTen, r.mssv, r.lop, String(r.nguyCo), translateRiskLevel(r.mucCanhBao), translateOutcomeLabel(r.ketQua)]);
+                });
+
+                const docDefinition = {
+                    pageOrientation: 'landscape',
+                    content: [
+                        {
+                            stack: [
+                                { text: I18N.batchSystemTitle, style: 'title' },
+                                { text: I18N.batchProgramLine, style: 'subtitle' },
+                                { text: ' ', margin: [0, 4, 0, 0] },
+                                { text: lopLabel ? I18N.batchResultTitleWithClass.replace('{class}', lopLabel) : I18N.batchResultTitle, style: 'header' },
+                                { text: `${I18N.exportDateLabel} ${exportDate}`, style: 'meta' }
+                            ]
+                        },
+                        {
+                            table: {
+                                headerRows: 1,
+                                widths: [30, '*', 70, 70, 60, 70, '*'],
+                                body
+                            },
+                            layout: 'lightHorizontalLines'
+                        },
+                        { text: ' ', margin: [0, 6, 0, 0] },
+                        { text: I18N.batchSummaryTitle, style: 'section' },
+                        {
+                            ul: [
+                                `${I18N.totalStudentsLabel} ${summary.total}`,
+                                `${I18N.eligibleLabel} ${summary.eligible} (${summary.eligiblePct}%)`,
+                                `${I18N.riskLabel} ${summary.risk} (${summary.riskPct}%)`,
+                                `${I18N.ineligibleLabel} ${summary.ineligible} (${summary.ineligiblePct}%)`,
+                            ],
+                            margin: [0, 4, 0, 0]
+                        }
+                    ],
+                    styles: {
+                        title: { fontSize: 14, bold: true, alignment: 'center', margin: [0, 0, 0, 2] },
+                        subtitle: { fontSize: 10, alignment: 'center', color: '#555555', margin: [0, 0, 0, 8] },
+                        header: { fontSize: 12, bold: true, margin: [0, 0, 0, 2] },
+                        meta: { fontSize: 9, color: '#666666', margin: [0, 0, 0, 10] },
+                        section: { fontSize: 11, bold: true }
+                    },
+                    defaultStyle: { fontSize: 9 }
+                };
+
+                const fileSuffix = lopLabel ? ('_' + _sanitizeFilePart(lopLabel)) : '';
+                pdfMake.createPdf(docDefinition).download(`ket_qua_du_doan_hang_loat${fileSuffix}.pdf`);
+            }
+
+            // Render table
+            const payload = window.__BATCH_PAYLOAD__ || {};
+            const results = Array.isArray(payload.results) ? payload.results : [];
+            const tbody = document.getElementById('batchTbody');
+
+            function badgeClass(level) {
+                const s = String(level || '').toLowerCase();
+                if (s.includes('cao')) return 'badge bg-danger';
+                if (s.includes('trung')) return 'badge bg-warning text-dark';
+                return 'badge bg-success';
+            }
+
+            function safeText(x) { return (x === null || x === undefined) ? '' : String(x); }
+
+            const rows = results
+                .filter(r => r && typeof r === 'object')
+                .slice()
+                .sort((a, b) => (Number(b.risk_pct || 0) - Number(a.risk_pct || 0)));
+
+            if (!rows.length) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-muted">' + I18N.noDataRow + '</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = '';
+            rows.forEach((r) => {
+                const info = r.student_info || {};
+                const sid = safeText(info.student_id || r.mssv);
+                const detailUrl = `/batch_dashboard/${encodeURIComponent(String('{{ batch_id }}'))}/detail/${encodeURIComponent(sid)}?page=${encodeURIComponent(String('{{ page }}'))}`;
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${safeText(info.name) || '-'}</td>
+                    <td>${safeText(info.student_id || r.mssv) || '-'}</td>
+                    <td>${safeText(info.lop) || '-'}</td>
+                    <td>
+                        <div><span class="${badgeClass(r.risk_level)}">${translateRiskLevel(safeText(r.risk_level || '-'))}: ${safeText(r.risk_pct ?? 0)}%</span></div>
+                        <div class="text-muted small mt-1">${translateOutcomeLabel(safeText(r.graduation_status || ''))}</div>
+                    </td>
+                    <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="${detailUrl}">${I18N.viewDetail}</a></td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            // Export buttons
+            const excelBtn = document.getElementById('exportExcelBtn');
+            if (excelBtn) {
+                excelBtn.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    exportBatchExcel();
+                });
+            }
+            const pdfBtn = document.getElementById('exportPdfBtn');
+            if (pdfBtn) {
+                pdfBtn.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    exportBatchPdf();
+                });
+            }
+        });
+    </script>
+</body>
+
+</html>

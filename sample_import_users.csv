@@ -1,0 +1,6 @@
+username,password,role,ho_dem,ten,lop,nganh,email,phone,homeroom_classes
+21001234,Abc@1234,student,Nguyễn Văn,An,DHHTTT16A,Hệ thống Thông tin,,,
+21005678,Abc@1234,student,Trần Thị,Bình,DHHTTT17A,Hệ thống Thông tin,,,
+gv001,Abc@1234,teacher,Lê Minh,Khôi,,,gv001@domain.com,0901234567,"DHHTTT16A;DHHTTT17A"
+gv002,Abc@1234,teacher,Phạm Thu,Hà,,,gv002@domain.com,0902345678,"DHHTTT18A"
+admin01,Abc@1234,admin,Nguyễn Thị,Admin,,,admin01@domain.com,0909999999,

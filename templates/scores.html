@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang }}">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ _('Thông tin điểm sinh viên') }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/scores.css') }}">
+</head>
+<body>
+    <div class="score-box">
+        <div class="d-flex justify-content-end mb-2">
+            {% include '_lang_switch.html' %}
+        </div>
+        <h2>{{ _('Xin chào,') }} {{ mssv }}</h2>
+        <div class="mb-2 text-muted">{{ _('Dự đoán tốt nghiệp sử dụng mô hình XGBoost duy nhất') }}</div>
+        <form method="post">
+            <table>
+                <tr>
+                    <th>{{ _('Môn học') }}</th>
+                    <th>{{ _('Điểm') }}</th>
+                </tr>
+                {% for mon, diem in scores.items() if mon != 'MSSV' %}
+                <tr>
+                    <td>{{ mon }}</td>
+                    <td><input type="number" name="{{ mon }}" value="{{ diem }}" min="0" max="10" step="0.01"></td>
+                </tr>
+                {% endfor %}
+            </table>
+            <div class="actions">
+                <button type="submit">{{ _('Cập nhật điểm') }}</button>
+                <a href="/change_password"><button type="button">{{ _('Đổi mật khẩu') }}</button></a>
+                <a href="/logout"><button type="button" class="logout">{{ _('Đăng xuất') }}</button></a>
+            </div>
+        </form>
+        {% if msg %}<div class="msg">{{ msg }}</div>{% endif %}
+        {% if error %}<div class="error">{{ error }}</div>{% endif %}
+    </div>
+</body>
+</html>

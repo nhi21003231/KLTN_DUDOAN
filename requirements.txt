@@ -1,0 +1,11 @@
+Flask
+Flask-Babel
+Flask-JWT-Extended
+mysql-connector-python
+pandas
+numpy
+scikit-learn
+scipy
+xgboost
+joblib
+gunicorn

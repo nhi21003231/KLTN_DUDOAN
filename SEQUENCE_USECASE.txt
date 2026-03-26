@@ -1,0 +1,211 @@
+SEQUENCE DIAGRAMS (USE CASE) – Cause-aware XGBoost (Flask + MySQL)
+Ngày tạo: 06/03/2026
+
+Cách xem/"vẽ":
+- Copy từng khối ```mermaid``` vào https://mermaid.live để render hình.
+- Hoặc dùng extension Mermaid trong VS Code để preview.
+
+
+1) UC-03 – Đăng nhập sinh viên (GET/POST /login)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Student
+    participant Browser
+    participant Flask as Flask app.py
+    participant MySQL as MySQL(users, sinhvien_scores)
+    participant JWT as JWTManager
+
+    Student->>Browser: Mở /login
+    Browser->>Flask: GET /login
+    Flask-->>Browser: Render login.html
+
+    Student->>Browser: Nhập MSSV + mật khẩu
+    Browser->>Flask: POST /login {mssv,password}
+    Flask->>MySQL: SELECT users WHERE username=mssv
+    MySQL-->>Flask: user(role,password_hash)
+    Flask->>Flask: Verify password + role==student
+    Flask->>JWT: create_access_token(identity=mssv)
+    JWT-->>Flask: access_token
+    Flask->>Flask: session['mssv']=mssv; session['role']='student'
+    Flask->>MySQL: (optional) lấy fullname từ sinhvien_scores
+    MySQL-->>Flask: fullname
+    Flask-->>Browser: JSON {access_token, role, fullname, redirect_url:"/"}
+```
+
+
+2) UC-20/21 – Dashboard SV: /history + fetch /api/student_dashboard
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Student
+    participant Browser
+    participant Flask as Flask app.py
+    participant MySQL as MySQL(prediction_history)
+
+    Student->>Browser: Truy cập /history
+    Browser->>Flask: GET /history (cookie session)
+    Flask->>Flask: Check session.mssv && role==student
+    Flask-->>Browser: Render dashboard.html
+
+    Browser->>Flask: GET /api/student_dashboard?page=1&page_size=5
+    Flask->>Flask: Resolve mssv (session ưu tiên, JWT optional)
+    Flask->>MySQL: SELECT prediction_history WHERE mssv ORDER BY id DESC LIMIT 12 (trend)
+    MySQL-->>Flask: trend_rows
+    Flask->>MySQL: SELECT COUNT(*) WHERE mssv (pagination)
+    MySQL-->>Flask: total_count
+    Flask->>MySQL: SELECT prediction_history WHERE mssv ORDER BY id DESC LIMIT page_size OFFSET ...
+    MySQL-->>Flask: page_rows
+    Flask->>Flask: Compute notice (so sánh 2 lần gần nhất)
+    Flask-->>Browser: JSON {notice, trend, history, latest, recent, pagination...}
+
+    Browser->>Browser: Render chart + bảng lịch sử
+```
+
+
+3) UC-06 – Dự đoán nhanh theo điểm nhập tay (/predict) + lưu lịch sử nếu có session
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User as Guest/Student/Teacher/Admin
+    participant Browser
+    participant Flask as Flask app.py
+    participant Predictor as XGBoostPredictor
+    participant MySQL as MySQL(prediction_history)
+
+    User->>Browser: Nhập điểm môn học
+    Browser->>Flask: POST /predict {scores...}
+    Flask->>Flask: Validate & normalize input_scores (TOEIC pass/fail)
+    Flask->>Predictor: predict(input_scores)
+    Predictor-->>Flask: label, probabilities
+    Flask->>Flask: Compute risk_pct + reason_breakdown
+    Flask->>Flask: Build suggestions (future_attention_suggestions)
+
+    alt Có session.mssv
+        Flask->>MySQL: INSERT prediction_history(mssv,input_data,probabilities,...)
+        MySQL-->>Flask: history_id
+        Flask-->>Browser: JSON + history_id + notice
+    else Không có session
+        Flask-->>Browser: JSON kết quả (không lưu DB)
+    end
+```
+
+
+4) UC-07 – Dự đoán theo MSSV (/api/predict_student) (lấy điểm từ DB + điểm bổ sung)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client
+    participant Flask as Flask app.py
+    participant MySQL as MySQL(sinhvien_scores, prediction_history)
+    participant Predictor as XGBoostPredictor
+
+    Client->>Flask: POST /api/predict_student {mssv, additional_scores}
+    Flask->>MySQL: SELECT * FROM sinhvien_scores WHERE MSSV=mssv
+    MySQL-->>Flask: row + scores
+    Flask->>Flask: Merge DB scores + additional_scores
+    Flask->>Predictor: predict(merged_scores)
+    Predictor-->>Flask: label, probabilities
+    Flask->>Flask: Compute toeic_comparison + suggestions
+    Flask->>MySQL: INSERT prediction_history(mssv,input_data,probabilities,analysis_summary)
+    MySQL-->>Flask: ok
+    Flask-->>Client: JSON {success, student_info, probabilities, ...}
+```
+
+
+5) UC-45 – Admin import điểm hàng loạt (/admin/scores import_scores_bulk)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Admin
+    participant Browser
+    participant Flask as Flask app.py
+    participant MySQL as MySQL(users, sinhvien_scores, classes)
+
+    Admin->>Browser: Upload CSV điểm
+    Browser->>Flask: POST /admin/scores (multipart) action=import_scores_bulk
+    Flask->>Flask: Guard admin (session.role==admin)
+    Flask->>Flask: Parse CSV header + map cột môn
+
+    loop Mỗi dòng CSV
+        Flask->>MySQL: (best-effort) INSERT class nếu có Lop
+        Flask->>MySQL: SELECT users WHERE username=MSSV
+        alt Chưa có user
+            Flask->>MySQL: INSERT users(role=student,password default)
+        else Có user
+            Flask->>Flask: Validate role==student
+        end
+        Flask->>MySQL: UPSERT sinhvien_scores (whitelist subject_columns)
+    end
+
+    Flask-->>Browser: Render admin_scores.html + msg thống kê
+```
+
+
+6) UC-32 – Teacher batch predict từ DB (/batch_predict_students)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Teacher
+    participant Browser
+    participant Flask as Flask app.py
+    participant MySQL as MySQL(teacher_profiles, sinhvien_scores)
+    participant Predictor as XGBoostPredictor
+    participant Store as FileStore(uploads/batch_results)
+
+    Teacher->>Browser: Chọn lớp hoặc danh sách MSSV
+    Browser->>Flask: POST /batch_predict_students {lop|mssv_list}
+    Flask->>Flask: Check role teacher/admin
+
+    alt role==teacher
+        Flask->>MySQL: SELECT teacher_profiles.homeroom_classes
+        MySQL-->>Flask: allowed classes
+        Flask->>Flask: Filter/deny nếu lop không thuộc allowed
+    end
+
+    opt Nếu có lop
+        Flask->>MySQL: SELECT MSSV FROM sinhvien_scores WHERE Lop=lop
+        MySQL-->>Flask: mssv_list
+    end
+
+    loop mỗi MSSV
+        Flask->>MySQL: SELECT * FROM sinhvien_scores WHERE MSSV
+        MySQL-->>Flask: scores
+        Flask->>Predictor: predict(scores)
+        Predictor-->>Flask: label, probabilities
+        Flask->>Flask: risk_pct + reason_breakdown
+    end
+
+    Flask->>Store: Save JSON payload by batch_id
+    Store-->>Flask: ok
+    Flask-->>Browser: JSON {success,batch_id,results}
+
+    Browser->>Flask: GET /batch_dashboard/<batch_id>
+    Flask-->>Browser: Render batch_dashboard.html
+```
+
+
+7) UC-24 – Upload avatar (/api/avatar)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant Browser
+    participant Flask as Flask app.py
+    participant FS as FileSystem(uploads/avatars)
+
+    User->>Browser: Chọn ảnh avatar
+    Browser->>Flask: POST /api/avatar (multipart: avatar)
+    Flask->>Flask: Resolve identity (JWT optional -> session)
+    Flask->>Flask: Validate ext + size <= 2MB
+    Flask->>FS: Save avatar file + remove old ext
+    FS-->>Flask: ok
+    Flask-->>Browser: JSON {ok:true, avatar_url, v}
+```

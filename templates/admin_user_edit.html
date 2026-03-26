@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang }}">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{ _('Admin - Sửa user') }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_user_edit.css') }}">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="app-sidebar" id="appSidebar">
+        <div class="sidebar-header">
+            <div class="sidebar-title">{{ _('CHỨC NĂNG') }}</div>
+            <button class="sidebar-toggle" type="button" id="sidebarToggle" aria-label="{{ _('Thu gọn/Mở rộng menu') }}">
+                <i class="fas fa-th"></i>
+            </button>
+        </div>
+        <a class="sidebar-link" href="/">
+            <i class="fas fa-home"></i>
+            <span class="sidebar-text">{{ _('Trang chủ') }}</span>
+        </a>
+
+        <a class="sidebar-link" href="/admin/scores">
+            <i class="fas fa-pen-to-square"></i>
+            <span class="sidebar-text">{{ _('Nhập/Cập nhật điểm') }}</span>
+        </a>
+
+        <div class="sidebar-group">
+            <button class="sidebar-link sidebar-dropdown-toggle active" type="button" aria-expanded="true" aria-controls="usersSubmenu" data-open-prefix="/admin/users">
+                <i class="fas fa-users-gear"></i>
+                <span class="sidebar-text">{{ _('Quản lý users') }}</span>
+                <i class="fas fa-chevron-down sidebar-chevron" aria-hidden="true"></i>
+            </button>
+            <div class="sidebar-sub" id="usersSubmenu" aria-label="{{ _('Chức năng quản lý users') }}">
+                <a class="sidebar-sublink" href="/admin/users?view=create" data-users-view="create">
+                    <i class="fas fa-user-plus"></i>
+                    <span class="sidebar-text">{{ _('Thêm user') }}</span>
+                </a>
+                <a class="sidebar-sublink" href="/admin/users?view=list" data-users-view="list">
+                    <i class="fas fa-list"></i>
+                    <span class="sidebar-text">{{ _('Danh sách users') }}</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="sidebar-group">
+            <button class="sidebar-link sidebar-dropdown-toggle" type="button" aria-expanded="false" aria-controls="homeroomSubmenu" data-open-prefix="/admin/homeroom">
+                <i class="fas fa-chalkboard-user"></i>
+                <span class="sidebar-text">{{ _('Lớp chủ nhiệm') }}</span>
+                <i class="fas fa-chevron-down sidebar-chevron" aria-hidden="true"></i>
+            </button>
+            <div class="sidebar-sub" id="homeroomSubmenu" aria-label="{{ _('Chức năng lớp chủ nhiệm') }}">
+                <a class="sidebar-sublink" href="/admin/homeroom/manage">
+                    <i class="fas fa-list"></i>
+                    <span class="sidebar-text">{{ _('Quản lý lớp chủ nhiệm') }}</span>
+                </a>
+                <a class="sidebar-sublink" href="/admin/homeroom">
+                    <i class="fas fa-pen-to-square"></i>
+                    <span class="sidebar-text">{{ _('Cập nhật lớp chủ nhiệm') }}</span>
+                </a>
+            </div>
+        </div>
+    </aside>
+
+    <div class="app-main">
+        <nav class="navbar navbar-expand-lg navbar-light app-topbar">
+            <div class="container-fluid">
+                <span class="navbar-brand"><i class="fas fa-user-gear me-2"></i>{{ _('Sửa user') }}</span>
+                <div class="ms-auto d-flex align-items-center gap-2">
+                    {% include '_lang_switch.html' %}
+                    <div class="dropdown">
+                        <a href="#" class="d-flex align-items-center text-decoration-none dropdown-toggle"
+                           id="dropdownMenuButton" data-bs-toggle="dropdown" aria-expanded="false">
+                           <img src="https://ui-avatars.com/api/?name={{ admin|default('Admin')|urlencode }}" alt="avatar" width="32" height="32"
+                               class="rounded-circle me-2" id="userAvatar">
+                           <span class="fw-bold text-primary" id="userFullName">{{ admin }}</span>
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="dropdownMenuButton">
+                            <li><a class="dropdown-item" href="/profile"><i class="fas fa-user me-2"></i>{{ _('Thông tin cá nhân') }}</a></li>
+                            <li><a class="dropdown-item" href="/change_password"><i class="fas fa-key me-2"></i>{{ _('Đổi mật khẩu') }}</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item text-danger" href="/logout"><i class="fas fa-sign-out-alt me-2"></i>{{ _('Đăng xuất') }}</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <div class="app-content">
+            <div class="container container-narrow">
+    <div class="mb-3">
+        <div class="h4 mb-0">{{ _('Cập nhật user') }}</div>
+        <div class="muted">{{ _('ID:') }} <strong>{{ user.id }}</strong></div>
+    </div>
+
+    {% if msg %}
+        <div class="alert alert-success">{{ msg }}</div>
+    {% endif %}
+    {% if error %}
+        <div class="alert alert-danger">{{ error }}</div>
+    {% endif %}
+
+    <div class="card">
+        <div class="card-header"><strong>{{ _('Thông tin') }}</strong></div>
+        <div class="card-body">
+            <form method="post" class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label" for="adminEditUsername">{{ _('Tài khoản') }}</label>
+                    <input class="form-control" id="adminEditUsername" name="username" value="{{ user.username }}" required readonly>
+                    <!-- <div class="form-text">Nếu role=student thì tài khoản cũng chính là MSSV.</div> -->
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="adminEditRole">{{ _('Role') }}</label>
+                    <!-- <select class="form-select" id="adminEditRole" name="role" required>
+                        <option value="student" {% if (user.role or '')|lower == 'student' %}selected{% endif %}>student</option>
+                        <option value="teacher" {% if (user.role or '')|lower == 'teacher' %}selected{% endif %}>teacher</option>
+                        <option value="admin" {% if (user.role or '')|lower == 'admin' %}selected{% endif %}>admin</option>
+                    </select> -->
+                    <input class="form-control" id="adminEditRole" name="role" value="{{ user.role }}" required readonly>
+                </div>
+
+                <div class="col-md-6 edit-student-only">
+                    <label class="form-label">{{ _('Họ đệm') }}</label>
+                    <input class="form-control" name="student_ho_dem" value="{{ student_ho_dem }}" placeholder="{{ _('VD: Nguyễn Văn') }}">
+                </div>
+                <div class="col-md-6 edit-student-only">
+                    <label class="form-label">{{ _('Tên') }}</label>
+                    <input class="form-control" name="student_ten" value="{{ student_ten }}" placeholder="{{ _('VD: An') }}">
+                </div>
+
+                <div class="col-md-6 edit-teacher-admin-only">
+                    <label class="form-label">{{ _('Họ đệm') }}</label>
+                    <input class="form-control" name="staff_ho_dem" value="{{ staff_ho_dem }}" placeholder="{{ _('VD: Trần Văn') }}" data-staff-required="1">
+                </div>
+                <div class="col-md-6 edit-teacher-admin-only">
+                    <label class="form-label">{{ _('Tên') }}</label>
+                    <input class="form-control" name="staff_ten" value="{{ staff_ten }}" placeholder="{{ _('VD: A') }}" data-staff-required="1">
+                </div>
+                <div class="col-md-6 edit-teacher-admin-only">
+                    <label class="form-label">{{ _('Email') }}</label>
+                    <input class="form-control" name="staff_email" type="email" value="{{ staff_email }}" placeholder="{{ _('VD: gv1@domain.com') }}">
+                </div>
+                <div class="col-md-6 edit-teacher-admin-only">
+                    <label class="form-label">{{ _('SĐT') }}</label>
+                    <input class="form-control" name="staff_phone" value="{{ staff_phone }}" placeholder="{{ _('VD: 0901234567') }}">
+                </div>
+
+                <div class="col-12 edit-teacher-only">
+                    <label class="form-label" for="edit_homeroom_classes">{{ _('Chủ nhiệm lớp') }}</label>
+                    <div class="class-checkboxes" id="edit_homeroom_classes" role="group" aria-label="{{ _('Chọn lớp chủ nhiệm') }}">
+                        {% for c in classes %}
+                            {% set checked = (c in (staff_homeroom_classes or [])) %}
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="homeroom_classes" id="edit_homeroom_{{ loop.index }}" value="{{ c }}" {% if checked %}checked{% endif %}>
+                                <label class="form-check-label" for="edit_homeroom_{{ loop.index }}">{{ c }}</label>
+                            </div>
+                        {% endfor %}
+                        {% if not classes %}
+                            <div class="text-muted">{{ _('Chưa có lớp trong CSDL.') }}</div>
+                        {% endif %}
+                    </div>
+                    <!-- <div class="form-text">Click để chọn nhiều lớp (không cần giữ Ctrl).</div> -->
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label">{{ _('Reset mật khẩu') }}</label>
+                    <div class="pw-field">
+                        <input class="form-control" id="admin_reset_password" name="new_password" type="password" placeholder="{{ _('Để trống nếu không đổi') }}">
+                        <button class="pw-toggle js-toggle-password" type="button" data-target="#admin_reset_password" aria-label="{{ _('Hiện/ẩn mật khẩu') }}">
+                            <i class="fa-solid fa-eye-slash"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="col-12 d-flex justify-content-end gap-2">
+                    <a class="btn btn-outline-secondary" href="/admin/users">{{ _('Hủy') }}</a>
+                    <button class="btn btn-primary" type="submit"><i class="fas fa-save me-1"></i>{{ _('Lưu') }}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const userFullNameEl = document.getElementById('userFullName');
+    const userAvatarEl = document.getElementById('userAvatar');
+    const username = (localStorage.getItem('mssv') || '').trim() || (userFullNameEl ? userFullNameEl.textContent.trim() : '');
+    let fullname = (localStorage.getItem('fullname') || '').trim();
+
+    function _getAvatarV() {
+        try { return localStorage.getItem('avatar_v') || ''; } catch (e) { return ''; }
+    }
+    function _avatarUrl(u, displayName) {
+        const v = _getAvatarV();
+        const qs = new URLSearchParams();
+        if (displayName) qs.set('name', displayName);
+        if (v) qs.set('v', v);
+        return `/avatar/${encodeURIComponent(u || '')}?${qs.toString()}`;
+    }
+    function applyName(nameText) {
+        const displayName = nameText ? nameText : (username || 'admin');
+        if (userFullNameEl) userFullNameEl.textContent = displayName;
+        if (userAvatarEl) userAvatarEl.src = _avatarUrl(username || displayName, displayName);
+    }
+
+    applyName(fullname);
+    if (!fullname && username) {
+        fetch('/api/me')
+            .then(res => res.json())
+            .then(data => {
+                if (data && data.ok === true && data.fullname) {
+                    fullname = String(data.fullname);
+                    try { localStorage.setItem('fullname', fullname); } catch (e) { /* ignore */ }
+                    applyName(fullname);
+                }
+            })
+            .catch(function () { /* ignore */ });
+    }
+
+    // Sidebar UX: remember collapsed state
+    (function () {
+        const key = 'sidebar_collapsed';
+        try {
+            if (localStorage.getItem(key) === '1') document.body.classList.add('sidebar-collapsed');
+        } catch (e) {
+            // ignore
+        }
+    })();
+
+    const toggleBtn = document.getElementById('sidebarToggle');
+    if (toggleBtn) {
+        toggleBtn.addEventListener('click', function () {
+            document.body.classList.toggle('sidebar-collapsed');
+            try {
+                localStorage.setItem('sidebar_collapsed', document.body.classList.contains('sidebar-collapsed') ? '1' : '0');
+            } catch (e) {
+                // ignore
+            }
+        });
+    }
+
+    // Sidebar UX: auto-highlight active link based on URL
+    (function () {
+        try {
+            const path = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
+            const links = Array.from(document.querySelectorAll('.app-sidebar a.sidebar-link[href]'));
+            for (const a of links) {
+                const href = a.getAttribute('href');
+                if (!href || href === '#') continue;
+                const p = new URL(href, window.location.origin).pathname.replace(/\/+$/, '') || '/';
+                if (p === path) {
+                    links.forEach(x => x.classList.remove('active'));
+                    a.classList.add('active');
+                    break;
+                }
+            }
+        } catch (e) {
+            // ignore
+        }
+    })();
+
+    // Sidebar dropdowns
+    (function () {
+        const groups = document.querySelectorAll('.app-sidebar .sidebar-group');
+        const path = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
+
+        groups.forEach(function (group) {
+            const toggle = group.querySelector('.sidebar-dropdown-toggle');
+            if (!toggle) return;
+
+            function setOpen(isOpen) {
+                group.classList.toggle('open', !!isOpen);
+                toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            }
+
+            const prefix = (toggle.getAttribute('data-open-prefix') || '').trim();
+            if (prefix && path.startsWith(prefix)) setOpen(true);
+
+            toggle.addEventListener('click', function () {
+                setOpen(!group.classList.contains('open'));
+            });
+        });
+    })();
+
+    const roleEdit = document.getElementById('adminEditRole');
+    const studentOnlyBlocks = document.querySelectorAll('.edit-student-only');
+    const teacherAdminBlocks = document.querySelectorAll('.edit-teacher-admin-only');
+    const teacherOnlyBlocks = document.querySelectorAll('.edit-teacher-only');
+
+    function applyEditRoleVisibility() {
+        if (!roleEdit) return;
+        const v = (roleEdit.value || '').toLowerCase();
+        const isStudent = v === 'student';
+        const isTeacherOrAdmin = (v === 'teacher' || v === 'admin');
+        const isTeacher = v === 'teacher';
+        studentOnlyBlocks.forEach(function (block) {
+            block.hidden = !isStudent;
+            block.querySelectorAll('input, select, textarea').forEach(function (el) {
+                el.disabled = !isStudent;
+            });
+        });
+
+        teacherAdminBlocks.forEach(function (block) {
+            block.hidden = !isTeacherOrAdmin;
+            block.querySelectorAll('input, select, textarea').forEach(function (el) {
+                el.disabled = !isTeacherOrAdmin;
+            });
+        });
+
+        teacherOnlyBlocks.forEach(function (block) {
+            block.hidden = !isTeacher;
+            block.querySelectorAll('input, select, textarea').forEach(function (el) {
+                el.disabled = !isTeacher;
+            });
+        });
+
+        document.querySelectorAll('[data-staff-required="1"]').forEach(function (el) {
+            el.required = isTeacherOrAdmin;
+        });
+    }
+
+    if (roleEdit) {
+        roleEdit.addEventListener('change', applyEditRoleVisibility);
+        applyEditRoleVisibility();
+    }
+
+    // Password eye toggle (admin edit user)
+    document.querySelectorAll('.js-toggle-password').forEach(function (btn) {
+        const sel = btn.getAttribute('data-target');
+        const input = sel ? document.querySelector(sel) : null;
+        const icon = btn.querySelector('i');
+        if (!input || !icon) return;
+
+        btn.addEventListener('click', function () {
+            const willShow = input.type === 'password';
+            input.type = willShow ? 'text' : 'password';
+            icon.classList.toggle('fa-eye', willShow);
+            icon.classList.toggle('fa-eye-slash', !willShow);
+        });
+    });
+});
+</script>
+</body>
+</html>

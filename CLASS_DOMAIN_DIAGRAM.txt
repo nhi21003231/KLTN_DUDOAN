@@ -1,0 +1,173 @@
+SƠ ĐỒ CLASS + DOMAIN (Mermaid) – Cause-aware XGBoost (Flask + MySQL)
+Ngày tạo: 06/03/2026
+
+Cách xem/"vẽ":
+- Copy khối ```mermaid``` vào https://mermaid.live để render hình.
+- Hoặc dùng extension Mermaid trong VS Code.
+
+Mục tiêu sơ đồ:
+- Nhìn theo "domain": User/TeacherProfile/SinhVienScores/PredictionHistory/Class/BatchResult.
+- Nhìn theo "application": Flask routes gọi services và predictor.
+
+
+1) DOMAIN MODEL (gần với DB + dữ liệu lưu file)
+
+```mermaid
+classDiagram
+    direction LR
+
+    class User {
+      +int id
+      +string username  // MSSV hoặc staff username
+      +string password  // hash
+      +string role      // student|teacher|admin
+    }
+
+    class TeacherProfile {
+      +string username
+      +string ho_dem
+      +string ten
+      +string email
+      +string phone
+      +string homeroom_classes  // JSON list[str]
+    }
+
+    class SinhVienScores {
+      +string MSSV
+      +string Ho_dem
+      +string Ten
+      +string Lop
+      +string Nganh
+      +string Nam
+      +dict subject_scores  // các cột môn (dynamic)
+    }
+
+    class PredictionHistory {
+      +int id
+      +string mssv
+      +json input_data
+      +json prediction_result  // label->prob
+      +json prediction_with_toeic
+      +text analysis_result
+      +text analysis_summary
+      +datetime timestamp
+    }
+
+    class ClassItem {
+      +string name  // Lop
+    }
+
+    class BatchResult {
+      +string batch_id
+      +int created_at
+      +string source  // file|db
+      +string requested_by
+      +string requested_role
+      +string requested_lop
+      +int total
+      +list results
+      +string storage_path  // uploads/batch_results/<id>.json
+    }
+
+    %% Relationships (logical)
+    User "1" --> "0..1" TeacherProfile : has (teacher/admin)
+    User "1" --> "0..1" SinhVienScores : has (student)
+    User "1" --> "0..*" PredictionHistory : creates/owns (by mssv)
+
+    ClassItem "1" --> "0..*" SinhVienScores : contains (Lop)
+    TeacherProfile "1" --> "0..*" ClassItem : homeroom_classes
+
+    BatchResult "1" --> "0..*" PredictionHistory : may save
+```
+
+
+2) APPLICATION/ARCHITECTURE VIEW (routes -> services -> persistence/predictor)
+
+```mermaid
+classDiagram
+    direction LR
+
+    class FlaskApp {
+      +route /login
+      +route /login_teacher
+      +route /admin/*
+      +route /predict
+      +route /api/student_dashboard
+      +route /batch_predict*
+    }
+
+    class AuthService {
+      +loginStudent(mssv,password)
+      +loginStaff(username,password)
+      +changePassword(identity,oldPw,newPw)
+    }
+
+    class UserRepository {
+      +getByUsername(username)
+      +createUser(username,password,role)
+      +updateUser(...)
+      +deleteUser(id)
+    }
+
+    class TeacherProfileRepository {
+      +getProfile(username)
+      +upsertProfile(username,ho_dem,ten,email,phone,homeroom_classes)
+    }
+
+    class ScoresRepository {
+      +getStudentRow(mssv)
+      +ensureRow(mssv,ho_dem,ten,lop,nganh)
+      +upsertScores(mssv,score_updates)
+      +listStudentsByClass(lop)
+    }
+
+    class PredictionRepository {
+      +insertHistory(mssv,input_data,probs,toeic,analysis)
+      +listHistory(mssv,limit,offset)
+      +getHistoryById(id)
+      +countHistory(mssv)
+    }
+
+    class ClassRepository {
+      +listClasses()
+      +createClass(name)
+    }
+
+    class BatchStore {
+      +save(batch_id,payload)  // JSON file
+      +load(batch_id)
+      +pathOf(batch_id)
+    }
+
+    class Predictor {
+      +subject_columns
+      +predict(input_scores) (label, probs)
+      +validate_score(subject,score)
+      +get_valid_scores(subject)
+    }
+
+    class AvatarService {
+      +upload(identity,file)
+      +resolve(identity)
+    }
+
+    FlaskApp --> AuthService
+    FlaskApp --> ScoresRepository
+    FlaskApp --> PredictionRepository
+    FlaskApp --> TeacherProfileRepository
+    FlaskApp --> ClassRepository
+    FlaskApp --> BatchStore
+    FlaskApp --> Predictor
+    FlaskApp --> AvatarService
+
+    AuthService --> UserRepository
+    ScoresRepository --> ClassRepository
+```
+
+
+3) GỢI Ý GHI TRONG BÁO CÁO (ngắn)
+- Domain: dữ liệu tập trung ở MySQL (users/sinhvien_scores/prediction_history/teacher_profiles) + file JSON (batch_results).
+- Application: Flask routes đóng vai trò controller; logic chính là validate input → gọi Predictor → persist history/batch.
+- ML: Predictor cung cấp predict() + subject_columns; DB layer whitelist môn theo subject_columns để tránh update bừa cột.
+
+HẾT.

@@ -1,0 +1,307 @@
+HƯỚNG DẪN DEMO + GIẢI THÍCH CODE + Q&A (DÙNG KHI BẢO VỆ HỘI ĐỒNG)
+Dự án: Web dự đoán nguy cơ trễ tốt nghiệp (Flask + MySQL + XGBoost)
+Ngày cập nhật: 06/03/2026
+
+====================================================================
+1) DỰ ÁN ĐÃ “HOÀN THIỆN” CHƯA?
+====================================================================
+Trạng thái thực tế thường được đánh giá theo 2 mức:
+
+A. Hoàn thiện để DEMO/BẢO VỆ (khuyến nghị)
+- Chạy được end-to-end: đăng nhập → nhập điểm → dự đoán → lưu lịch sử → xem dashboard/history.
+- Có phân quyền student/teacher/admin và UI tương ứng.
+- DB kết nối ổn, có dữ liệu mẫu để trình diễn.
+
+B. Hoàn thiện để TRIỂN KHAI THẬT (cần thêm)
+- Bảo mật & vận hành (mật khẩu băm, cấu hình env, logging, rate-limit, hardening, backup DB).
+- Kiểm thử (test tự động), CI/CD, tối ưu hiệu năng, giám sát.
+
+Với code hiện tại trong workspace, dự án đã đủ mức A (demo/bảo vệ). Tuy nhiên để tránh lỗi lúc demo, cần đảm bảo:
+- Dùng đúng virtualenv (không bị conda base “chen” vào).
+- Cài đủ thư viện trong requirements.txt (đặc biệt mysql-connector-python).
+- MySQL chạy và đã import dữ liệu (sinhvien.sql).
+- Port Flask không bị chiếm (5000) hoặc đổi port.
+
+Checklist trước buổi bảo vệ:
+[ ] MySQL đang chạy + DB “SinhVien” tồn tại
+[ ] Import sinhvien.sql xong
+[ ] Venv python 3.10 hoạt động: which python trỏ vào .venv310
+[ ] pip install -r requirements.txt ok
+[ ] python app.py chạy được và vào được trang
+[ ] Có 1 tài khoản student, 1 teacher, 1 admin để demo
+
+====================================================================
+2) CÀI ĐẶT & CHẠY ỨNG DỤNG (MACOS)
+====================================================================
+2.1) Vào đúng thư mục code
+- Thư mục dự án: XGBoot_5_11012026_chaykitangdan_03032026/
+
+2.2) Kích hoạt môi trường ảo
+- Khuyến nghị dùng .venv310:
+  source .venv310/bin/activate
+
+Kiểm tra nhanh:
+- which python
+  Kết quả đúng phải giống: .../XGBoot_.../.venv310/bin/python
+
+2.3) Cài dependencies
+- pip install -r requirements.txt
+
+Lưu ý lỗi hay gặp:
+- ModuleNotFoundError: No module named 'mysql'
+  => bạn đang chạy bằng python ngoài venv, hoặc chưa cài mysql-connector-python.
+
+2.4) Chạy Flask
+- python app.py
+
+Nếu báo “Address already in use: Port 5000”:
+- Tắt process đang chiếm port:
+  lsof -nP -iTCP:5000 -sTCP:LISTEN
+  kill <PID>
+
+Hoặc đổi port:
+- FLASK_RUN_PORT=5001 python app.py (tuỳ cách app.py bind)
+
+====================================================================
+3) DỮ LIỆU & DATABASE (MYSQL)
+====================================================================
+3.1) DB sử dụng
+- MySQL/MariaDB (thường chạy qua XAMPP)
+- Database: SinhVien
+
+3.2) Import dữ liệu mẫu
+- File: sinhvien.sql
+- Các bảng quan trọng:
+  - users: tài khoản đăng nhập (username/password/role)
+  - sinhvien_scores: điểm các môn của sinh viên
+  - prediction_history: lưu lịch sử dự đoán
+
+3.3) Ghi chú về teacher_profiles
+Một số chức năng teacher/admin (gán lớp chủ nhiệm) dùng bảng teacher_profiles.
+Nếu DB thiếu bảng này, xem hướng dẫn tạo trong file GIAI_THICH_CODE.md.
+
+====================================================================
+4) LUỒNG DEMO GỢI Ý (5–8 PHÚT)
+====================================================================
+Demo theo vai trò sinh viên (student):
+1) Đăng nhập (GET /login)
+2) Vào trang chủ (GET /) → nhập điểm một vài môn → bấm dự đoán
+3) Quan sát kết quả dự đoán + xác suất theo nhãn
+4) Vào Dashboard → xem:
+   - Cảnh báo học tập
+   - Xu hướng nguy cơ theo thời gian
+   - Thẻ “Nguy cơ tốt nghiệp của bạn” (Ngày + nhãn có % cao nhất)
+   - Bảng Lịch sử dự đoán (full width)
+5) Vào Lịch sử (GET /history) → xem chi tiết từng lần
+
+Demo nhanh teacher/admin:
+- Đăng nhập /login_teacher
+- Admin: quản lý user / gán lớp chủ nhiệm / xem điểm
+- Teacher: batch predict (tuỳ dữ liệu & phân quyền lớp)
+
+====================================================================
+5) KIẾN TRÚC TỔNG QUAN (GIẢI THÍCH TOÀN BỘ “CODE” THEO THÀNH PHẦN)
+====================================================================
+Dự án chia làm 5 lớp chính:
+(1) Web server (Flask) + routes: app.py
+(2) ML predictor (XGBoost): predictor.py
+(3) Database layer (MySQL): helper trong app.py + file sinhvien.sql
+(4) Giao diện (Jinja2 templates): templates/*.html
+(5) Static assets (CSS/JS): static/css/*.css
+
+Lưu ý: “giải thích toàn bộ code” ở đây được trình bày theo cấu trúc file/module và các luồng xử lý chính (thay vì diễn giải từng dòng), nhằm giúp hội đồng hiểu thiết kế, cách chạy, và điểm mạnh/yếu.
+
+--------------------------------------------------------------------
+5.1) app.py (Flask app chính)
+--------------------------------------------------------------------
+Vai trò:
+- Khởi tạo Flask app, Babel (đa ngôn ngữ), JWT (API), session.
+- Kết nối MySQL, đảm bảo schema tối thiểu, truy vấn dữ liệu.
+- Render các trang HTML, xử lý đăng nhập/đăng xuất/đổi mật khẩu.
+- Cung cấp API JSON phục vụ dashboard/history/scores.
+- Gọi predictor để dự đoán và lưu lịch sử.
+
+Các nhóm chức năng chính:
+A) Auth & Role
+- student login: /login
+- teacher/admin login: /login_teacher
+- logout: /logout
+- change password: /change_password
+
+B) Student pages
+- / : form nhập điểm (index.html)
+- /dashboard : dashboard sinh viên (dashboard.html)
+- /history : lịch sử dự đoán (history.html)
+- /scores : xem điểm
+- /profile : hồ sơ + avatar
+
+C) Admin/Teacher pages
+- /admin/users, /admin/users/<id>/edit
+- /admin/homeroom
+- /admin/scores
+- batch predict endpoints
+
+D) API quan trọng
+- /api/me: thông tin user hiện tại
+- /api/student_dashboard: dữ liệu dashboard (trend, latest, history, pagination)
+  + Ghi chú: API trả thêm top_label/top_prob (nhãn có xác suất cao nhất) để UI hiển thị dạng câu.
+
+E) Lưu lịch sử
+- save_prediction_history(...)
+  + Trích probabilities từ kết quả model và lưu vào prediction_history.prediction_result
+
+--------------------------------------------------------------------
+5.2) predictor.py (XGBoostGraduationFramework)
+--------------------------------------------------------------------
+Vai trò:
+- Load dữ liệu CSV train
+- Train XGBClassifier cho bài toán phân loại đa lớp (multi-class)
+- Encode label → số, dự đoán và trả xác suất từng lớp
+- Chuẩn hoá input (thiếu môn → 0)
+- Validate điểm nhập
+
+Tóm tắt pipeline:
+- load_data(file): đọc CSV, xác định subject_columns
+- train_xgboost(df): split train/test, fit XGBClassifier
+- predict(input_scores): tạo vector feature theo subject_columns, predict_proba → dict {label: prob}
+
+--------------------------------------------------------------------
+5.3) templates/*.html (Giao diện)
+--------------------------------------------------------------------
+- templates/index.html
+  + Form nhập điểm các môn
+  + JS tạo bảng môn học theo danh sách subjects và subjectNames
+  + Khi người dùng chọn điểm → sync vào hidden inputs để submit
+
+- templates/dashboard.html
+  + Dashboard sinh viên: cảnh báo, biểu đồ xu hướng, thẻ nguy cơ, bảng lịch sử
+  + JS fetch /api/student_dashboard và render:
+    * notice + latest
+    * chart trend (Chart.js)
+    * table history + pagination
+    * thẻ “Nguy cơ tốt nghiệp của bạn” hiển thị: Ngày + top_label (nhãn % cao nhất)
+
+- templates/history.html
+  + Trang lịch sử chi tiết theo từng lần dự đoán
+  + Có thể highlight row theo history_id
+
+- templates/admin_*.html, login*.html, profile.html, scores.html
+  + Các trang theo vai trò.
+
+--------------------------------------------------------------------
+5.4) static/css/*.css
+--------------------------------------------------------------------
+- index.css chứa phần lớn style dashboard + form
+- Các file css khác tách theo trang admin/users/scores/history...
+
+--------------------------------------------------------------------
+5.5) translations/
+--------------------------------------------------------------------
+- Hỗ trợ đa ngôn ngữ (vi/en) qua Flask-Babel.
+- Các chuỗi UI dùng _("...") trong template và app.py.
+
+====================================================================
+6) CÁCH TÍNH “NGUY CƠ TRỄ” (GIẢI THÍCH LOGIC)
+====================================================================
+Model trả về xác suất cho nhiều nhãn (ví dụ: Tốt nghiệp - Khá/Giỏi/Trung bình, Vượt quá thời hạn do..., Đình chỉ, Thôi học...).
+
+Hệ thống hiển thị “Nguy cơ trễ tốt nghiệp” bằng cách:
+- Lấy tổng xác suất của các nhãn mang ý nghĩa “trễ/tiêu cực” (vượt quá hạn, không hoàn thành TOEIC/môn học, đình chỉ, ...).
+- Hàm chính: _compute_delay_risk(probabilities)
+  + Duyệt tất cả label/prob và cộng dồn nếu label thuộc nhóm “delay risk”.
+
+Ngoài ra, thẻ “Nguy cơ tốt nghiệp của bạn” hiển thị nhãn có % cao nhất:
+- top_label/top_prob = argmax(probabilities)
+- UI map label → câu tiếng Việt dễ hiểu.
+
+====================================================================
+7) API / ENDPOINTS QUAN TRỌNG (TÓM TẮT)
+====================================================================
+Student:
+- GET /login
+- POST /login
+- GET /
+- GET /dashboard
+- GET /history
+- GET /profile
+- GET/POST /change_password
+
+API:
+- GET /api/me
+- GET /api/student_dashboard
+
+Admin/Teacher:
+- GET /login_teacher
+- POST /login_teacher
+- GET /admin/users
+- GET/POST /admin/homeroom
+- GET /admin/scores
+
+====================================================================
+8) CÂU HỎI HỘI ĐỒNG CÓ THỂ HỎI (GỢI Ý TRẢ LỜI)
+====================================================================
+Nhóm A — Nghiệp vụ
+Q1: Bài toán bạn giải quyết là gì?
+A: Dự đoán kết quả/nhãn tốt nghiệp và nguy cơ trễ tốt nghiệp dựa trên điểm các môn (và TOEIC/KLTN), giúp sinh viên/giáo viên theo dõi xu hướng và có cảnh báo sớm.
+
+Q2: “Nguy cơ trễ tốt nghiệp” tính như thế nào?
+A: Từ phân phối xác suất nhiều lớp của mô hình, hệ thống cộng dồn xác suất của các nhãn mang ý nghĩa tiêu cực (vượt quá hạn, không hoàn thành TOEIC/môn học, đình chỉ...). Đây là risk score theo định nghĩa nghiệp vụ.
+
+Q3: Vì sao có “xu hướng theo thời gian”?
+A: Vì mỗi lần dự đoán được lưu vào prediction_history. Dashboard vẽ chart từ chuỗi thời gian các lần dự đoán gần nhất.
+
+Nhóm B — Mô hình ML
+Q4: Vì sao chọn XGBoost?
+A: XGBoost mạnh cho dữ liệu tabular, xử lý tốt quan hệ phi tuyến, thường cho kết quả tốt với ít feature engineering và hỗ trợ predict_proba phục vụ giải thích rủi ro.
+
+Q5: Mô hình là multi-class hay binary?
+A: Multi-class (nhiều nhãn đầu ra). “Nguy cơ trễ” là một cách quy về 1 chỉ số bằng cách gom nhóm nhãn.
+
+Q6: Bạn xử lý thiếu dữ liệu môn học thế nào?
+A: Input được chuẩn hoá theo danh sách feature subject_columns; môn không có điểm được gán 0 (theo thiết kế hiện tại). Các ràng buộc điểm được validate theo từng môn.
+
+Q7: Có overfitting không? đánh giá ra sao?
+A: Có dùng train/test split. Khi triển khai thật cần thêm cross-validation, theo dõi confusion matrix, và kiểm tra drift dữ liệu. Bản demo tập trung vào pipeline hoạt động ổn định.
+
+Nhóm C — Hệ thống / Bảo mật
+Q8: Vì sao vừa dùng session vừa dùng JWT?
+A: Session thuận tiện cho render trang & điều hướng; JWT phù hợp cho API JSON. Tuy nhiên triển khai thật nên thống nhất cơ chế auth và băm mật khẩu.
+
+Q9: Vì sao lưu lịch sử dự đoán vào DB?
+A: Để hiển thị dashboard/history, tính delta giữa các lần dự đoán, và phục vụ phân tích sau này.
+
+Q10: Nếu DB lỗi thì sao?
+A: App sẽ báo lỗi kết nối. Khi demo cần đảm bảo MySQL chạy, thông số connect đúng, và đã import schema.
+
+Nhóm D — Mở rộng
+Q11: Nếu muốn dự đoán hàng loạt theo lớp?
+A: Có endpoint batch_predict/batch_predict_students và phân quyền theo homeroom classes của teacher.
+
+Q12: Nếu muốn giải thích kết quả rõ hơn?
+A: Có thể thêm SHAP/feature importance per prediction (tốn compute). Hiện tại hệ thống có analysis_summary + mapping nhãn để giải thích mức độ.
+
+====================================================================
+9) GỢI Ý PHẦN TRÌNH BÀY “GIẢI THÍCH CODE” KHI BẢO VỆ
+====================================================================
+Cách nói ngắn gọn (1–2 phút):
+- Backend Flask (app.py) cung cấp route, auth, DB, và API dashboard.
+- Predictor (predictor.py) train/load XGBoost, trả probabilities theo nhãn.
+- UI template (index/dashboard/history) gọi API và render Chart + bảng.
+- DB lưu users, scores, prediction_history để có lịch sử và phân quyền.
+
+====================================================================
+10) TROUBLESHOOTING NHANH
+====================================================================
+- Thiếu mysql: cài mysql-connector-python và dùng đúng venv.
+- Port 5000 bận: kill PID hoặc đổi port.
+- Lỗi bảng teacher_profiles: tạo theo hướng dẫn trong GIAI_THICH_CODE.md.
+- Warning load model XGBoost: do khác version khi pickle; nếu cần ổn định, nên lưu model bằng Booster.save_model.
+
+====================================================================
+TÀI LIỆU THAM CHIẾU TRONG DỰ ÁN
+====================================================================
+- HUONG_DAN_SU_DUNG.md: hướng dẫn theo chức năng/route
+- GIAI_THICH_CODE.md: mô tả kiến trúc/module
+- API_USAGE.md: ví dụ gọi API
+
+(End)

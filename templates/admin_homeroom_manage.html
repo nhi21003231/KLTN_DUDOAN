@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang }}">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{ _('Admin - Quản lý lớp chủ nhiệm') }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_homeroom.css') }}">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="app-sidebar" id="appSidebar">
+        <div class="sidebar-header">
+            <div class="sidebar-title">{{ _('CHỨC NĂNG') }}</div>
+            <button class="sidebar-toggle" type="button" id="sidebarToggle" aria-label="{{ _('Thu gọn/Mở rộng menu') }}">
+                <i class="fas fa-th"></i>
+            </button>
+        </div>
+        <a class="sidebar-link" href="/">
+            <i class="fas fa-home"></i>
+            <span class="sidebar-text">{{ _('Trang chủ') }}</span>
+        </a>
+        <a class="sidebar-link" href="/admin/scores">
+            <i class="fas fa-pen-to-square"></i>
+            <span class="sidebar-text">{{ _('Nhập/Cập nhật điểm') }}</span>
+        </a>
+        <div class="sidebar-group">
+            <button class="sidebar-link sidebar-dropdown-toggle" type="button" aria-expanded="false" aria-controls="usersSubmenu" data-open-prefix="/admin/users">
+                <i class="fas fa-users-gear"></i>
+                <span class="sidebar-text">{{ _('Quản lý users') }}</span>
+                <i class="fas fa-chevron-down sidebar-chevron" aria-hidden="true"></i>
+            </button>
+            <div class="sidebar-sub" id="usersSubmenu" aria-label="{{ _('Chức năng quản lý users') }}">
+                <a class="sidebar-sublink" href="/admin/users?view=create" data-users-view="create">
+                    <i class="fas fa-user-plus"></i>
+                    <span class="sidebar-text">{{ _('Thêm user') }}</span>
+                </a>
+                <a class="sidebar-sublink" href="/admin/users?view=list" data-users-view="list">
+                    <i class="fas fa-list"></i>
+                    <span class="sidebar-text">{{ _('Danh sách users') }}</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="sidebar-group open">
+            <button class="sidebar-link sidebar-dropdown-toggle" type="button" aria-expanded="true" aria-controls="homeroomSubmenu" data-open-prefix="/admin/homeroom">
+                <i class="fas fa-chalkboard-user"></i>
+                <span class="sidebar-text">{{ _('Lớp chủ nhiệm') }}</span>
+                <i class="fas fa-chevron-down sidebar-chevron" aria-hidden="true"></i>
+            </button>
+            <div class="sidebar-sub" id="homeroomSubmenu" aria-label="{{ _('Chức năng lớp chủ nhiệm') }}">
+                <a class="sidebar-sublink active" href="/admin/homeroom/manage">
+                    <i class="fas fa-list"></i>
+                    <span class="sidebar-text">{{ _('Quản lý lớp chủ nhiệm') }}</span>
+                </a>
+                <a class="sidebar-sublink" href="/admin/homeroom">
+                    <i class="fas fa-pen-to-square"></i>
+                    <span class="sidebar-text">{{ _('Cập nhật lớp chủ nhiệm') }}</span>
+                </a>
+            </div>
+        </div>
+    </aside>
+
+    <div class="app-main">
+        <nav class="navbar navbar-expand-lg navbar-light app-topbar">
+            <div class="container-fluid">
+                <span class="navbar-brand"><i class="fas fa-chalkboard-user me-2"></i>{{ _('Quản lý lớp chủ nhiệm') }}</span>
+                <div class="ms-auto d-flex align-items-center gap-2">
+                    {% include '_lang_switch.html' %}
+                    <div class="dropdown">
+                        <a href="#" class="d-flex align-items-center text-decoration-none dropdown-toggle"
+                           id="dropdownMenuButton" data-bs-toggle="dropdown" aria-expanded="false">
+                           <img src="https://ui-avatars.com/api/?name={{ admin|default('Admin')|urlencode }}" alt="avatar" width="32" height="32"
+                               class="rounded-circle me-2" id="userAvatar">
+                           <span class="fw-bold text-primary" id="userFullName">{{ admin }}</span>
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="dropdownMenuButton">
+                            <li><a class="dropdown-item" href="/profile"><i class="fas fa-user me-2"></i>{{ _('Thông tin cá nhân') }}</a></li>
+                            <li><a class="dropdown-item" href="/change_password"><i class="fas fa-key me-2"></i>{{ _('Đổi mật khẩu') }}</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item text-danger" href="/logout"><i class="fas fa-sign-out-alt me-2"></i>{{ _('Đăng xuất') }}</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <div class="app-content">
+            <div class="container container-narrow">
+                <div class="mb-3">
+                    <div class="h4 mb-0">{{ _('Lớp chủ nhiệm') }}</div>
+                </div>
+
+                {% if msg %}
+                    <div class="alert alert-success">{{ msg }}</div>
+                {% endif %}
+                {% if error %}
+                    <div class="alert alert-danger">{{ error }}</div>
+                {% endif %}
+
+                <div class="card mb-3">
+                    <div class="card-header"><strong>{{ _('Tìm giảng viên') }}</strong></div>
+                    <div class="card-body">
+                        <form method="get" class="row g-2 align-items-end">
+                            <div class="col-md-8">
+                                <label class="form-label">{{ _('Username giảng viên') }}</label>
+                                <input class="form-control" name="q" value="{{ q or '' }}" placeholder="{{ _('VD: gv001') }}">
+                            </div>
+                            <div class="col-md-4">
+                                <button class="btn btn-outline-primary w-100" type="submit">
+                                    <i class="fas fa-magnifying-glass me-1"></i>{{ _('Tìm') }}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header"><strong>{{ _('Danh sách giảng viên') }}</strong></div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 140px;">{{ _('Username') }}</th>
+                                        <th>{{ _('Họ tên') }}</th>
+                                        <th style="width: 220px;">{{ _('Email') }}</th>
+                                        <th style="width: 140px;">{{ _('SĐT') }}</th>
+                                        <th>{{ _('Lớp chủ nhiệm') }}</th>
+                                        <th style="width: 190px;">{{ _('Thao tác') }}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for t in (teachers or []) %}
+                                        <tr>
+                                            <td><strong>{{ t.username }}</strong></td>
+                                            <td>{{ t.fullname or '-' }}</td>
+                                            <td class="text-truncate" style="max-width: 220px;">{{ t.email or '-' }}</td>
+                                            <td>{{ t.phone or '-' }}</td>
+                                            <td>
+                                                {% set hc = t.homeroom_classes or [] %}
+                                                {% if hc %}
+                                                    {% for c in hc %}
+                                                        <span class="badge text-bg-primary me-1 mb-1">{{ c }}</span>
+                                                    {% endfor %}
+                                                {% else %}
+                                                    <span class="text-muted">-</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                <div class="d-flex gap-2">
+                                                    <a class="btn btn-sm btn-outline-primary" href="/admin/homeroom?username={{ t.username|urlencode }}">
+                                                        <i class="fas fa-pen-to-square me-1"></i>{{ _('Cập nhật') }}
+                                                    </a>
+                                                    <form method="post" data-confirm="{{ _('Bạn có chắc muốn xoá gán lớp chủ nhiệm của giảng viên này?')|e }}" onsubmit="return confirm(this.getAttribute('data-confirm'));">
+                                                        <input type="hidden" name="action" value="clear">
+                                                        <input type="hidden" name="username" value="{{ t.username }}">
+                                                        <button class="btn btn-sm btn-outline-danger" type="submit">
+                                                            <i class="fas fa-trash me-1"></i>{{ _('Xoá gán') }}
+                                                        </button>
+                                                    </form>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                    {% if not teachers %}
+                                        <tr>
+                                            <td colspan="6" class="text-center text-muted py-4">{{ _('Chưa có giảng viên hoặc không tìm thấy kết quả.') }}</td>
+                                        </tr>
+                                    {% endif %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // Topbar: show admin fullname + avatar (session/JWT) via /api/me
+    (function () {
+        const userFullNameEl = document.getElementById('userFullName');
+        const userAvatarEl = document.getElementById('userAvatar');
+        const usernameFromDom = (userFullNameEl ? userFullNameEl.textContent.trim() : '');
+        let username = (localStorage.getItem('mssv') || '').trim() || usernameFromDom;
+        let fullname = (localStorage.getItem('fullname') || '').trim();
+
+        function _getAvatarV() {
+            try { return localStorage.getItem('avatar_v') || ''; } catch (e) { return ''; }
+        }
+        function _avatarUrl(u, displayName) {
+            const v = _getAvatarV();
+            const qs = new URLSearchParams();
+            if (displayName) qs.set('name', displayName);
+            if (v) qs.set('v', v);
+            return `/avatar/${encodeURIComponent(u || '')}?${qs.toString()}`;
+        }
+        function applyName(nameText) {
+            const displayName = nameText ? nameText : (username || 'admin');
+            if (userFullNameEl) userFullNameEl.textContent = displayName;
+            if (userAvatarEl) userAvatarEl.src = _avatarUrl(username || displayName, displayName);
+        }
+
+        // Apply cached fullname quickly
+        applyName(fullname);
+
+        // Always attempt to refresh name from server (works for session-based admin)
+        fetch('/api/me')
+            .then(res => res.json())
+            .then(data => {
+                if (!data || data.ok !== true) return;
+                if (data.username) {
+                    username = String(data.username);
+                    try { localStorage.setItem('mssv', username); } catch (e) { /* ignore */ }
+                }
+                if (data.fullname) {
+                    fullname = String(data.fullname);
+                    try { localStorage.setItem('fullname', fullname); } catch (e) { /* ignore */ }
+                }
+                applyName(fullname);
+            })
+            .catch(function () { /* ignore */ });
+    })();
+
+    // Sidebar UX: remember collapsed state
+    (function () {
+        const key = 'sidebar_collapsed';
+        try {
+            if (localStorage.getItem(key) === '1') document.body.classList.add('sidebar-collapsed');
+        } catch (e) {
+            // ignore
+        }
+    })();
+
+    const toggleBtn = document.getElementById('sidebarToggle');
+    if (toggleBtn) {
+        toggleBtn.addEventListener('click', function () {
+            document.body.classList.toggle('sidebar-collapsed');
+            try {
+                localStorage.setItem('sidebar_collapsed', document.body.classList.contains('sidebar-collapsed') ? '1' : '0');
+            } catch (e) {
+                // ignore
+            }
+        });
+    }
+
+    // Sidebar dropdowns
+    (function () {
+        const groups = document.querySelectorAll('.app-sidebar .sidebar-group');
+        const path = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
+
+        groups.forEach(function (group) {
+            const toggle = group.querySelector('.sidebar-dropdown-toggle');
+            if (!toggle) return;
+
+            function setOpen(isOpen) {
+                group.classList.toggle('open', !!isOpen);
+                toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            }
+
+            const prefix = (toggle.getAttribute('data-open-prefix') || '').trim();
+            if (prefix && path.startsWith(prefix)) setOpen(true);
+
+            toggle.addEventListener('click', function () {
+                setOpen(!group.classList.contains('open'));
+            });
+        });
+    })();
+});
+</script>
+</body>
+</html>

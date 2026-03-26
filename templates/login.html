@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ _('Đăng nhập hệ thống sinh viên') }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/login.css') }}">
+</head>
+<body>
+    <div class="login-container">
+        <div class="d-flex justify-content-end mb-2">
+            {% include '_lang_switch.html' %}
+        </div>
+        <div class="login-logo">
+            <i class="fas fa-graduation-cap"></i>
+        </div>
+        <div class="login-title">{{ _('CỔNG THÔNG TIN SINH VIÊN') }}</div>
+        <div class="login-subtitle">{{ _('ĐĂNG NHẬP HỆ THỐNG') }}</div>
+        <form id="loginForm">
+            <div class="mb-3">
+                <label for="mssvInput" class="form-label">{{ _('Mã sinh viên') }}</label>
+                <input type="text" class="form-control" id="mssvInput" placeholder="{{ _('Nhập mã sinh viên') }}" required autofocus>
+            </div>
+            <!-- <div class="mb-3">
+                <label for="passwordInput" class="form-label">Mật khẩu</label>
+                <input type="password" class="form-control" id="passwordInput" placeholder="Nhập mật khẩu" required>
+            </div> -->
+            <div class="mb-3">
+                <label for="passwordInput" class="form-label">{{ _('Mật khẩu') }}</label>
+                <div class="pw-field">
+                    <input type="password" class="form-control" id="passwordInput" placeholder="{{ _('Nhập mật khẩu') }}" required>
+                    <button class="pw-toggle" type="button" id="togglePassword" aria-label="{{ _('Hiện/ẩn mật khẩu') }}">
+                        <i class="fa-solid fa-eye-slash" id="togglePasswordIcon"></i>
+                    </button>
+                </div>
+            </div>
+            <div id="loginError" class="login-error"></div>
+            <button type="submit" class="btn btn-login">{{ _('ĐĂNG NHẬP') }}</button>
+        </form>
+            <div class="small-link" style="text-align:center; margin-top:12px">
+                <a href="/login_teacher">{{ _('Đăng nhập dành cho Quản trị viên - Giảng viên') }}</a>
+            </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.getElementById('loginForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const mssv = document.getElementById('mssvInput').value.trim();
+            const password = document.getElementById('passwordInput').value;
+            fetch('/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ mssv, password })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.access_token) {
+                    localStorage.setItem('access_token', data.access_token);
+                    localStorage.setItem('mssv', mssv);
+                    // If server returned role, save it so client UI can adapt
+                    if (data.role) {
+                        localStorage.setItem('role', data.role);
+                    }
+                    if (data.fullname) {
+                        localStorage.setItem('fullname', data.fullname);
+                    } else {
+                        localStorage.removeItem('fullname');
+                    }
+                    window.location.href = '/';
+                } else {
+                    document.getElementById('loginError').innerText = data.msg || {{ _('Đăng nhập thất bại')|tojson }};
+                }
+            })
+            .catch(() => {
+                document.getElementById('loginError').innerText = {{ _('Lỗi kết nối')|tojson }};
+            });
+        });
+    </script>
+    <script>
+        (function () {
+            const input = document.getElementById('passwordInput');
+            const btn = document.getElementById('togglePassword');
+            const icon = document.getElementById('togglePasswordIcon');
+            if (!input || !btn || !icon) return;
+
+            btn.addEventListener('click', function () {
+            const willShow = input.type === 'password';
+            input.type = willShow ? 'text' : 'password';
+            icon.classList.toggle('fa-eye', willShow);
+            icon.classList.toggle('fa-eye-slash', !willShow);
+            });
+        })();
+    </script>
+</body>
+</html>

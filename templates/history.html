@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang }}">
+<head>
+    <!-- Meta bắt buộc: charset nên nằm đầu <head> -->
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ _('Lịch sử dự đoán') }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <!-- Dùng lại style dashboard (cards/chart/panel) -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/index.css') }}">
+    <!-- Style riêng của trang lịch sử (bảng) -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/history.css') }}">
+</head>
+<body>
+    <div class="app-shell">
+        <!-- Sidebar: menu điều hướng -->
+        <aside class="app-sidebar" id="appSidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-title">{{ _('CHỨC NĂNG') }}</div>
+                <button class="sidebar-toggle" type="button" id="sidebarToggle" aria-label="{{ _('Thu gọn/Mở rộng menu') }}">
+                    <i class="fas fa-th"></i>
+                </button>
+            </div>
+            <a class="sidebar-link" href="/">
+                <i class="fas fa-home"></i>
+                <span class="sidebar-text">{{ _('Trang chủ') }}</span>
+            </a>
+            <a class="sidebar-link active" id="sidebarHistoryLink" href="/history">
+                <i class="fas fa-history"></i>
+                <span class="sidebar-text">{{ _('Lịch sử dự đoán') }}</span>
+            </a>
+        </aside>
+
+        <div class="app-main">
+            <nav class="navbar navbar-expand-lg navbar-light app-topbar">
+                <div class="container-fluid">
+                    <span class="navbar-brand"><i class="fas fa-graduation-cap me-2"></i>{{ _('Dự đoán tốt nghiệp') }}</span>
+                    <div class="ms-auto d-flex align-items-center gap-2">
+                        {% include '_lang_switch.html' %}
+                        <div id="userDropdown" class="dropdown">
+                            <a href="#" class="d-flex align-items-center text-decoration-none dropdown-toggle"
+                               id="dropdownMenuButton" data-bs-toggle="dropdown" aria-expanded="false">
+                                <img src="https://ui-avatars.com/api/?name=User" alt="avatar" width="32" height="32"
+                                     class="rounded-circle me-2" id="userAvatar">
+                                <span id="userFullName" class="fw-bold text-primary"></span>
+                            </a>
+                            <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="dropdownMenuButton">
+                                <li><a class="dropdown-item" href="/profile"><i class="fas fa-user me-2"></i>{{ _('Thông tin cá nhân') }}</a></li>
+                                <li><a class="dropdown-item" href="/change_password"><i class="fas fa-key me-2"></i>{{ _('Đổi mật khẩu') }}</a></li>
+                                <li><a class="dropdown-item text-danger" href="#" id="logoutMenu"><i class="fas fa-sign-out-alt me-2"></i>{{ _('Đăng xuất') }}</a></li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                                    <!-- =====================
+                                         DASHBOARD (nhúng vào /history)
+                                         - Cảnh báo học tập (notice)
+                                         - Biểu đồ xu hướng nguy cơ trễ tốt nghiệp
+                                         Dữ liệu lấy từ /api/student_dashboard (AJAX)
+                                    ====================== -->
+                                    <div class="student-dashboard" id="studentDashboard" aria-label="{{ _('Bảng điều khiển sinh viên') }}">
+                                        <div class="row g-3">
+                                            <div class="col-12">
+                                                <div class="dashboard-card dashboard-alert" id="dashAlertCard">
+                                                    <div class="dashboard-alert__icon" aria-hidden="true"><i class="fas fa-triangle-exclamation"></i></div>
+                                                    <div class="dashboard-alert__body">
+                                                        <div class="dashboard-alert__title">{{ _('Cảnh báo học tập') }}</div>
+                                                        <div class="dashboard-alert__desc" id="dashAlertDesc">{{ _('Chưa có dữ liệu cảnh báo.') }}</div>
+                                                        <div class="dashboard-alert__metric" id="dashAlertMetric" style="display:none;">
+                                                            <span class="dashboard-alert__metric-val" id="dashPrevRisk">--</span>
+                                                            <span class="dashboard-alert__metric-arrow">→</span>
+                                                            <span class="dashboard-alert__metric-val" id="dashCurrRisk">--</span>
+                                                            <span class="dashboard-alert__metric-delta" id="dashDeltaRisk">(--%)</span>
+                                                        </div>
+                                                        <div class="dashboard-alert__reason text-muted" id="dashAlertReason"></div>
+                                                    </div>
+                                                    <!-- Neo xuống bảng lịch sử -->
+                                                    <a class="dashboard-alert__pill" href="#historyTable" aria-label="{{ _('Xem lịch sử') }}">{{ _('Lịch sử') }}</a>
+                                                </div>
+
+                                                <div class="dashboard-card mt-3">
+                                                    <div class="dashboard-card__header">
+                                                        <div class="dashboard-card__title">{{ _('Xu hướng nguy cơ tốt nghiệp theo thời gian') }}</div>
+                                                    </div>
+                                                    <div class="dashboard-card__body">
+                                                        <canvas id="dashTrendChart" height="110"></canvas>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+            </nav>
+
+            <div class="app-content">
+                <div class="history-container">
+                    <h2>{{ _('Lịch sử dự đoán của sinh viên') }} {{ full_name }}</h2>
+                    {% if history %}
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>{{ _('Thời gian') }}</th>
+                                <th>{{ _('Kết quả phân tích') }}</th>
+                                {# <th>Điểm đầu vào</th> #}
+                                <th>{{ _('Kết quả XGBoost') }}</th>
+                                <th>{{ _('Kết quả (giả định có TOEIC)') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in history %}
+                            <!--
+                                Mỗi dòng = 1 lần dự đoán
+                                - item.timestamp: thời gian dự đoán
+                                - item.analysis_summary / item.analysis_result: giải thích ngắn
+                                - item.prediction_result: dict xác suất XGBoost
+                                - item.prediction_with_toeic: dict xác suất khi giả định có TOEIC
+                            -->
+                            <tr id="history-row-{{ item.id }}" {% if highlight_history_id and (item.id|string) == highlight_history_id %}style="outline:2px solid #ffcc00; outline-offset:-2px;"{% endif %}>
+                                <td class="timestamp">
+                                    {{ item.timestamp }}
+                                    {% if item.warning %}
+                                        <div class="warning">{{ item.warning_message }}</div>
+                                    {% elif item.congrats %}
+                                        <div class="congrats">{{ item.congrats_message }}</div>
+                                    {% elif item.neutral %}
+                                        <div class="neutral">{{ item.neutral_message }}</div>
+                                    {% endif %}
+                                </td>
+                                {# <td class="json">{{ item.input_data }}</td> #}
+                                <td>
+                                    {% if item.analysis_summary %}
+                                        {%- set s = (item.analysis_summary or '')|string -%}
+                                        {%- set lower = s|lower -%}
+                                        <strong>
+                                        {%- if 'tốt nghiệp' in lower and ('khá' in lower or 'kha' in lower) -%}
+                                            {{ _('Bạn có khả năng tốt nghiệp loại khá') }}
+                                        {%- elif 'tốt nghiệp' in lower and ('giỏi' in lower or 'gioi' in lower) -%}
+                                            {{ _('Bạn có khả năng tốt nghiệp loại giỏi') }}
+                                        {%- elif 'tốt nghiệp' in lower and ('trung bình' in lower or 'trung binh' in lower) -%}
+                                            {{ _('Bạn có khả năng tốt nghiệp loại trung bình') }}
+                                        {%- elif 'vượt quá thời hạn' in lower or 'vuot qua thoi han' in lower -%}
+                                            {%- if 'toeic' in lower -%}
+                                                {{ _('Vượt quá thời hạn do không hoàn thành TOEIC') }}
+                                            {%- elif 'môn học' in lower or 'mon hoc' in lower -%}
+                                                {{ _('Vượt quá thời hạn do không hoàn thành môn học') }}
+                                            {%- else -%}
+                                                {{ _('Vượt quá thời hạn tốt nghiệp') }}
+                                            {%- endif -%}
+                                        {%- elif 'đình chỉ' in lower or 'dinh chi' in lower -%}
+                                            {{ _('Đình chỉ') }}
+                                        {%- elif 'thôi học' in lower or 'thoi hoc' in lower -%}
+                                            {{ _('Thôi học') }}
+                                        {%- else -%}
+                                            {{ s }}
+                                        {%- endif -%}
+                                        </strong>
+                                    {% else %}
+                                        {% if item.analysis_result is string %}
+                                            {{ item.analysis_result }}
+                                        {% elif item.analysis_result is mapping %}
+                                            <div><strong>{{ item.analysis_result.get('graduation_status','') }}</strong></div>
+                                            <div style="font-size:0.95em;color:#666">{{ item.analysis_result.get('graduation_type','') }}</div>
+                                        {% else %}
+                                            {{ item.analysis_result }}
+                                        {% endif %}
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <ul style="list-style:none;padding-left:0;margin:0;">
+                                    {% for label, prob in item.prediction_result.items() %}
+                                        {%- set s = (label or '')|string -%}
+                                        {%- set lower = s|lower -%}
+                                        <li>
+                                            {%- if 'tốt nghiệp' in lower and ('khá' in lower or 'kha' in lower) -%}
+                                                {{ _('Bạn có khả năng tốt nghiệp loại khá') }}
+                                            {%- elif 'tốt nghiệp' in lower and ('giỏi' in lower or 'gioi' in lower) -%}
+                                                {{ _('Bạn có khả năng tốt nghiệp loại giỏi') }}
+                                            {%- elif 'tốt nghiệp' in lower and ('trung bình' in lower or 'trung binh' in lower) -%}
+                                                {{ _('Bạn có khả năng tốt nghiệp loại trung bình') }}
+                                            {%- elif 'vượt quá thời hạn' in lower or 'vuot qua thoi han' in lower -%}
+                                                {%- if 'toeic' in lower -%}
+                                                    {{ _('Vượt quá thời hạn do không hoàn thành TOEIC') }}
+                                                {%- elif 'môn học' in lower or 'mon hoc' in lower -%}
+                                                    {{ _('Vượt quá thời hạn do không hoàn thành môn học') }}
+                                                {%- else -%}
+                                                    {{ _('Vượt quá thời hạn tốt nghiệp') }}
+                                                {%- endif -%}
+                                            {%- elif 'đình chỉ' in lower or 'dinh chi' in lower -%}
+                                                {{ _('Đình chỉ') }}
+                                            {%- elif 'thôi học' in lower or 'thoi hoc' in lower -%}
+                                                {{ _('Thôi học') }}
+                                            {%- else -%}
+                                                {{ s }}
+                                            {%- endif -%}
+                                            {{ (prob|float * 100)|round(1) }}%
+                                        </li>
+                                    {% endfor %}
+                                    </ul>
+                                </td>
+                                <td>
+                                    {% if item.prediction_with_toeic %}
+                                    <ul style="list-style:none;padding-left:0;margin:0;">
+                                    {% for label, prob in item.prediction_with_toeic.items() %}
+                                        {%- set s = (label or '')|string -%}
+                                        {%- set lower = s|lower -%}
+                                        <li>
+                                            {%- if 'tốt nghiệp' in lower and ('khá' in lower or 'kha' in lower) -%}
+                                                {{ _('Bạn có khả năng tốt nghiệp loại khá') }}
+                                            {%- elif 'tốt nghiệp' in lower and ('giỏi' in lower or 'gioi' in lower) -%}
+                                                {{ _('Bạn có khả năng tốt nghiệp loại giỏi') }}
+                                            {%- elif 'tốt nghiệp' in lower and ('trung bình' in lower or 'trung binh' in lower) -%}
+                                                {{ _('Bạn có khả năng tốt nghiệp loại trung bình') }}
+                                            {%- elif 'vượt quá thời hạn' in lower or 'vuot qua thoi han' in lower -%}
+                                                {%- if 'toeic' in lower -%}
+                                                    {{ _('Vượt quá thời hạn do không hoàn thành TOEIC') }}
+                                                {%- elif 'môn học' in lower or 'mon hoc' in lower -%}
+                                                    {{ _('Vượt quá thời hạn do không hoàn thành môn học') }}
+                                                {%- else -%}
+                                                    {{ _('Vượt quá thời hạn tốt nghiệp') }}
+                                                {%- endif -%}
+                                            {%- elif 'đình chỉ' in lower or 'dinh chi' in lower -%}
+                                                {{ _('Đình chỉ') }}
+                                            {%- elif 'thôi học' in lower or 'thoi hoc' in lower -%}
+                                                {{ _('Thôi học') }}
+                                            {%- else -%}
+                                                {{ s }}
+                                            {%- endif -%}
+                                            {{ (prob|float * 100)|round(1) }}%
+                                        </li>
+                                    {% endfor %}
+                                    </ul>
+                                    {% else %}
+                                        -
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    <!-- Pagination controls -->
+                    <div class="d-flex justify-content-center" style="margin-top:16px;">
+                        {% if total_pages and total_pages > 1 %}
+                        <nav aria-label="Page navigation">
+                            <ul style="list-style:none;padding:0;display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin:0;">
+                                {% if page > 1 %}
+                                <li><a href="?page={{ page - 1 }}" style="display:inline-block;padding:6px 10px;background:#eee;border-radius:6px;text-decoration:none;color:#333;">&laquo; {{ _('Trước') }}</a></li>
+                                {% else %}
+                                <li><span style="display:inline-block;padding:6px 10px;background:#f5f5f5;border-radius:6px;color:#aaa;">&laquo; {{ _('Trước') }}</span></li>
+                                {% endif %}
+
+                                {% set start_page = page - 2 if page - 2 > 1 else 1 %}
+                                {% set end_page = page + 2 if page + 2 < total_pages else total_pages %}
+                                {% if start_page > 1 %}
+                                    <li><a href="?page=1" style="display:inline-block;padding:6px 10px;background:#fff;border-radius:6px;text-decoration:none;color:#333;border:1px solid #ddd;">1</a></li>
+                                    {% if start_page > 2 %}
+                                        <li><span style="display:inline-block;padding:6px 10px;color:#666;">...</span></li>
+                                    {% endif %}
+                                {% endif %}
+
+                                {% for p in range(start_page, end_page + 1) %}
+                                    {% if p == page %}
+                                        <li><span style="display:inline-block;padding:6px 10px;background:#0000FF;color:#fff;border-radius:6px;">{{ p }}</span></li>
+                                    {% else %}
+                                        <li><a href="?page={{ p }}" style="display:inline-block;padding:6px 10px;background:#fff;border-radius:6px;text-decoration:none;color:#333;border:1px solid #ddd;">{{ p }}</a></li>
+                                    {% endif %}
+                                {% endfor %}
+
+                                {% if end_page < total_pages %}
+                                    {% if end_page < total_pages - 1 %}
+                                        <li><span style="display:inline-block;padding:6px 10px;color:#666;">...</span></li>
+                                    {% endif %}
+                                    <li><a href="?page={{ total_pages }}" style="display:inline-block;padding:6px 10px;background:#fff;border-radius:6px;text-decoration:none;color:#333;border:1px solid #ddd;">{{ total_pages }}</a></li>
+                                {% endif %}
+
+                                {% if page < total_pages %}
+                                <li><a href="?page={{ page + 1 }}" style="display:inline-block;padding:6px 10px;background:#eee;border-radius:6px;text-decoration:none;color:#333;">{{ _('Sau') }} &raquo;</a></li>
+                                {% else %}
+                                <li><span style="display:inline-block;padding:6px 10px;background:#f5f5f5;border-radius:6px;color:#aaa;">{{ _('Sau') }} &raquo;</span></li>
+                                {% endif %}
+                            </ul>
+                        </nav>
+                        {% endif %}
+                    </div>
+                    {% else %}
+                    <p>{{ _('Chưa có lịch sử dự đoán nào.') }}</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/js/all.min.js"></script>
+    <!-- Chart.js cho biểu đồ dashboard -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // =====================
+        // Auth state (localStorage) + header user
+        // =====================
+        const token = localStorage.getItem('access_token');
+        const mssv = localStorage.getItem('mssv');
+        let fullname = localStorage.getItem('fullname');
+        const roleLower = (localStorage.getItem('role') || '').toString().toLowerCase();
+
+        // Sidebar UX: remember collapsed state
+        (function () {
+            const key = 'sidebar_collapsed';
+            try {
+                if (localStorage.getItem(key) === '1') document.body.classList.add('sidebar-collapsed');
+            } catch (e) {
+                // ignore
+            }
+        })();
+
+        if (!token || !mssv) {
+            window.location.href = (roleLower === 'teacher' || roleLower === 'admin') ? '/login_teacher' : '/login';
+            return;
+        }
+
+        let nameText = fullname ? fullname : mssv;
+        const userFullNameEl = document.getElementById('userFullName');
+        const userAvatarEl = document.getElementById('userAvatar');
+        function _getAvatarV() {
+            try { return localStorage.getItem('avatar_v') || ''; } catch (e) { return ''; }
+        }
+        function _avatarUrl(username, displayName) {
+            const v = _getAvatarV();
+            const qs = new URLSearchParams();
+            if (displayName) qs.set('name', displayName);
+            if (v) qs.set('v', v);
+            return `/avatar/${encodeURIComponent(username || '')}?${qs.toString()}`;
+        }
+        function applyName(nextName) {
+            nameText = nextName ? nextName : mssv;
+            if (userFullNameEl) userFullNameEl.textContent = nameText;
+            if (userAvatarEl) userAvatarEl.src = _avatarUrl(mssv, nameText);
+        }
+
+        applyName(fullname);
+
+        if (!fullname) {
+            fetch('/api/me')
+                .then(res => res.json())
+                .then(data => {
+                    if (data && data.ok === true && data.fullname) {
+                        fullname = data.fullname;
+                        try { localStorage.setItem('fullname', fullname); } catch (e) { /* ignore */ }
+                        applyName(fullname);
+                    }
+                })
+                .catch(function () { /* ignore */ });
+        }
+
+        const toggleBtn = document.getElementById('sidebarToggle');
+        if (toggleBtn) {
+            toggleBtn.addEventListener('click', function () {
+                document.body.classList.toggle('sidebar-collapsed');
+                try {
+                    localStorage.setItem('sidebar_collapsed', document.body.classList.contains('sidebar-collapsed') ? '1' : '0');
+                } catch (e) {
+                    // ignore
+                }
+            });
+        }
+
+        // Sidebar UX: auto-highlight active link based on URL
+        (function () {
+            try {
+                const path = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
+                const links = Array.from(document.querySelectorAll('.app-sidebar a.sidebar-link[href]'));
+                for (const a of links) {
+                    const href = a.getAttribute('href');
+                    if (!href || href === '#') continue;
+                    const p = new URL(href, window.location.origin).pathname.replace(/\/+$/, '') || '/';
+                    if (p === path) {
+                        links.forEach(x => x.classList.remove('active'));
+                        a.classList.add('active');
+                        break;
+                    }
+                }
+            } catch (e) {
+                // ignore
+            }
+        })();
+
+        const logoutMenu = document.getElementById('logoutMenu');
+        if (logoutMenu) {
+            logoutMenu.addEventListener('click', function(e) {
+                e.preventDefault();
+                localStorage.removeItem('access_token');
+                localStorage.removeItem('mssv');
+                localStorage.removeItem('fullname');
+                localStorage.removeItem('role');
+                window.location.href = '/logout';
+            });
+        }
+
+        const I18N = {
+            currentRiskSentence: {{ _('Nguy cơ trễ tốt nghiệp hiện tại của bạn.')|tojson }},
+            reasonPrefix: {{ _('Nguyên nhân: ')|tojson }},
+            abilityGraduationLevel: {{ _('Bạn có khả năng tốt nghiệp loại {level}')|tojson }},
+            levelExcellent: {{ _('Xuất sắc')|tojson }},
+            levelGood: {{ _('Giỏi')|tojson }},
+            levelFair: {{ _('Khá')|tojson }},
+            levelAverage: {{ _('Trung bình')|tojson }},
+            labelOverdueGraduation: {{ _('Vượt quá thời hạn tốt nghiệp')|tojson }},
+            labelOverdueToeic: {{ _('Vượt quá thời hạn do không hoàn thành TOEIC')|tojson }},
+            labelOverdueSubjects: {{ _('Vượt quá thời hạn do không hoàn thành môn học')|tojson }},
+            labelSuspended: {{ _('Đình chỉ')|tojson }},
+            labelDropout: {{ _('Thôi học')|tojson }},
+            riskHigh: {{ _('Cao')|tojson }},
+            riskMedium: {{ _('Trung bình')|tojson }},
+            riskLow: {{ _('Thấp')|tojson }},
+            noDataYet: {{ _('Chưa có dữ liệu.')|tojson }},
+            lateRiskLabel: {{ _('Nguy cơ trễ tốt nghiệp')|tojson }},
+            lateRiskPrefix: {{ _('Nguy cơ trễ: ')|tojson }},
+            dashboardLoadFailed: {{ _('Không tải được dữ liệu dashboard.')|tojson }},
+            dayWord: {{ _('Ngày')|tojson }}
+        };
+
+        function _translateGradLevel(levelRaw) {
+            const s = String(levelRaw || '').trim().toLowerCase();
+            if (!s) return '';
+            if (s.includes('xuất sắc') || s.includes('xuat sac')) return I18N.levelExcellent;
+            if (s.includes('giỏi') || s.includes('gioi')) return I18N.levelGood;
+            if (s.includes('khá') || s.includes('kha')) return I18N.levelFair;
+            if (s.includes('trung bình') || s.includes('trung binh')) return I18N.levelAverage;
+            return levelRaw;
+        }
+
+        function localizeAnalysisSummary(summary) {
+            if (!summary) return '';
+            const raw = String(summary).trim();
+            if (!raw) return '';
+            const lower = raw.toLowerCase();
+
+            const gradMatch = raw.match(/^(đã\s*)?tốt\s+nghiệp\s*-\s*(.+)$/i);
+            if (gradMatch) {
+                const lvl = String(_translateGradLevel(gradMatch[2] || '') || '').toLowerCase();
+                return I18N.abilityGraduationLevel.replace('{level}', lvl);
+            }
+
+            if (lower.includes('vượt quá thời hạn') || lower.includes('vuot qua thoi han')) {
+                if (lower.includes('toeic')) return I18N.labelOverdueToeic;
+                if (lower.includes('môn học') || lower.includes('mon hoc')) return I18N.labelOverdueSubjects;
+                return I18N.labelOverdueGraduation;
+            }
+            if (lower.includes('đình chỉ') || lower.includes('dinh chi')) return I18N.labelSuspended;
+            if (lower.includes('thôi học') || lower.includes('thoi hoc')) return I18N.labelDropout;
+            return raw;
+        }
+
+        function localizeRiskLevel(status) {
+            const s = String(status || '').trim().toLowerCase();
+            if (!s) return '';
+            if (s === 'cao' || s === 'high') return I18N.riskHigh;
+            if (s === 'trung bình' || s === 'trung binh' || s === 'medium') return I18N.riskMedium;
+            if (s === 'thấp' || s === 'thap' || s === 'low') return I18N.riskLow;
+            return status;
+        }
+
+        // =====================
+        // Dashboard data (AJAX): notice + chart + mini list
+        // =====================
+        const alertDesc = document.getElementById('dashAlertDesc');
+        const alertMetric = document.getElementById('dashAlertMetric');
+        const prevRiskEl = document.getElementById('dashPrevRisk');
+        const currRiskEl = document.getElementById('dashCurrRisk');
+        const deltaRiskEl = document.getElementById('dashDeltaRisk');
+        const reasonEl = document.getElementById('dashAlertReason');
+        const sideMsgEl = document.getElementById('dashSideMessage');
+        const miniList = document.getElementById('dashMiniList');
+        const chartCanvas = document.getElementById('dashTrendChart');
+
+        function badgeClass(status) {
+            const s = (status || '').toString().toLowerCase();
+            if (s.includes('cao')) return 'badge bg-danger';
+            if (s.includes('trung')) return 'badge bg-warning text-dark';
+            return 'badge bg-success';
+        }
+        function fmtDelta(delta) {
+            if (delta === null || delta === undefined) return '—';
+            const v = Number(delta);
+            if (Number.isNaN(v)) return '—';
+            const sign = v > 0 ? '+' : '';
+            return sign + v.toFixed(1) + '%';
+        }
+
+        fetch('/api/student_dashboard', { credentials: 'same-origin' })
+            .then(r => r.json())
+            .then(data => {
+                if (!data || data.ok !== true) throw new Error((data && data.error) || 'load_failed');
+
+                const notice = data.notice;
+                const latest = data.latest;
+
+                // 1) Cảnh báo học tập
+                if (notice && notice.message) {
+                    if (alertDesc) alertDesc.textContent = notice.message;
+                    if (notice.prev_risk_pct !== undefined && notice.curr_risk_pct !== undefined) {
+                        if (alertMetric) alertMetric.style.display = '';
+                        if (prevRiskEl) prevRiskEl.textContent = (notice.prev_risk_pct + '%');
+                        if (currRiskEl) currRiskEl.textContent = (notice.curr_risk_pct + '%');
+                        if (deltaRiskEl) {
+                            const d = notice.delta_risk_pct;
+                            const sign = (typeof d === 'number' && d > 0) ? '+' : '';
+                            deltaRiskEl.textContent = '(' + sign + d + '%)';
+                        }
+                    }
+                } else if (latest && typeof latest.risk_pct === 'number') {
+                    if (alertDesc) alertDesc.textContent = I18N.currentRiskSentence;
+                    if (alertMetric) alertMetric.style.display = '';
+                    if (prevRiskEl) prevRiskEl.textContent = '--';
+                    if (currRiskEl) currRiskEl.textContent = latest.risk_pct.toFixed(1) + '%';
+                    if (deltaRiskEl) deltaRiskEl.textContent = '';
+                }
+                if (reasonEl && latest && latest.analysis_summary) {
+                    reasonEl.textContent = I18N.reasonPrefix + localizeAnalysisSummary(latest.analysis_summary);
+                }
+
+                // 2) Panel tóm tắt bên phải
+                if (sideMsgEl) {
+                    if (latest) {
+                        sideMsgEl.innerHTML = `${I18N.dayWord} ${latest.date}: <strong>${latest.risk_pct.toFixed(1)}%</strong> (<span class="${badgeClass(latest.status)}">${localizeRiskLevel(latest.status)}</span>)`;
+                    } else {
+                        sideMsgEl.textContent = I18N.noDataYet;
+                    }
+                }
+
+                // 3) Biểu đồ xu hướng (Chart.js)
+                const trend = Array.isArray(data.trend) ? data.trend : [];
+                const labels = trend.map(p => p.date || '');
+                const values = trend.map(p => (typeof p.risk_pct === 'number' ? p.risk_pct : 0));
+                if (chartCanvas && labels.length && window.Chart) {
+                    new Chart(chartCanvas, {
+                        type: 'line',
+                        data: {
+                            labels,
+                            datasets: [
+                                {
+                                    label: I18N.lateRiskLabel,
+                                    data: values,
+                                    tension: 0.35,
+                                    borderWidth: 2,
+                                    pointRadius: 3,
+                                    fill: false,
+                                }
+                            ]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: { display: true },
+                                tooltip: {
+                                    callbacks: {
+                                        label: function (c) {
+                                            const v = (c.parsed && typeof c.parsed.y === 'number') ? c.parsed.y : 0;
+                                            return I18N.lateRiskPrefix + v.toFixed(1) + '%';
+                                        }
+                                    }
+                                }
+                            },
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    max: 100,
+                                    ticks: { callback: function (v) { return v + '%'; } }
+                                }
+                            }
+                        }
+                    });
+                }
+
+                // 4) Mini list: vài dòng gần nhất (click tới row tương ứng trong bảng)
+                const rows = Array.isArray(data.history) ? data.history : [];
+                if (miniList) {
+                    if (!rows.length) {
+                        miniList.innerHTML = `<div class="text-muted">${I18N.noDataYet}</div>`;
+                    } else {
+                        miniList.innerHTML = rows.slice(0, 4).map(r => {
+                            return `
+                                <a class="dashboard-mini-item" href="#history-row-${r.id}">
+                                    <div class="dashboard-mini-item__left">
+                                        <div class="dashboard-mini-item__date">${r.date || ''}</div>
+                                        <div class="dashboard-mini-item__meta text-muted">${I18N.lateRiskPrefix}<strong>${Number(r.risk_pct).toFixed(1)}%</strong> <span class="text-muted">${fmtDelta(r.delta_pct)}</span></div>
+                                    </div>
+                                    <span class="${badgeClass(r.status)}">${localizeRiskLevel(r.status) || ''}</span>
+                                </a>
+                            `;
+                        }).join('');
+                    }
+                }
+            })
+            .catch(() => {
+                if (alertDesc) alertDesc.textContent = I18N.dashboardLoadFailed;
+            });
+
+        // =====================
+        // Highlight & scroll to 1 record if history_id exists on URL
+        // =====================
+        try {
+            const hid = (new URLSearchParams(window.location.search).get('history_id') || '').toString();
+            if (hid) {
+                const row = document.getElementById('history-row-' + hid);
+                if (row && typeof row.scrollIntoView === 'function') {
+                    row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                }
+            }
+        } catch (e) {
+            // ignore
+        }
+    });
+    </script>
+</body>
+</html>

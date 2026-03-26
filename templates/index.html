@@ -1,0 +1,3305 @@
+<script>
+    // Hàm tự động load thông tin sinh viên lên form phía trên
+    function loadStudentInfo(mssv) {
+        if (!mssv) return;
+        fetch(`/api/student/${mssv}`)
+            .then(res => res.json())
+            .then(data => {
+                document.getElementById('mssv').value = data.mssv || '';
+                document.getElementById('ho_ten').value = ((data.ho_dem || '') + ' ' + (data.ten || '')).trim();
+                document.getElementById('lop').value = data.lop || '';
+                // document.getElementById('nganh').value = data.nganh || '';
+                document.getElementById('nam').value = data.nam || '';
+            })
+            .catch(() => {
+                document.getElementById('mssv').value = '';
+                document.getElementById('ho_ten').value = '';
+                document.getElementById('lop').value = '';
+                document.getElementById('nganh').value = '';
+                document.getElementById('nam').value = '';
+            });
+    }
+
+    // Gọi hàm này khi đăng nhập thành công hoặc khi nhập MSSV
+    document.addEventListener('DOMContentLoaded', function () {
+        const mssv = localStorage.getItem('mssv');
+        if (mssv) {
+            loadStudentInfo(mssv);
+        }
+    });
+</script>
+<!DOCTYPE html>
+<html lang="{{ current_lang }}">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ _('Trang chủ - Sinh viên') }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script>
+        // Set role on <html> ASAP to avoid UI flicker (teacher seeing student/admin UI briefly).
+        (function () {
+            try {
+                var role = (localStorage.getItem('role') || '').toString().toLowerCase();
+                document.documentElement.setAttribute('data-role', role);
+            } catch (e) {
+                // ignore
+            }
+            document.documentElement.setAttribute('data-role-ready', '1');
+        })();
+    </script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/index.css') }}">
+</head>
+
+<body>
+    <div class="app-shell">
+        <aside class="app-sidebar" id="appSidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-title">{{ _('CHỨC NĂNG') }}</div>
+                <button class="sidebar-toggle" type="button" id="sidebarToggle" aria-label="{{ _('Thu gọn/Mở rộng menu') }}">
+                    <i class="fas fa-th"></i>
+                </button>
+            </div>
+            <a class="sidebar-link active" href="/">
+                <i class="fas fa-home"></i>
+                <span class="sidebar-text">{{ _('Trang chủ') }}</span>
+            </a>
+            <a class="sidebar-link d-none" id="sidebarHistoryLink" href="/history">
+                <i class="fas fa-history"></i>
+                <span class="sidebar-text">{{ _('Lịch sử dự đoán') }}</span>
+            </a>
+
+            <a class="sidebar-link d-none" id="sidebarAdminScoresLink" href="/admin/scores">
+                <i class="fas fa-pen-to-square"></i>
+                <span class="sidebar-text">{{ _('Nhập/Cập nhật điểm') }}</span>
+            </a>
+            <a class="sidebar-link d-none" id="sidebarAdminUsersLink" href="/admin/users">
+                <i class="fas fa-users-gear"></i>
+                <span class="sidebar-text">{{ _('Quản lý users') }}</span>
+            </a>
+            <a class="sidebar-link d-none" id="sidebarAdminHomeroomLink" href="/admin/homeroom/manage">
+                <i class="fas fa-chalkboard-user"></i>
+                <span class="sidebar-text">{{ _('Lớp chủ nhiệm') }}</span>
+            </a>
+        </aside>
+
+        <div class="app-main">
+            <!-- Nút đăng nhập/đăng xuất và modal -->
+            <nav class="navbar navbar-expand-lg navbar-light app-topbar">
+                <div class="container-fluid">
+                    <span class="navbar-brand"><i class="fas fa-graduation-cap me-2"></i>{{ _('Dự đoán tốt nghiệp') }}</span>
+                    <div class="ms-auto d-flex align-items-center gap-2">
+                        {% include '_lang_switch.html' %}
+                        <div id="userDropdown" class="dropdown d-none">
+                            <a href="#" class="d-flex align-items-center text-decoration-none dropdown-toggle"
+                               id="dropdownMenuButton" data-bs-toggle="dropdown" aria-expanded="false">
+                                <img src="https://ui-avatars.com/api/?name=User" alt="avatar" width="32" height="32"
+                                     class="rounded-circle me-2" id="userAvatar">
+                                <span id="userFullName" class="fw-bold text-primary"></span>
+                            </a>
+                            <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="dropdownMenuButton">
+                                <li><a class="dropdown-item" href="/profile"><i class="fas fa-user me-2"></i>{{ _('Thông tin cá nhân') }}</a></li>
+                                <li><a class="dropdown-item" href="/change_password"><i class="fas fa-key me-2"></i>{{ _('Đổi mật khẩu') }}</a></li>
+                                <li><a class="dropdown-item text-danger" href="#" id="logoutMenu"><i class="fas fa-sign-out-alt me-2"></i>{{ _('Đăng xuất') }}</a></li>
+                            </ul>
+                        </div>
+                        <button id="loginBtn" class="btn btn-outline-primary d-none" data-bs-toggle="modal"
+                                data-bs-target="#loginModal">{{ _('Đăng nhập') }}</button>
+                    </div>
+                </div>
+            </nav>
+
+            <div class="container-fluid main-container px-3">
+                <div class="row">
+                    <div class="col-12">
+                        <div class="card">
+                    <div class="card-header text-center">
+                        <!-- <h2><i class="fas fa-graduation-cap me-3"></i>Dự đoán kết quả tốt nghiệp sinh viên</h2> -->
+                        <h2><i class="fas fa-graduation-cap me-3"></i>{{ _('Dự đoán kết quả tốt nghiệp sinh viên') }}</h2>
+                        <p class="mb-0">{{ _('Ngành Hệ thống Thông tin – Trường Đại học Công Nghiệp Hồ Chí Minh') }}</p>
+                    </div>
+                    <div class="card-body p-4">
+                        <!-- Navigation Tabs -->
+                        <ul class="nav nav-tabs mb-4" id="predictionTabs" role="tablist">
+                            <li class="nav-item" role="presentation" id="single-tab-item">
+                                <button class="nav-link active" id="single-tab" data-bs-toggle="tab"
+                                    data-bs-target="#single-prediction" type="button" role="tab">
+                                    <i class="fas fa-user me-2"></i>{{ _('Dự đoán từng sinh viên') }}
+                                </button>
+                            </li>
+                            <!-- Đã xóa tab Dự đoán theo MSSV -->
+                            <li class="nav-item" role="presentation" id="batch-tab-item">
+                                <button class="nav-link" id="batch-tab" data-bs-toggle="tab"
+                                    data-bs-target="#batch-prediction" type="button" role="tab">
+                                    <i class="fas fa-users me-2"></i>{{ _('Dự đoán hàng loạt') }}
+                                </button>
+                            </li>
+                        </ul>
+
+                        <!-- Tab Content -->
+                        <div class="tab-content" id="predictionTabContent">
+                            <!-- Single Prediction Tab -->
+                            <div class="tab-pane fade show active" id="single-prediction" role="tabpanel">
+                                <!-- Teacher: search student by MSSV -->
+                                <div class="card mb-4 d-none" id="teacherSearchCard">
+                                    <div class="card-header"><strong>{{ _('TÌM SINH VIÊN THEO MSSV') }}</strong></div>
+                                    <div class="card-body">
+                                        <form id="teacherMssvSearchForm" class="row g-2 align-items-end">
+                                            <div class="col-md-4">
+                                                <label class="form-label">{{ _('MSSV') }}</label>
+                                                <input type="text" class="form-control" id="teacherMssvInput" placeholder="{{ _('Nhập MSSV để tải điểm') }}">
+                                            </div>
+                                            <div class="col-md-2">
+                                                <button type="submit" class="btn btn-primary w-100" id="teacherMssvSearchBtn">
+                                                    <i class="fas fa-search me-2"></i>{{ _('Tìm') }}
+                                                </button>
+                                            </div>
+                                            <div class="col-12">
+                                                <div id="teacherMssvSearchMsg" class="small text-danger d-none"></div>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+
+                                <!-- Thông tin của sinh viên (chỉ hiển thị, không thay đổi chức năng) -->
+                                <div class="card mb-4">
+                                    <div class="card-header"><strong>{{ _('THÔNG TIN CỦA SINH VIÊN') }}</strong></div>
+                                    <div class="card-body">
+                                        <form class="row g-3 align-items-center">
+                                            <div class="col-md-3">
+                                                <label class="form-label">{{ _('Mã số sinh viên:') }}</label>
+                                                <input type="text" class="form-control" id="mssv" name="mssv" readonly
+                                                    placeholder="{{ _('Tự động điền từ DB') }}">
+                                            </div>
+                                            <div class="col-md-3">
+                                                <label class="form-label">{{ _('Lớp:') }}</label>
+                                                <input type="text" class="form-control" id="lop" name="lop" readonly
+                                                    placeholder="DHHTTT17A">
+                                            </div>
+                                            <div class="col-md-3">
+                                                <label class="form-label">{{ _('Sinh viên năm:') }}</label>
+                                                <input type="text" class="form-control" id="nam" name="nam" readonly
+                                                    placeholder="{{ _('Tự động điền từ DB') }}">
+                                            </div>
+                                            <div class="w-100"></div>
+                                            <div class="col-md-3">
+                                                <label class="form-label">{{ _('Họ và tên:') }}</label>
+                                                <input type="text" class="form-control" id="ho_ten" name="ho_ten"
+                                                    readonly placeholder="{{ _('Tự động ghép họ đệm + tên') }}">
+                                            </div>
+                                            <div class="col-md-3">
+                                                <label class="form-label">{{ _('Ngành:') }}</label>
+                                                <input type="text" class="form-control" id="nganh" name="nganh" readonly
+                                                    placeholder="{{ _('Hệ thống Thông tin') }}"
+                                                    value="{{ _('Hệ thống Thông tin') }}">
+                                            </div>
+                                            <!-- <div class="col-md-3 d-flex align-items-end">
+                                                <button type="submit" class="btn btn-predict w-100"
+                                                    form="predictionForm">
+                                                    <i class="fas fa-magic me-2"></i>Dự đoán kết quả
+                                                </button>
+                                            </div> -->
+                                            <!-- Ghi chú: Thêm các trường khác ở đây nếu cần, ví dụ: khóa học, hệ đào tạo, ... -->
+                                        </form>
+                                    </div>
+                                </div>
+                                <form id="predictionForm" class="d-none">
+                                    <div class="row mb-4">
+                                        <div class="col-12">
+                                            <h5><i class="fas fa-book me-2"></i>{{ _('Nhập điểm các môn học') }}</h5>
+                                            <!-- <small class="text-muted">Chỉ nhập điểm các môn đã hoàn thành. Điểm hợp lệ:
+                                                0, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 3.8, 4.0.
+                                                <br><strong>KLTN:</strong> Chỉ từ 1.5-4.0 <strong>TOEIC:</strong> Chọn
+                                                "Đạt" hoặc "Không đạt"</small> -->
+                                        </div>
+                                    </div>
+
+                                    <div class="row" id="subjectGrid">
+                                        <!-- Scored subjects (top) -->
+                                        <div class="col-md-6">
+                                            <div class="table-responsive scrollable-subjects">
+                                                <table class="table table-bordered table-striped">
+                                                    <thead class="table-primary">
+                                                        <tr>
+                                                            <th>{{ _('Tên môn học') }}</th>
+                                                            <th>{{ _('Điểm') }}</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody id="subjectTable1">
+                                                        <!-- Sẽ được điền bởi JavaScript -->
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="table-responsive scrollable-subjects">
+                                                <table class="table table-bordered table-striped">
+                                                    <thead class="table-primary">
+                                                        <tr>
+                                                            <th>{{ _('Tên môn học') }}</th>
+                                                            <th>{{ _('Điểm') }}</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody id="subjectTable2">
+                                                        <!-- Sẽ được điền bởi JavaScript -->
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+
+                                        <!-- Label for unscored subjects -->
+                                        <div class="col-12 mt-3">
+                                            <!-- <div id="unscoredLabel" class="p-2 table-light text-muted fst-italic d-none">Những môn chưa học:</div> -->
+                                             <h5 id="unscoredLabel"><i class="fas fa-book me-2"></i>{{ _('Những môn chưa học') }}</h5>
+                                        </div>
+
+                                        <!-- Unscored subjects (bottom) -->
+                                        <div class="col-md-6 mt-2">
+                                            <div class="table-responsive scrollable-subjects unscored-scroll">
+                                                <table class="table table-bordered table-striped">
+                                                    <thead class="table-primary">
+                                                        <tr>
+                                                            <th>{{ _('Tên môn học') }}</th>
+                                                            <th>{{ _('Điểm') }}</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody id="subjectUnscoredTable1">
+                                                        <!-- Sẽ được điền bởi JavaScript -->
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6 mt-2">
+                                            <div class="table-responsive scrollable-subjects unscored-scroll">
+                                                <table class="table table-bordered table-striped">
+                                                    <thead class="table-primary">
+                                                        <tr>
+                                                            <th>{{ _('Tên môn học') }}</th>
+                                                            <th>{{ _('Điểm') }}</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody id="subjectUnscoredTable2">
+                                                        <!-- Sẽ được điền bởi JavaScript -->
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <!-- Actions: đặt ở góc phải bên dưới form nhập điểm -->
+                                    <div class="row mt-3" id="studentPredictInlineArea">
+                                        <div class="col-12 col-md-3 ms-md-auto d-flex align-items-end">
+                                            <button type="submit" class="btn btn-predict w-100" form="predictionForm">
+                                                <i class="fas fa-magic me-2"></i>{{ _('Dự đoán kết quả') }}
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <!-- Hidden div chứa các input thực tế để submit form -->
+                                    <div class="d-none" id="hiddenInputs">
+                                        {% for subject in subjects %}
+                                        {% if subject == 'TOEIC' %}
+                                        <select class="form-control" id="{{ subject }}" name="{{ subject }}">
+                                            <!-- <option value="">Chọn trạng thái</option> -->
+                                            <option value="1">{{ _('Đạt') }}</option>
+                                            <option value="0">{{ _('Không đạt') }}</option>
+                                        </select>
+                                        {% elif subject == 'KLTN' %}
+                                        <select class="form-control" id="{{ subject }}" name="{{ subject }}">
+                                            <option value="">{{ _('Chọn điểm') }}</option>
+                                            <option value="1.5">1.5</option>
+                                            <option value="2">2.0</option>
+                                            <option value="2.5">2.5</option>
+                                            <option value="3">3.0</option>
+                                            <option value="3.5">3.5</option>
+                                            <option value="3.8">3.8</option>
+                                            <option value="4">4.0</option>
+                                        </select>
+                                        {% else %}
+                                        <select class="form-control" id="{{ subject }}" name="{{ subject }}">
+                                            <option value="">{{ _('Chọn điểm') }}</option>
+                                            <option value="0">0.0</option>
+                                            <option value="1">1.0</option>
+                                            <option value="1.5">1.5</option>
+                                            <option value="2">2.0</option>
+                                            <option value="2.5">2.5</option>
+                                            <option value="3">3.0</option>
+                                            <option value="3.5">3.5</option>
+                                            <option value="3.8">3.8</option>
+                                            <option value="4">4.0</option>
+                                        </select>
+                                        {% endif %}
+                                        {% endfor %}
+                                    </div>
+
+                                    <div class="text-center mt-4">
+                                        <!-- <button type="submit" class="btn btn-predict me-3">
+                                            <i class="fas fa-magic me-2"></i>Dự đoán kết quả
+                                        </button>
+                                        <button type="button" class="btn btn-clear" onclick="clearForm()">
+                                            <i class="fas fa-eraser me-2"></i>Xóa tất cả
+                                        </button> -->
+                                        <!-- <button type="submit" class="btn btn-predict me-3">
+                                            <i class="fas fa-magic me-2"></i>Dự đoán kết quả
+                                        </button>
+                                        <button type="button" class="btn btn-clear" onclick="clearForm()">
+                                            <i class="fas fa-eraser me-2"></i>Xóa tất cả
+                                        </button> -->
+                                    </div>
+                                </form>
+
+                                <div class="loading d-none" id="loading">
+                                    <div class="spinner-border" role="status">
+                                        <span class="visually-hidden">{{ _('Đang xử lý...') }}</span>
+                                    </div>
+                                    <p class="mt-2">{{ _('Đang phân tích và dự đoán...') }}</p>
+                                </div>
+
+                                <div id="results" class="d-none">
+                                    <hr class="my-4">
+                                    <div class="row">
+                                        <!-- Analysis Results -->
+                                        <div class="col-lg-6 mb-4">
+                                            <div id="graduationStatus"></div>
+                                        </div>
+                                        <!-- Prediction Results -->
+                                        <div class="col-lg-6 mb-4">
+                                            <div class="prediction-result">
+                                                <h5><i class="fas fa-chart-bar me-2"></i>{{ _('Kết quả dự đoán') }}</h5>
+                                                <div class="row">
+                                                    <div class="col-12">
+                                                        <div id="predGroups" class="mb-3">
+                                                            <div id="pred_all_group"></div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div class="prediction-result mt-3" id="toeicComparisonFrame" style="display:none;">
+                                                <h5><i class="fas fa-certificate me-2"></i>{{ _('Nếu có TOEIC thì khả năng tốt nghiệp của bạn là') }}</h5>
+                                                <div id="toeicComparison"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <!-- Đã loại bỏ hiển thị luật kết hợp, chỉ còn XGBoost -->
+                                </div>
+                            </div>
+
+                            <!-- Đã xóa toàn bộ nội dung tab Dự đoán theo MSSV -->
+
+                            <!-- Batch Prediction Tab -->
+                            <div class="tab-pane fade" id="batch-prediction" role="tabpanel">
+                                <div class="row mb-4">
+                                    <div class="col-12">
+                                        <!-- <h5><i class="fas fa-upload me-2"></i>Tải lên file dữ liệu</h5>
+                                        <small class="text-muted">
+                                            Hỗ trợ file CSV, Excel (.xlsx, .xls). File phải chứa các cột môn học với
+                                            điểm số tương ứng.
+                                            <br><strong>Lưu ý:</strong> Có thể thêm cột "Họ tên" và "MSSV" để dễ nhận
+                                            biết kết quả.
+                                        </small> -->
+                                    </div>
+                                </div>
+
+                                <!-- Phần chọn lớp cho giảng viên: tải danh sách sinh viên theo lớp và dự đoán hàng loạt -->
+                                <div class="row mb-3" id="classPredictArea" style="display:none;">
+                                    <div class="col-md-6">
+                                        <label class="form-label">{{ _('Chọn lớp để dự đoán') }}</label>
+                                        <select id="classSelect" class="form-control">
+                                            <option value="">{{ _('-- Chọn lớp --') }}</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6 d-flex align-items-end gap-2">
+                                        <button id="loadClassStudentsBtn" class="btn btn-outline-primary">{{ _('Tải sinh viên lớp') }}</button>
+                                        <button id="predictClassBtn" class="btn btn-predict" disabled>{{ _('Dự đoán cho lớp') }}</button>
+                                    </div>
+                                    <div class="col-12 mt-3">
+                                        <div id="classStudentsList" class="table-responsive" style="max-height:320px; overflow:auto; display:none;">
+                                            <!-- Danh sách sinh viên sẽ hiển thị ở đây -->
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- <div class="row mb-4">
+                                    <div class="col-md-8">
+                                        <div class="upload-area" id="uploadArea">
+                                            <div class="upload-content">
+                                                <i class="fas fa-cloud-upload-alt fa-3x mb-3 text-muted"></i>
+                                                <h5>Kéo và thả file vào đây hoặc nhấp để chọn</h5>
+                                                <p class="text-muted">CSV, Excel (.xlsx, .xls) - Tối đa 16MB</p>
+                                                <input type="file" id="batchFile" accept=".csv,.xlsx,.xls"
+                                                    class="d-none">
+                                            </div>
+                                            <div id="selectedFile" class="d-none">
+                                                <i class="fas fa-file me-2"></i>
+                                                <span id="fileName"></span>
+                                                <button type="button" class="btn btn-sm btn-outline-danger ms-2"
+                                                    onclick="clearFileSelection()">
+                                                    <i class="fas fa-times"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div> -->
+                                    <!-- <div class="col-md-4">
+                                        <div class="card bg-light h-100">
+                                            <div class="card-body">
+                                                <h6><i class="fas fa-info-circle me-2"></i>Hướng dẫn</h6>
+                                                <ul class="list-unstyled small">
+                                                    <li><i class="fas fa-check text-success me-2"></i>File phải có các
+                                                        cột môn học</li>
+                                                    <li><i class="fas fa-check text-success me-2"></i>Điểm hợp lệ: 0,
+                                                        1.0-4.0 (KLTN: 1.5-4.0)</li>
+                                                    <li><i class="fas fa-check text-success me-2"></i>TOEIC:
+                                                        "Đạt"/"Không đạt"</li>
+                                                    <li><i class="fas fa-check text-success me-2"></i>Có thể để trống
+                                                        các môn chưa học</li>
+                                                </ul>
+                                                <a href="/download_sample" class="btn btn-sm btn-outline-primary">
+                                                    <i class="fas fa-download me-2"></i>Tải file mẫu
+                                                </a>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div> -->
+
+                                <!-- <div class="text-center mb-4">
+                                    <button type="button" class="btn btn-predict" id="batchPredictBtn"
+                                        onclick="processBatchFile()" disabled>
+                                        <i class="fas fa-cogs me-2"></i>Xử lý dự đoán hàng loạt
+                                    </button>
+                                </div> -->
+
+                                <div class="loading d-none" id="batchLoading">
+                                    <div class="spinner-border" role="status">
+                                        <span class="visually-hidden">{{ _('Đang xử lý...') }}</span>
+                                    </div>
+                                    <p class="mt-2">{{ _('Đang xử lý file và dự đoán hàng loạt...') }}</p>
+                                </div>
+
+                                <div id="batchResults" class="d-none">
+                                    <hr class="my-4">
+                                    <div class="d-flex justify-content-between align-items-center mb-3">
+                                        <h5><i class="fas fa-table me-2"></i>{{ _('Kết quả dự đoán hàng loạt') }}</h5>
+                                        <div class="btn-group">
+                                            <button type="button" class="btn btn-sm btn-success dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                                                <i class="fas fa-download me-2"></i>{{ _('Xuất kết quả') }}
+                                            </button>
+                                            <ul class="dropdown-menu dropdown-menu-end">
+                                                <!-- <li>
+                                                    <a class="dropdown-item" href="#" onclick="printBatchSheet(); return false;">
+                                                        In phiếu
+                                                    </a>
+                                                </li> -->
+                                                <li>
+                                                    <a class="dropdown-item" href="#" onclick="exportResultsExcel(); return false;">
+                                                        {{ _('Xuất Excel') }}
+                                                    </a>
+                                                </li>
+                                                <li>
+                                                    <a class="dropdown-item" href="#" onclick="exportResultsPdf(); return false;">
+                                                        {{ _('Xuất PDF') }}
+                                                    </a>
+                                                </li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                    <div id="batchResultsContent"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+        </div>
+    </div>
+
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/pdfmake.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/vfs_fonts.min.js"></script>
+    <script>
+        const I18N = {
+            homeTeacher: {{ _('Trang chủ - Giảng viên')|tojson }},
+            homeStudent: {{ _('Trang chủ - Sinh viên')|tojson }},
+            passed: {{ _('Đạt')|tojson }},
+            notPassed: {{ _('Không đạt')|tojson }},
+            chooseScore: {{ _('Chọn điểm')|tojson }},
+            sessionExpired: {{ _('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại!')|tojson }},
+            noStudentData: {{ _('Không tìm thấy dữ liệu sinh viên!')|tojson }},
+            noScoresTeacherAdmin: {{ _('Không có dữ liệu điểm sinh viên cho tài khoản giảng viên/admin.')|tojson }},
+            serverConnectionError: {{ _('Lỗi kết nối đến server!')|tojson }},
+            submitNoScore: {{ _('Vui lòng nhập ít nhất một điểm môn học!')|tojson }},
+            errorPrefix: {{ _('Lỗi: ')|tojson }},
+            connectionErrorPrefix: {{ _('Lỗi kết nối: ')|tojson }},
+            studyWarningTitle: {{ _('Cảnh báo học tập!')|tojson }},
+            progressTitle: {{ _('Bạn đã tiến bộ hơn!')|tojson }},
+            stableTitle: {{ _('Kết quả ổn định')|tojson }},
+            noToeicComparisonData: {{ _('Không có dữ liệu so sánh TOEIC.')|tojson }},
+            graduationLabel: {{ _('Tốt nghiệp:')|tojson }},
+            overdueReasonsLabel: {{ _('Vượt quá thời hạn tốt nghiệp do:')|tojson }},
+            toeicStrong: {{ _('Có TOEIC tăng xác suất {pct}%% - Nên có TOEIC!')|tojson }},
+            toeicSlight: {{ _('Có TOEIC cải thiện nhẹ (+{pct}%%)')|tojson }},
+            toeicNoImpact: {{ _('TOEIC không ảnh hưởng đáng kể')|tojson }},
+            toeicHelpsGraduate: {{ _('Có TOEIC giúp bạn từ "chưa tốt nghiệp" thành "có thể tốt nghiệp"!')|tojson }},
+            toeicImproveOutcome: {{ _('Có TOEIC cải thiện kết quả tốt nghiệp {pct}%%')|tojson }},
+            toeicNoChange: {{ _('TOEIC không thay đổi kết quả dự đoán')|tojson }},
+            compareNoToeic: {{ _('So với không có TOEIC:')|tojson }},
+            chooseClassOption: {{ _('-- Chọn lớp --')|tojson }},
+            noAssignedClassOption: {{ _('-- Chưa được phân công lớp --')|tojson }},
+            errorFetchClassesPrefix: {{ _('Lỗi khi lấy danh sách lớp:')|tojson }},
+            pleaseChooseClass: {{ _('Vui lòng chọn lớp')|tojson }},
+            loadingStudents: {{ _('Đang tải danh sách sinh viên...')|tojson }},
+            errorLoadListPrefix: {{ _('Lỗi khi tải danh sách: ')|tojson }},
+            noStudents: {{ _('Không có sinh viên')|tojson }},
+            colNo: {{ _('STT')|tojson }},
+            colName: {{ _('Họ tên')|tojson }},
+            colStudentId: {{ _('MSSV')|tojson }},
+            noStudentsToPredict: {{ _('Không có sinh viên để dự đoán')|tojson }},
+            confirmPredictAll: {{ _('Bạn chưa chọn sinh viên nào. Dự đoán cho toàn bộ lớp?')|tojson }},
+            noPredictions: {{ _('Không có dự đoán nào.')|tojson }},
+            noteLabel: {{ _('Lưu ý:')|tojson }},
+            noteText: {{ _('Đây là các môn học có ảnh hưởng lớn đến kết quả tốt nghiệp. Chủ động học tốt các môn này sẽ giúp bạn tăng khả năng tốt nghiệp đúng hạn và đạt kết quả cao hơn.')|tojson }},
+            analysisResultTitle: {{ _('Kết quả phân tích')|tojson }},
+            improvementTitle: {{ _('Gợi ý định hướng học tập tương lai')|tojson }},
+            improvementIntroPrefix: {{ _('Để nâng cao kết quả chung và tăng khả năng tốt nghiệp đúng hạn,')|tojson }},
+            improvementDefaultDetail: {{ _('bạn nên chú ý các môn học sau trong các học kỳ tới:')|tojson }},
+            currentScoreLabel: {{ _('Điểm hiện tại:')|tojson }},
+            targetLabel: {{ _('Mục tiêu:')|tojson }},
+            notAchieved: {{ _('Chưa đạt')|tojson }},
+            importanceLabel: {{ _('Mức độ quan trọng')|tojson }},
+            importanceTitlePrefix: {{ _('Mức độ quan trọng:')|tojson }},
+            analysisFor: {{ _('Kết quả phân tích cho {name}')|tojson }},
+            batchSystemTitle: {{ _('HỆ THỐNG DỰ ĐOÁN KẾT QUẢ TỐT NGHIỆP SINH VIÊN')|tojson }},
+            batchProgramLine: {{ _('Ngành Hệ thống Thông tin – Trường ĐH Công Nghiệp TP.HCM')|tojson }},
+            batchResultTitle: {{ _('Kết quả dự đoán hàng loạt')|tojson }},
+            classLabel: {{ _('Lớp')|tojson }},
+            exportDateLabel: {{ _('Ngày xuất:')|tojson }},
+            processedPrefix: {{ _('Đã xử lý {total} bản ghi.')|tojson }},
+            successLabel: {{ _('Thành công:')|tojson }},
+            errorLabel: {{ _('Lỗi:')|tojson }},
+            predictionResultCol: {{ _('Kết quả dự đoán')|tojson }},
+            probabilityCol: {{ _('Xác suất (%%)')|tojson }},
+            batchSummaryTitle: {{ _('TỔNG KẾT DỰ ĐOÁN')|tojson }},
+            totalStudentsLabel: {{ _('Tổng số sinh viên:')|tojson }},
+            eligibleLabel: {{ _('Đủ điều kiện tốt nghiệp:')|tojson }},
+            riskLabel: {{ _('Nguy cơ trễ hạn:')|tojson }},
+            ineligibleLabel: {{ _('Không đủ điều kiện:')|tojson }},
+            missingXlsxLib: {{ _('Thiếu thư viện XLSX để xuất Excel.')|tojson }},
+            missingPdfLib: {{ _('Thiếu thư viện PDF để xuất file.')|tojson }},
+            noDataToExport: {{ _('Không có dữ liệu để xuất')|tojson }},
+            congratsTitle: {{ _('Chúc mừng!')|tojson }},
+            graduatedMsg: {{ _('Bạn có khả năng tốt nghiệp loại {level}!')|tojson }},
+            toeicIfHaveTitle: {{ _('Nếu có TOEIC thì khả năng tốt nghiệp của bạn là')|tojson }},
+            stickyPredictAria: {{ _('Nút dự đoán cố định')|tojson }},
+            predictResult: {{ _('Dự đoán kết quả')|tojson }},
+            compareRiskAria: {{ _('So sánh nguy cơ trễ tốt nghiệp')|tojson }},
+            close: {{ _('Đóng')|tojson }},
+            viewDetail: {{ _('Xem chi tiết')|tojson }},
+            viewDetailWarning: {{ _('Xem chi tiết cảnh báo')|tojson }},
+            abilityGeneric: {{ _('Bạn có khả năng {status}')|tojson }},
+            abilityGraduationLevel: {{ _('Bạn có khả năng tốt nghiệp loại {level}')|tojson }},
+            improvementTargetGraduateLevel: {{ _('để nâng cao lên <b>Tốt nghiệp - loại {level}</b> thì cần:')|tojson }},
+            improvementTargetGeneric: {{ _('để nâng cao lên <b>{target}</b> thì cần:')|tojson }},
+            fileTypeNotSupported: {{ _('Chỉ hỗ trợ file CSV, XLS, XLSX')|tojson }},
+            levelExcellent: {{ _('Xuất sắc')|tojson }},
+            levelGood: {{ _('Giỏi')|tojson }},
+            levelFair: {{ _('Khá')|tojson }},
+            levelAverage: {{ _('Trung bình')|tojson }},
+            labelGradGood: {{ _('Tốt nghiệp - Giỏi')|tojson }},
+            labelGradFair: {{ _('Tốt nghiệp - Khá')|tojson }},
+            labelGradAverage: {{ _('Tốt nghiệp - Trung bình')|tojson }},
+            labelOverdueToeic: {{ _('Vượt quá thời hạn do không hoàn thành TOEIC')|tojson }},
+            labelOverdueSubjects: {{ _('Vượt quá thời hạn do không hoàn thành môn học')|tojson }},
+            labelSuspend: {{ _('Đình chỉ')|tojson }},
+            fileTooLarge: {{ _('File quá lớn. Kích thước tối đa là 16MB')|tojson }},
+            pleaseChooseFileToProcess: {{ _('Vui lòng chọn file để xử lý')|tojson }},
+            requiredColumnsPrefix: {{ _('Các cột bắt buộc: ')|tojson }},
+            errorPredictPrefix: {{ _('Lỗi khi dự đoán: ')|tojson }},
+            pleaseEnterMssv: {{ _('Vui lòng nhập MSSV')|tojson }},
+            loadingEllipsis: {{ _('Đang tải...')|tojson }},
+            readonlyScoreTitle: {{ _('Điểm này đã có trong cơ sở dữ liệu và không thể chỉnh sửa')|tojson }},
+            chooseScoreToPredictTitle: {{ _('Chọn điểm để dự đoán kết quả tốt nghiệp')|tojson }},
+            pleaseLoadStudentFirst: {{ _('Vui lòng tải thông tin sinh viên trước')|tojson }},
+        };
+
+        function translateGraduationLevel(levelRaw) {
+            const s = String(levelRaw || '').trim().toLowerCase();
+            if (!s) return '';
+            if (s === 'xuất sắc' || s === 'xuat sac') return I18N.levelExcellent;
+            if (s === 'giỏi' || s === 'gioi') return I18N.levelGood;
+            if (s === 'khá' || s === 'kha') return I18N.levelFair;
+            if (s === 'trung bình' || s === 'trung binh') return I18N.levelAverage;
+            return levelRaw;
+        }
+
+        // Định nghĩa clearForm trước khi dùng
+        function clearForm() {
+            // Xóa các select trong bảng hiển thị (không readonly)
+            document.querySelectorAll('select[data-subject]:not(.readonly-score)').forEach(select => {
+                select.value = '';
+            });
+
+            // Xóa các hidden inputs (không readonly)
+            const hiddenInputs = document.getElementById('hiddenInputs');
+            if (hiddenInputs) {
+                const inputs = hiddenInputs.querySelectorAll('select');
+                inputs.forEach(input => {
+                    // Chỉ xóa nếu không phải readonly (dựa trên select tương ứng trong bảng)
+                    const correspondingSelect = document.querySelector(`select[data-subject="${input.name}"]`);
+                    if (correspondingSelect && !correspondingSelect.classList.contains('readonly-score')) {
+                        input.value = '';
+                    }
+                });
+            }
+
+            document.getElementById('results').classList.add('d-none');
+            document.getElementById('loading').classList.add('d-none');
+        }
+
+        // Xử lý đăng nhập/đăng xuất và tự động lấy điểm cá nhân
+
+        function setHomePageTitle() {
+            const roleLower = (localStorage.getItem('role') || '').toString().toLowerCase();
+            document.title = (roleLower === 'teacher' || roleLower === 'admin')
+                ? I18N.homeTeacher
+                : I18N.homeStudent;
+        }
+
+        // Helper: show/hide tabs based on role (kept as a top-level function to avoid UI flicker)
+        function applyRoleToTabs(roleValRaw) {
+            const roleVal = (roleValRaw || '').toString().toLowerCase();
+            const singleTabBtn = document.getElementById('single-tab');
+            const batchTabBtn = document.getElementById('batch-tab');
+            const singlePane = document.getElementById('single-prediction');
+            const batchPane = document.getElementById('batch-prediction');
+
+            if (!singleTabBtn || !batchTabBtn || !singlePane || !batchPane) return;
+
+            if (roleVal === 'admin') {
+                // Admin: show both tabs. Default to single, unless URL requests batch.
+                let wantsBatch = false;
+                try {
+                    const tab = (new URLSearchParams(window.location.search).get('tab') || '').toLowerCase();
+                    wantsBatch = (tab === 'batch');
+                } catch (e) {
+                    wantsBatch = false;
+                }
+
+                singleTabBtn.parentElement.style.display = '';
+                batchTabBtn.parentElement.style.display = '';
+
+                if (wantsBatch) {
+                    batchTabBtn.classList.add('active');
+                    batchPane.classList.add('show', 'active');
+                    singleTabBtn.classList.remove('active');
+                    singlePane.classList.remove('show', 'active');
+
+                    // When opening batch tab directly (/?tab=batch), ensure staff class UI is loaded.
+                    try {
+                        if (typeof fetchClasses === 'function') fetchClasses();
+                    } catch (e) {
+                        // ignore
+                    }
+                } else {
+                    singleTabBtn.classList.add('active');
+                    singlePane.classList.add('show', 'active');
+                    batchTabBtn.classList.remove('active');
+                    batchPane.classList.remove('show', 'active');
+                }
+            } else if (roleVal === 'teacher') {
+                // Teacher: show both tabs. Default to single, unless URL requests batch.
+                let wantsBatch = false;
+                try {
+                    const tab = (new URLSearchParams(window.location.search).get('tab') || '').toLowerCase();
+                    wantsBatch = (tab === 'batch');
+                } catch (e) {
+                    wantsBatch = false;
+                }
+
+                singleTabBtn.parentElement.style.display = '';
+                batchTabBtn.parentElement.style.display = '';
+
+                if (wantsBatch) {
+                    batchTabBtn.classList.add('active');
+                    batchPane.classList.add('show', 'active');
+                    singleTabBtn.classList.remove('active');
+                    singlePane.classList.remove('show', 'active');
+                    try {
+                        if (typeof fetchClasses === 'function') fetchClasses();
+                    } catch (e) {
+                        // ignore
+                    }
+                } else {
+                    singleTabBtn.classList.add('active');
+                    singlePane.classList.add('show', 'active');
+                    batchTabBtn.classList.remove('active');
+                    batchPane.classList.remove('show', 'active');
+                }
+            } else {
+                // Student or default: only single
+                singleTabBtn.parentElement.style.display = '';
+                batchTabBtn.parentElement.style.display = 'none';
+                singleTabBtn.classList.add('active');
+                singlePane.classList.add('show', 'active');
+                batchTabBtn.classList.remove('active');
+                batchPane.classList.remove('show', 'active');
+            }
+
+            // Keep sticky single-student predict button consistent with active tab.
+            try {
+                syncStickyPredictFooterWithActiveTab();
+            } catch (e) {
+                // ignore
+            }
+        }
+
+        function _roleLower() {
+            try {
+                return (localStorage.getItem('role') || '').toString().toLowerCase();
+            } catch (e) {
+                return '';
+            }
+        }
+
+        function _isBatchTabActive() {
+            const batchTabBtn = document.getElementById('batch-tab');
+            if (!batchTabBtn) return false;
+            return batchTabBtn.classList.contains('active');
+        }
+
+        // Rule: when user is on batch prediction tab, always hide the single-student sticky predict button.
+        function syncStickyPredictFooterWithActiveTab() {
+            const stickyFooter = document.getElementById('studentStickyPredictFooter');
+            if (!stickyFooter) return;
+
+            const inlineArea = document.getElementById('studentPredictInlineArea');
+
+            if (_isBatchTabActive()) {
+                stickyFooter.style.display = 'none';
+                if (inlineArea) inlineArea.classList.remove('d-none');
+                return;
+            }
+
+            const roleLower = _roleLower();
+            if (roleLower === 'student') {
+                // Let CSS decide visibility for student.
+                stickyFooter.style.display = '';
+                return;
+            }
+
+            if (roleLower === 'teacher' || roleLower === 'admin') {
+                const predictionForm = document.getElementById('predictionForm');
+                const mssvEl = document.getElementById('mssv');
+                const hasMssv = !!(mssvEl && (mssvEl.value || '').toString().trim());
+                const canShow = !!(predictionForm && !predictionForm.classList.contains('d-none') && hasMssv);
+                stickyFooter.style.display = canShow ? 'block' : 'none';
+                // Avoid duplicate buttons: if sticky is shown, hide inline area.
+                if (inlineArea) inlineArea.classList.toggle('d-none', canShow);
+                return;
+            }
+
+            // Others: keep hidden by default.
+            stickyFooter.style.display = 'none';
+            if (inlineArea) inlineArea.classList.remove('d-none');
+        }
+
+        function _teacherSetSearchMsg(message) {
+            const el = document.getElementById('teacherMssvSearchMsg');
+            if (!el) return;
+            const msg = (message || '').toString();
+            el.textContent = msg;
+            el.classList.toggle('d-none', !msg);
+        }
+
+        function _resetSingleStudentInfoFields() {
+            const ids = ['mssv', 'lop', 'nam', 'ho_ten', 'nganh'];
+            ids.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = '';
+            });
+        }
+
+        function _resetHiddenInputsAll() {
+            const hiddenInputs = document.getElementById('hiddenInputs');
+            if (!hiddenInputs) return;
+            hiddenInputs.querySelectorAll('select').forEach(si => {
+                si.value = '';
+            });
+            renderTablesUsingHiddenInputs();
+        }
+
+        function _normalizeScoreForSelect(subject, scoreVal) {
+            if (scoreVal === null || scoreVal === undefined) return '';
+            const raw = String(scoreVal).trim();
+            if (!raw) return '';
+            if (subject === 'TOEIC') {
+                const s = raw.toLowerCase();
+                if (['đạt', 'dat', '1', 'pass', 'true'].includes(s)) return '1';
+                if (['không đạt', 'khong dat', '0', 'fail', 'false'].includes(s)) return '0';
+                if (raw === '1' || raw === '0') return raw;
+                return '';
+            }
+            const num = Number(raw);
+            if (Number.isFinite(num)) {
+                if (Math.abs(num - Math.round(num)) < 1e-9) return String(Math.round(num));
+                return String(num);
+            }
+            return raw;
+        }
+
+        function setupTeacherSinglePredictionUI() {
+            const roleLower = _roleLower();
+            const card = document.getElementById('teacherSearchCard');
+            if (card) card.classList.toggle('d-none', !(roleLower === 'teacher' || roleLower === 'admin'));
+
+            const stickyFooter = document.getElementById('studentStickyPredictFooter');
+
+            const predictionForm = document.getElementById('predictionForm');
+            if (roleLower === 'teacher' || roleLower === 'admin') {
+                // Staff should load a student by MSSV before predicting.
+                if (predictionForm) predictionForm.classList.add('d-none');
+                if (stickyFooter) stickyFooter.style.display = 'none';
+                _resetSingleStudentInfoFields();
+                _resetHiddenInputsAll();
+            }
+        }
+
+        async function teacherLoadStudentByMssv(mssv) {
+            const input = (mssv || '').toString().trim();
+            if (!input) {
+                _teacherSetSearchMsg(I18N.mssvEmpty || 'MSSV không được để trống');
+                return;
+            }
+
+            const btn = document.getElementById('teacherMssvSearchBtn');
+            const predictionForm = document.getElementById('predictionForm');
+            const stickyFooter = document.getElementById('studentStickyPredictFooter');
+            _teacherSetSearchMsg('');
+
+            try {
+                if (btn) btn.disabled = true;
+                document.getElementById('loading').classList.remove('d-none');
+                document.getElementById('results').classList.add('d-none');
+
+                const res = await fetch(`/api/teacher/student/${encodeURIComponent(input)}`, {
+                    method: 'GET',
+                    credentials: 'same-origin'
+                });
+
+                const data = await res.json().catch(() => null);
+                if (!res.ok) {
+                    const errMsg = (data && (data.error || data.msg)) ? (data.error || data.msg) : (I18N.loadStudentFailed || 'Không tải được sinh viên');
+                    _teacherSetSearchMsg(errMsg);
+                    if (predictionForm) predictionForm.classList.add('d-none');
+                    if (stickyFooter) stickyFooter.style.display = 'none';
+                    return;
+                }
+
+                // Reset UI then apply loaded student info + scores
+                _resetSingleStudentInfoFields();
+                _resetHiddenInputsAll();
+
+                const mssvEl = document.getElementById('mssv');
+                const lopEl = document.getElementById('lop');
+                const namEl = document.getElementById('nam');
+                const hoTenEl = document.getElementById('ho_ten');
+                const nganhEl = document.getElementById('nganh');
+                if (mssvEl) mssvEl.value = data.mssv || '';
+                if (lopEl) lopEl.value = data.lop || '';
+                if (namEl) namEl.value = data.nam || '';
+                if (hoTenEl) hoTenEl.value = data.full_name || '';
+                if (nganhEl && data.nganh) nganhEl.value = data.nganh;
+
+                const hiddenInputs = document.getElementById('hiddenInputs');
+                if (hiddenInputs && data.scores && typeof data.scores === 'object') {
+                    Object.entries(data.scores).forEach(([subject, scoreVal]) => {
+                        const hidden = document.getElementById(subject);
+                        if (!hidden) return;
+                        const normalized = _normalizeScoreForSelect(subject, scoreVal);
+                        if (normalized !== '') hidden.value = normalized;
+                    });
+                }
+                renderTablesUsingHiddenInputs();
+
+                if (predictionForm) predictionForm.classList.remove('d-none');
+                if (stickyFooter) stickyFooter.style.display = 'block';
+                try {
+                    syncStickyPredictFooterWithActiveTab();
+                } catch (e) {
+                    // ignore
+                }
+            } catch (e) {
+                _teacherSetSearchMsg(I18N.serverConnectionError || 'Lỗi kết nối server');
+                if (predictionForm) predictionForm.classList.add('d-none');
+                if (stickyFooter) stickyFooter.style.display = 'none';
+            } finally {
+                document.getElementById('loading').classList.add('d-none');
+                if (btn) btn.disabled = false;
+            }
+        }
+
+        function setLoginStatus() {
+            const token = localStorage.getItem('access_token');
+            const mssv = localStorage.getItem('mssv');
+            let fullname = localStorage.getItem('fullname');
+            const predictionForm = document.getElementById('predictionForm');
+            const role = localStorage.getItem('role');
+            const roleLower = (role || '').toString().toLowerCase();
+            const isStaff = (roleLower === 'teacher' || roleLower === 'admin');
+
+            function _getAvatarV() {
+                try { return localStorage.getItem('avatar_v') || ''; } catch (e) { return ''; }
+            }
+            function _avatarUrl(username, displayName) {
+                const v = _getAvatarV();
+                const qs = new URLSearchParams();
+                if (displayName) qs.set('name', displayName);
+                if (v) qs.set('v', v);
+                return `/avatar/${encodeURIComponent(username || '')}?${qs.toString()}`;
+            }
+
+            // Set browser tab title based on role
+            setHomePageTitle();
+            if (token && mssv) {
+                // Nếu chưa có fullname, lấy từ server theo session/JWT (áp dụng cho SV/GV/Admin)
+                if (!fullname) {
+                    fetch('/api/me')
+                        .then(res => res.json())
+                        .then(data => {
+                            if (data && data.ok === true && data.fullname) {
+                                fullname = data.fullname;
+                                localStorage.setItem('fullname', fullname);
+                                document.getElementById('userFullName').textContent = fullname;
+                                document.getElementById('userAvatar').src = _avatarUrl(mssv, fullname);
+                            }
+                        })
+                        .catch(function () { /* ignore */ });
+                }
+                document.getElementById('loginBtn').classList.add('d-none');
+                document.getElementById('userDropdown').classList.remove('d-none');
+                document.getElementById('userFullName').textContent = fullname ? fullname : mssv;
+                document.getElementById('userAvatar').src = _avatarUrl(mssv, fullname ? fullname : mssv);
+                // Student: show form and auto-load own scores. Staff: require MSSV search first.
+                if (predictionForm) predictionForm.classList.toggle('d-none', isStaff);
+                if (!isStaff) {
+                    fetchStudentScores();
+                }
+                // Apply role-based UI if role available in localStorage
+                if (role) {
+                    applyRoleToTabs(role);
+                }
+
+                // Teacher UX: show MSSV search, hide prediction form until a student is loaded.
+                try {
+                    setupTeacherSinglePredictionUI();
+                } catch (e) {
+                    // ignore
+                }
+            } else {
+                document.getElementById('loginBtn').classList.remove('d-none');
+                document.getElementById('userDropdown').classList.add('d-none');
+                clearForm();
+                if (predictionForm) predictionForm.classList.add('d-none');
+                // Redirect to the appropriate login page.
+                const rememberedRole = (localStorage.getItem('role') || '').toString().toLowerCase();
+                window.location.href = (rememberedRole === 'teacher' || rememberedRole === 'admin') ? '/login_teacher' : '/login';
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            // Apply role-based tab UI as early as possible to avoid teacher seeing admin-like UI.
+            try {
+                applyRoleToTabs(localStorage.getItem('role'));
+            } catch (e) {
+                // ignore
+            }
+
+            // Sync sticky single-student predict button with active tab.
+            try {
+                const singleTabBtn = document.getElementById('single-tab');
+                const batchTabBtn = document.getElementById('batch-tab');
+                const sync = function () {
+                    try {
+                        syncStickyPredictFooterWithActiveTab();
+                    } catch (e) {
+                        // ignore
+                    }
+                };
+
+                if (singleTabBtn) {
+                    singleTabBtn.addEventListener('shown.bs.tab', sync);
+                    singleTabBtn.addEventListener('click', function () { setTimeout(sync, 0); });
+                }
+                if (batchTabBtn) {
+                    batchTabBtn.addEventListener('shown.bs.tab', sync);
+                    batchTabBtn.addEventListener('click', function () { setTimeout(sync, 0); });
+                }
+
+                sync();
+            } catch (e) {
+                // ignore
+            }
+
+            // Tạo bảng điểm
+            createSubjectTables();
+
+            setLoginStatus();
+
+            // Teacher: handle MSSV search
+            try {
+                const form = document.getElementById('teacherMssvSearchForm');
+                if (form) {
+                    form.addEventListener('submit', function (e) {
+                        e.preventDefault();
+                        const inp = document.getElementById('teacherMssvInput');
+                        teacherLoadStudentByMssv(inp ? inp.value : '');
+                    });
+                }
+            } catch (e) {
+                // ignore
+            }
+
+            // Sidebar: set history link based on role + toggle collapse
+            try {
+                const roleLower = (localStorage.getItem('role') || '').toString().toLowerCase();
+                const sidebarHistory = document.getElementById('sidebarHistoryLink');
+                const adminScores = document.getElementById('sidebarAdminScoresLink');
+                const adminUsers = document.getElementById('sidebarAdminUsersLink');
+                const adminHomeroom = document.getElementById('sidebarAdminHomeroomLink');
+                if (sidebarHistory) {
+                    // Trang giảng viên/admin không có lịch sử dự đoán
+                    const hide = (roleLower === 'teacher' || roleLower === 'admin');
+                    sidebarHistory.classList.toggle('d-none', hide);
+                    if (!hide) sidebarHistory.href = '/history';
+                }
+
+                const isAdmin = (roleLower === 'admin');
+                if (adminScores) adminScores.classList.toggle('d-none', !isAdmin);
+                if (adminUsers) adminUsers.classList.toggle('d-none', !isAdmin);
+                if (adminHomeroom) adminHomeroom.classList.toggle('d-none', !isAdmin);
+
+                const toggleBtn = document.getElementById('sidebarToggle');
+                if (toggleBtn) {
+                    toggleBtn.addEventListener('click', function () {
+                        document.body.classList.toggle('sidebar-collapsed');
+                    });
+                }
+            } catch (e) {
+                // ignore
+            }
+
+            // Sidebar UX: remember collapsed state + auto-highlight active link
+            (function () {
+                const key = 'sidebar_collapsed';
+                try {
+                    if (localStorage.getItem(key) === '1') document.body.classList.add('sidebar-collapsed');
+                } catch (e) {
+                    // ignore
+                }
+
+                try {
+                    const toggleBtn = document.getElementById('sidebarToggle');
+                    if (toggleBtn) {
+                        toggleBtn.addEventListener('click', function () {
+                            try {
+                                localStorage.setItem(key, document.body.classList.contains('sidebar-collapsed') ? '1' : '0');
+                            } catch (e) {
+                                // ignore
+                            }
+                        });
+                    }
+                } catch (e) {
+                    // ignore
+                }
+
+                try {
+                    const path = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
+                    const links = Array.from(document.querySelectorAll('.app-sidebar a.sidebar-link[href]'));
+                    for (const a of links) {
+                        const href = a.getAttribute('href');
+                        if (!href || href === '#') continue;
+                        const p = new URL(href, window.location.origin).pathname.replace(/\/+$/, '') || '/';
+                        if (p === path) {
+                            links.forEach(x => x.classList.remove('active'));
+                            a.classList.add('active');
+                            break;
+                        }
+                    }
+                } catch (e) {
+                    // ignore
+                }
+            })();
+
+            const logoutMenu = document.getElementById('logoutMenu');
+            if (logoutMenu) {
+                logoutMenu.onclick = function (e) {
+                    e.preventDefault();
+                    localStorage.removeItem('access_token');
+                    localStorage.removeItem('mssv');
+                    localStorage.removeItem('fullname');
+                    localStorage.removeItem('role');
+                    window.location.href = '/logout';
+                };
+            }
+        });
+        const subjects = [
+            'BMCSDL', 'HTTTQL', 'PLĐC', 'HĐTNDN', 'CNM', 'TTDN', 'KLTN', 'TOEIC', 'GDTC', 'GDQP', 'NNLCBCCNMLN',
+            'NMTH', 'TCC1', 'MMT', 'HCSDL', 'TCC2', 'HQTCSDL', 'PTQLYC', 'NMATTT', 'PTTKHT', 'TTHCM', 'ĐLCMCĐCSVN'
+        ];
+        // Bản đồ tên môn học đầy đủ
+        const subjectNames = {
+            'BMCSDL': {{ _('Bảo mật cơ sở dữ liệu')|tojson }},
+            'HTTTQL': {{ _('Hệ thống thông tin quản lý')|tojson }},
+            'PLĐC': {{ _('Pháp luật đại cương')|tojson }},
+            'HĐTNDN': {{ _('Hoạch định tài nguyên doanh nghiệp')|tojson }},
+            'CNM': {{ _('Công nghệ mới')|tojson }},
+            'TTDN': {{ _('Thực tập doanh nghiệp')|tojson }},
+            'KLTN': {{ _('Khóa luận tốt nghiệp')|tojson }},
+            'TOEIC': 'TOEIC',
+            'GDTC': {{ _('Giáo dục thể chất')|tojson }},
+            'GDQP': {{ _('Giáo dục quốc phòng')|tojson }},
+            'NNLCBCCNMLN': {{ _('Những nguyên lý cơ bản của chủ nghĩa Mác – Lênin')|tojson }},
+            'NMTH': {{ _('Nhập môn tin học')|tojson }},
+            'TCC1': {{ _('Toán cao cấp 1')|tojson }},
+            'MMT': {{ _('Mạng máy tính')|tojson }},
+            'HCSDL': {{ _('Hệ cơ sở dữ liệu')|tojson }},
+            'TCC2': {{ _('Toán cao cấp 2')|tojson }},
+            'HQTCSDL': {{ _('Hệ quản trị cơ sở dữ liệu')|tojson }},
+            'PTQLYC': {{ _('Phân tích quản lý yêu cầu')|tojson }},
+            'NMATTT': {{ _('Nhập môn an toàn thông tin')|tojson }},
+            'PTTKHT': {{ _('Phân tích thiết kế hệ thống')|tojson }},
+            'TTHCM': {{ _('Tư tưởng Hồ Chí Minh')|tojson }},
+            'ĐLCMCĐCSVN': {{ _('Đường lối cách mạng của Đảng Cộng sản Việt Nam')|tojson }}
+        };
+        // Tạo bảng điểm từ subjects
+        function createSubjectTables() {
+            // Danh sách môn học cố định (có thể lấy từ backend) - đã sửa để khớp với database
+            // const subjects = [
+            //     'BMCSDL', 'HTTTQL', 'PLĐC', 'HĐTNDN', 'CNM', 'TTDN', 'KLTN', 'TOEIC', 'GDTC', 'GDQP', 'NNLCBCCNMLN',
+            //     'NMTH', 'TCC1', 'MMT', 'HCSDL', 'TCC2', 'HQTCSDL', 'PTQLYC', 'NMATTT', 'PTTKHT', 'TTHCM', 'ĐLCMCĐCSVN'
+            // ];
+
+            const midPoint = Math.ceil(subjects.length / 2);
+            const table1Subjects = subjects.slice(0, midPoint);
+            const table2Subjects = subjects.slice(midPoint);
+
+            // Tạo bảng 1
+            const tbody1 = document.getElementById('subjectTable1');
+            tbody1.innerHTML = '';
+            table1Subjects.forEach(subject => {
+                const row = createSubjectRow(subject);
+                tbody1.appendChild(row);
+            });
+
+            // Tạo bảng 2
+            const tbody2 = document.getElementById('subjectTable2');
+            tbody2.innerHTML = '';
+            table2Subjects.forEach(subject => {
+                const row = createSubjectRow(subject);
+                tbody2.appendChild(row);
+            });
+
+            // Clear unscored tables (will be filled after fetch)
+            const un1 = document.getElementById('subjectUnscoredTable1');
+            const un2 = document.getElementById('subjectUnscoredTable2');
+            if (un1) un1.innerHTML = '';
+            if (un2) un2.innerHTML = '';
+        }
+
+        function createSubjectRow(subject) {
+            const row = document.createElement('tr');
+
+            // Cột tên môn học
+            const nameCell = document.createElement('td');
+            // nameCell.textContent = subject;
+            nameCell.textContent = subjectNames[subject] || subject;
+
+            // Cột điểm
+            const scoreCell = document.createElement('td');
+            const select = document.createElement('select');
+            select.className = 'form-control score-input';
+            select.setAttribute('data-subject', subject);
+
+            // Tạo options dựa trên môn học
+            // <option value="">Chọn trạng thái</option>
+            if (subject === 'TOEIC') {
+                select.innerHTML = `
+                    
+                    <option value="1">${I18N.passed}</option>
+                    <option value="0">${I18N.notPassed}</option>
+                `;
+            } else if (subject === 'KLTN') {
+                select.innerHTML = `
+                    <option value="">${I18N.chooseScore}</option>
+                    <option value="1.5">1.5</option>
+                    <option value="2">2.0</option>
+                    <option value="2.5">2.5</option>
+                    <option value="3">3.0</option>
+                    <option value="3.5">3.5</option>
+                    <option value="3.8">3.8</option>
+                    <option value="4">4.0</option>
+                `;
+            } else {
+                select.innerHTML = `
+                    <option value="">${I18N.chooseScore}</option>
+                    <option value="0">0.0</option>
+                    <option value="1">1.0</option>
+                    <option value="1.5">1.5</option>
+                    <option value="2">2.0</option>
+                    <option value="2.5">2.5</option>
+                    <option value="3">3.0</option>
+                    <option value="3.5">3.5</option>
+                    <option value="3.8">3.8</option>
+                    <option value="4">4.0</option>
+                `;
+            }
+
+            // Đồng bộ với hidden input khi thay đổi
+            select.addEventListener('change', function () {
+                const hiddenInput = document.getElementById(subject);
+                if (hiddenInput) {
+                    hiddenInput.value = this.value;
+                }
+            });
+
+            scoreCell.appendChild(select);
+            row.appendChild(nameCell);
+            row.appendChild(scoreCell);
+
+            return row;
+        }
+
+        // Lấy điểm cá nhân và điền vào form
+        function fetchStudentScores() {
+            const token = localStorage.getItem('access_token');
+            if (!token) return;
+            fetch('/scores', {
+                method: 'GET',
+                headers: { 'Authorization': 'Bearer ' + token }
+            })
+                .then(async res => {
+                    if (res.status === 401) {
+                        // Token hết hạn hoặc không hợp lệ, tự động đăng xuất
+                        localStorage.removeItem('access_token');
+                        localStorage.removeItem('mssv');
+                        setLoginStatus();
+                        alert(I18N.sessionExpired);
+                        return null;
+                    }
+                    if (res.status === 404) {
+                        // Nếu user là GV (teacher) hoặc admin thì bỏ qua thông báo; chỉ log debug
+                        const role = localStorage.getItem('role');
+                        if (role === 'teacher' || role === 'admin') {
+                            console.info(I18N.noScoresTeacherAdmin);
+                        } else {
+                            alert(I18N.noStudentData);
+                        }
+                        return null;
+                    }
+                    return res.json();
+                })
+                .then(data => {
+                    if (!data) return;
+                    console.log('Dữ liệu trả về từ API /scores:', data);
+                    if (data && typeof data === 'object' && !data.msg) {
+                        // Cập nhật cả bảng hiển thị và hidden inputs
+                        updateScoresInTables(data);
+                        updateHiddenInputs(data);
+                    }
+                })
+                .catch(err => {
+                    alert(I18N.serverConnectionError);
+                });
+        }
+
+        function updateScoresInTables(scores) {
+            // Cập nhật các select trong bảng
+            document.querySelectorAll('select[data-subject]').forEach(select => {
+                const subject = select.getAttribute('data-subject');
+                if (subject in scores && scores[subject] !== null && scores[subject] !== undefined && scores[subject] !== '') {
+                    let value = scores[subject];
+                    if (subject === 'TOEIC') {
+                        select.value = value == 1 ? '1' : (value == 0 ? '0' : '');
+                    } else {
+                        select.value = value.toString();
+                    }
+                    // Làm readonly
+                    select.disabled = true;
+                    // select.classList.add('readonly-score');
+                    // select.title = 'Điểm này đã có trong cơ sở dữ liệu và không thể chỉnh sửa';
+                    // Thêm style cho row
+                    const row = select.closest('tr');
+                    if (row) {
+                        // row.classList.add('table-secondary');
+                    }
+                } else {
+                    if (subject === 'TOEIC') {
+                        select.value = '0'; // Mặc định là Không đạt
+                    } else {
+                        select.value = '';
+                    }
+                    select.disabled = false;
+                    select.classList.remove('readonly-score');
+                    select.title = I18N.chooseScoreToPredictTitle;
+                    const row = select.closest('tr');
+                    if (row) {
+                        row.classList.remove('table-secondary');
+                    }
+                }
+            });
+        }
+
+        function updateHiddenInputs(scores) {
+            // Cập nhật hidden inputs
+            const hiddenInputs = document.getElementById('hiddenInputs');
+            if (!hiddenInputs) return;
+
+            const inputs = hiddenInputs.querySelectorAll('select');
+            inputs.forEach(input => {
+                const key = input.name;
+                if (key in scores && scores[key] !== null && scores[key] !== undefined && scores[key] !== '') {
+                    let value = scores[key];
+                    if (key === 'TOEIC') {
+                        input.value = value == 1 ? '1' : (value == 0 ? '0' : '');
+                    } else {
+                        input.value = value.toString();
+                    }
+                } else {
+                    input.value = '';
+                }
+            });
+            // Sau khi cập nhật hidden inputs từ server, sắp xếp và cân đều 2 cột:
+            // những môn đã có điểm (hidden input không rỗng) lên trên, những môn chưa có dưới.
+            renderTablesUsingHiddenInputs();
+        }
+
+        // Xây dựng lại 2 bảng hiển thị subjects dựa trên hidden inputs để đảm bảo
+        // - Các môn đã có điểm nằm trên (theo thứ tự trong `subjects`) và các môn chưa có nằm dưới
+        // - 2 cột được cân đều (số hàng chênh lệch tối đa 1)
+        function renderTablesUsingHiddenInputs() {
+            const hiddenInputs = document.getElementById('hiddenInputs');
+            if (!hiddenInputs) return;
+
+            const tbody1 = document.getElementById('subjectTable1');
+            const tbody2 = document.getElementById('subjectTable2');
+            const untbody1 = document.getElementById('subjectUnscoredTable1');
+            const untbody2 = document.getElementById('subjectUnscoredTable2');
+            const unscoredLabel = document.getElementById('unscoredLabel');
+            if (!tbody1 || !tbody2 || !untbody1 || !untbody2 || !unscoredLabel) return;
+
+            // Tạo map chứa giá trị hidden của từng môn
+            const hiddenMap = {};
+            hiddenInputs.querySelectorAll('select').forEach(si => {
+                hiddenMap[si.name] = si.value; // '' nếu không có
+            });
+
+            // Phân loại subjects: có điểm (hiddenMap[subject] !== '') và chưa có
+            const scored = [];
+            const unscored = [];
+            subjects.forEach(s => {
+                if (hiddenMap[s] !== undefined && hiddenMap[s] !== null && hiddenMap[s] !== '') {
+                    scored.push(s);
+                } else {
+                    unscored.push(s);
+                }
+            });
+
+            // Chia scored thành hai cột cân đều, sau đó hiển thị nhãn và danh sách unscored ở dưới cột trái
+            const midScored = Math.ceil(scored.length / 2);
+            const leftScored = scored.slice(0, midScored);
+            const rightScored = scored.slice(midScored);
+
+            // Xóa nội dung cũ của cả 4 bảng
+            tbody1.innerHTML = '';
+            tbody2.innerHTML = '';
+            untbody1.innerHTML = '';
+            untbody2.innerHTML = '';
+
+            // Hàm phụ để thêm row và đồng bộ giá trị/readonly theo hiddenMap
+            function appendRowFor(subject, tbody) {
+                const row = createSubjectRow(subject);
+                // Sau khi row tạo xong, đặt giá trị và trạng thái dựa trên hiddenMap
+                const sel = row.querySelector('select[data-subject]');
+                if (sel) {
+                    const hVal = hiddenMap[subject];
+                    if (hVal !== undefined && hVal !== null && hVal !== '') {
+                        sel.value = hVal;
+                        sel.disabled = true;
+                    } else {
+                        // Nếu TOEIC và không có hidden value, giữ giá trị rỗng (không mặc định 0)
+                        if (subject === 'TOEIC') {
+                            sel.value = '';
+                        } else {
+                            sel.value = '';
+                        }
+                        sel.disabled = false;
+                    }
+                }
+                tbody.appendChild(row);
+            }
+
+            // Thêm scored vào hai cột
+            leftScored.forEach(s => appendRowFor(s, tbody1));
+            rightScored.forEach(s => appendRowFor(s, tbody2));
+
+            // Nếu có môn chưa học, chia đều chúng cho 2 cột (unscored) và hiện nhãn
+            if (unscored.length > 0) {
+                unscoredLabel.classList.remove('d-none');
+                const midUnsc = Math.ceil(unscored.length / 2);
+                const leftUnsc = unscored.slice(0, midUnsc);
+                const rightUnsc = unscored.slice(midUnsc);
+
+                leftUnsc.forEach(s => appendRowFor(s, untbody1));
+                rightUnsc.forEach(s => appendRowFor(s, untbody2));
+            } else {
+                unscoredLabel.classList.add('d-none');
+            }
+        }
+    </script>
+
+    <script>
+        // Score validation is now handled by select dropdowns
+        document.addEventListener('DOMContentLoaded', function () {
+            // No validation needed for select dropdowns as they only contain valid values
+        });
+
+        // Form submission
+        document.getElementById('predictionForm').addEventListener('submit', function (e) {
+            // Nếu chưa đăng nhập thì không cho submit
+            const token = localStorage.getItem('access_token');
+            if (!token) {
+                e.preventDefault();
+                var loginModal = new bootstrap.Modal(document.getElementById('loginModal'));
+                loginModal.show();
+                return;
+            }
+            e.preventDefault();
+            const roleLower = _roleLower();
+            if (roleLower === 'teacher' || roleLower === 'admin') {
+                predictGraduationTeacher();
+            } else {
+                predictGraduation();
+            }
+        });
+
+        function predictGraduationTeacher() {
+            const targetMssv = (document.getElementById('mssv') ? document.getElementById('mssv').value : '').toString().trim();
+            if (!targetMssv) {
+                alert(I18N.mssvEmpty || 'Vui lòng nhập MSSV và tải sinh viên trước');
+                return;
+            }
+
+            const additional_scores = {};
+            document.querySelectorAll('select[data-subject]').forEach(sel => {
+                if (sel.disabled) return; // DB scores are disabled
+                const subject = sel.getAttribute('data-subject');
+                const value = (sel.value || '').toString().trim();
+                if (subject && value !== '') {
+                    additional_scores[subject] = value;
+                }
+            });
+
+            document.getElementById('loading').classList.remove('d-none');
+            document.getElementById('results').classList.add('d-none');
+
+            fetch('/api/teacher/predict_student', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                body: JSON.stringify({
+                    mssv: targetMssv,
+                    additional_scores: additional_scores
+                })
+            })
+                .then(res => res.json().then(j => ({ ok: res.ok, status: res.status, json: j })).catch(() => ({ ok: res.ok, status: res.status, json: null })))
+                .then(({ ok, json }) => {
+                    document.getElementById('loading').classList.add('d-none');
+                    if (!ok || !json) {
+                        alert(I18N.loadStudentFailed || 'Không dự đoán được');
+                        return;
+                    }
+                    if (json.error) {
+                        alert(I18N.errorPrefix + json.error);
+                        return;
+                    }
+                    displayResults(json);
+                })
+                .catch(error => {
+                    document.getElementById('loading').classList.add('d-none');
+                    alert(I18N.connectionErrorPrefix + error.message);
+                });
+        }
+
+        function predictGraduation() {
+            const formData = new FormData(document.getElementById('predictionForm'));
+            const data = {};
+
+            // Collect form data
+            for (let [key, value] of formData.entries()) {
+                if (value.trim() !== '') {
+                    data[key] = value;
+                }
+            }
+
+            console.log('Dữ liệu gửi đi:', data);
+
+            // Check if at least one score is entered
+            if (Object.keys(data).length === 0) {
+                alert(I18N.submitNoScore);
+                return;
+            }
+
+            // Show loading
+            document.getElementById('loading').classList.remove('d-none');
+            document.getElementById('results').classList.add('d-none');
+
+            // Make prediction request
+            fetch('/predict', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(data)
+            })
+                .then(response => response.json())
+                .then(data => {
+                    console.log('Kết quả nhận được:', data);
+                    document.getElementById('loading').classList.add('d-none');
+                    if (data.error) {
+                        alert(I18N.errorPrefix + data.error);
+                    } else {
+                        displayResults(data);
+                        if (data.notice && data.notice.message) {
+                            showPredictionNotice(data.notice);
+                        }
+                    }
+                })
+                .catch(error => {
+                    document.getElementById('loading').classList.add('d-none');
+                    // Nếu lỗi là Cannot set properties of null (setting 'innerHTML'), bỏ qua, không alert
+                    if (error && error.message && error.message.includes("Cannot set properties of null")) {
+                        // Silent ignore
+                        return;
+                    }
+                    // Các lỗi khác vẫn alert
+                    alert(I18N.connectionErrorPrefix + error.message);
+                });
+        }
+
+        function _formatPct(val) {
+            if (val === null || val === undefined || val === '') return '--';
+            const num = Number(val);
+            if (!Number.isFinite(num)) return '--';
+            return `${num.toFixed(1)}%`;
+        }
+
+        function _formatDelta(val) {
+            if (val === null || val === undefined || val === '') return '(--%)';
+            const num = Number(val);
+            if (!Number.isFinite(num)) return '(--%)';
+            const sign = num > 0 ? '+' : '';
+            return `(${sign}${num.toFixed(1)}%)`;
+        }
+
+        function showPredictionNotice(notice) {
+            try {
+                const modalEl = document.getElementById('predictionNoticeModal');
+                if (!modalEl || !window.bootstrap) return;
+
+                const contentEl = modalEl.querySelector('.modal-content');
+                if (!contentEl) return;
+
+                const type = (notice && notice.type) ? String(notice.type).toLowerCase() : 'neutral';
+                const theme = (type === 'warning') ? 'danger' : (type === 'congrats' ? 'success' : 'neutral');
+
+                contentEl.classList.remove('notice-modal--danger', 'notice-modal--success', 'notice-modal--neutral');
+                contentEl.classList.add(`notice-modal--${theme}`);
+
+                const titleEl = document.getElementById('predictionNoticeTitle');
+                const descEl = document.getElementById('predictionNoticeDesc');
+                const iconEl = document.getElementById('predictionNoticeIcon');
+                const prevEl = document.getElementById('predictionNoticePrev');
+                const currEl = document.getElementById('predictionNoticeCurr');
+                const deltaEl = document.getElementById('predictionNoticeDelta');
+                const detailBtn = document.getElementById('predictionNoticeDetailBtn');
+
+                if (titleEl) titleEl.textContent = notice.title || (theme === 'danger' ? I18N.studyWarningTitle : (theme === 'success' ? I18N.progressTitle : I18N.stableTitle));
+                if (descEl) descEl.textContent = notice.description || notice.message || '';
+
+                if (iconEl) {
+                    iconEl.classList.remove('fa-triangle-exclamation', 'fa-circle-check', 'fa-circle-info');
+                    iconEl.classList.add(theme === 'danger' ? 'fa-triangle-exclamation' : (theme === 'success' ? 'fa-circle-check' : 'fa-circle-info'));
+                }
+
+                if (prevEl) prevEl.textContent = _formatPct(notice.prev_risk_pct);
+                if (currEl) currEl.textContent = _formatPct(notice.curr_risk_pct);
+                if (deltaEl) deltaEl.textContent = _formatDelta(notice.delta_risk_pct);
+
+                if (detailBtn) {
+                    detailBtn.textContent = (theme === 'danger') ? I18N.viewDetailWarning : I18N.viewDetail;
+                    const hid = (notice && (notice.history_id || notice.prediction_history_id || notice.id)) ? String(notice.history_id || notice.prediction_history_id || notice.id) : '';
+                    // Detail page is the history page (it includes the dashboard section).
+                    detailBtn.setAttribute('href', hid ? (`/history?history_id=${encodeURIComponent(hid)}`) : '/history');
+                }
+
+                const bsModal = bootstrap.Modal.getOrCreateInstance(modalEl);
+                bsModal.show();
+            } catch (e) {
+                // Fallback: do nothing
+            }
+        }
+
+        function displayResults(data) {
+            document.getElementById('results').classList.remove('d-none');
+
+            // Display graduation status with improvement suggestions
+            displayGraduationStatus(data);
+
+            // Display prediction bars - chỉ hiển thị kết quả Random Forest
+            displayPredictionBars(data.xgb_probabilities || data.rf_probabilities);
+
+            // Ẩn phần so sánh TOEIC nếu đã có điểm TOEIC
+            let hasToeic = false;
+            // if (data && data.scores && (data.scores.TOEIC === 1 || data.scores.TOEIC === '1' || data.scores.TOEIC === 0 || data.scores.TOEIC === '0')) {
+            //     hasToeic = true;
+            const scoresObj = (data && (data.scores || data.input_scores)) ? (data.scores || data.input_scores) : null;
+            if (scoresObj && (scoresObj.TOEIC === 1 || scoresObj.TOEIC === '1')) {
+                hasToeic = true; // Chỉ khi TOEIC đạt mới ẩn
+            } else if (document.getElementById('TOEIC')) {
+                // Nếu có input TOEIC trên form và đã chọn
+                const toeicVal = document.getElementById('TOEIC').value;
+                // if (toeicVal === '1' || toeicVal === '0') hasToeic = true;
+                if (toeicVal === '1') hasToeic = true;
+            }
+            if (!hasToeic) {
+                displayToeicComparison(data.toeic_comparison);
+                const frame = document.getElementById('toeicComparisonFrame');
+                if (frame) frame.style.display = '';
+            } else {
+                const frame = document.getElementById('toeicComparisonFrame');
+                if (frame) frame.style.display = 'none';
+            }
+
+            // XGBoost-only: Không còn hiển thị luật kết hợp
+        }
+
+        // So sánh tác động của TOEIC
+        function displayToeicComparison(toeicComparison) {
+            const container = document.getElementById('toeicComparison');
+            if (!toeicComparison) {
+                container.innerHTML = '<p class="text-muted">' + I18N.noToeicComparisonData + '</p>';
+                return;
+            }
+
+            const withToeic = toeicComparison.with_toeic;
+            const withoutToeic = toeicComparison.without_toeic;
+            const impact = toeicComparison.toeic_impact;
+
+            let html = '';
+
+            // render predictions into the same grouped layout used above
+            function makeBar(label, prob) {
+                const displayLabel = formatDisplayLabel(label);
+                const percentage = (prob * 100).toFixed(1);
+                const colorClass = getLabelColorClass(label);
+                const progressColor = getLabelProgressColor(label);
+                return `
+                    <div class="mb-2">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="${colorClass}">${displayLabel}</span>
+                            <span class="badge bg-secondary">${percentage}%</span>
+                        </div>
+                        <div class="progress">
+                            <div class="progress-bar ${progressColor}" role="progressbar" style="width: ${percentage}%" aria-valuenow="${percentage}" aria-valuemin="0" aria-valuemax="100">${percentage}%</div>
+                        </div>
+                    </div>`;
+            }
+
+            // With TOEIC results (single list; no split panels)
+            if (withToeic && withToeic.probabilities) {
+                // We'll show graduation-group first, then overdue-group
+                const grads = [];
+                const overdues = [];
+                const overdueKeywords = ['vượt quá', 'không hoàn', 'không đạt', 'đình chỉ'];
+                const levelOrder = { 'xuất sắc': 0, 'giỏi': 1, 'khá': 2, 'trung bình': 3 };
+
+                Object.entries(withToeic.probabilities).forEach(([label, prob]) => {
+                    const lower = label.toLowerCase();
+                    const isOver = overdueKeywords.some(k => lower.includes(k));
+                    if (isOver) {
+                        overdues.push([label, prob]);
+                    } else {
+                        let detected = 'zzz';
+                        Object.keys(levelOrder).forEach(k => { if (lower.includes(k)) detected = k; });
+                        grads.push([label, prob, detected]);
+                    }
+                });
+
+                grads.sort((a, b) => {
+                    const oa = levelOrder[a[2]] !== undefined ? levelOrder[a[2]] : 99;
+                    const ob = levelOrder[b[2]] !== undefined ? levelOrder[b[2]] : 99;
+                    if (oa !== ob) return oa - ob;
+                    return b[1] - a[1];
+                });
+                overdues.sort((a, b) => b[1] - a[1]);
+
+                if (grads.length) {
+                    html += '<div class="fw-bold mb-2">' + I18N.graduationLabel + '</div>';
+                    grads.forEach(([l, p]) => html += makeBar(l, p));
+                }
+                if (overdues.length) {
+                    html += '<div class="fw-bold mt-3 mb-2">' + I18N.overdueReasonsLabel + '</div>';
+                    overdues.forEach(([l, p]) => html += makeBar(l, p));
+                }
+            }
+
+            // Impact message
+            if (impact) {
+                const probabilityDiff = (impact.probability_difference * 100).toFixed(1);
+                let comparisonMessage = '';
+                let comparisonClass = '';
+
+                if (impact.improves_graduation) {
+                    comparisonMessage = `<i class="fas fa-arrow-up text-success me-2"></i>${I18N.toeicHelpsGraduate}`;
+                    comparisonClass = 'alert-success';
+                } else if (impact.status_change) {
+                    if (parseFloat(probabilityDiff) > 0) {
+                        comparisonMessage = `<i class="fas fa-chart-line text-info me-2"></i>${I18N.toeicImproveOutcome.replace('{pct}', probabilityDiff)}`;
+                        comparisonClass = 'alert-info';
+                    } else {
+                        comparisonMessage = `<i class="fas fa-equals text-secondary me-2"></i>${I18N.toeicNoChange}`;
+                        comparisonClass = 'alert-secondary';
+                    }
+                } else {
+                    if (parseFloat(probabilityDiff) > 5) {
+                        comparisonMessage = `<i class="fas fa-thumbs-up text-primary me-2"></i>${I18N.toeicStrong.replace('{pct}', probabilityDiff)}`;
+                        comparisonClass = 'alert-primary';
+                    } else if (parseFloat(probabilityDiff) > 0) {
+                        comparisonMessage = `<i class="fas fa-plus text-info me-2"></i>${I18N.toeicSlight.replace('{pct}', probabilityDiff)}`;
+                        comparisonClass = 'alert-light';
+                    } else {
+                        comparisonMessage = `<i class="fas fa-minus text-muted me-2"></i>${I18N.toeicNoImpact}`;
+                        comparisonClass = 'alert-light';
+                    }
+                }
+
+                html += `\n                    <div class="alert ${comparisonClass} mt-3">\n                        <strong>${I18N.compareNoToeic}</strong> ${comparisonMessage}\n                    </div>\n                `;
+            }
+
+            container.innerHTML = html;
+        }
+
+        function formatAnalysisDisplayStatus(rawStatus) {
+            if (!rawStatus) return '';
+            let s = String(rawStatus).trim();
+            if (!s) return '';
+
+            // If already formatted elsewhere, keep it.
+            const sLower = s.toLowerCase();
+            if (sLower.startsWith('bạn có khả năng') || sLower.startsWith('you are')) return s;
+
+            // Normalize graduation labels:
+            // - "Đã tốt nghiệp - Khá"  -> "Bạn có khả năng tốt nghiệp - Loại khá."
+            // - "Tốt nghiệp - KHÁ"     -> "Bạn có khả năng tốt nghiệp - Loại khá."
+            const gradMatch = s.match(/^(đã\s*)?tốt\s+nghiệp\s*-\s*(.+)$/i);
+            if (gradMatch) {
+                const level = (gradMatch[2] || '').trim();
+                const levelText = level ? level.toLowerCase() : '';
+                const lvl = String(translateGraduationLevel(levelText) || '').toLowerCase();
+                return I18N.abilityGraduationLevel.replace('{level}', lvl);
+            }
+
+            // Other labels: prepend "Bạn có khả năng ..." and lowercase the first letter.
+            // const lowered = s.charAt(0).toLowerCase() + s.slice(1);
+            const normalized = formatDisplayLabel(s);
+            const lowered = normalized.charAt(0).toUpperCase() + normalized.slice(1);
+            let out = I18N.abilityGeneric.replace('{status}', lowered);
+            if (!/[.!?]$/.test(out)) out += '.';
+            return out;
+        }
+
+        function displayGraduationStatus(data) {
+            let statusContainer = document.getElementById('graduationStatus');
+            if (!statusContainer) {
+                // Create graduation status container if not exists
+                statusContainer = document.createElement('div');
+                statusContainer.id = 'graduationStatus';
+                statusContainer.className = 'card mb-4';
+                const resultsDiv = document.getElementById('results');
+                if (resultsDiv) resultsDiv.prepend(statusContainer);
+            }
+            if (!statusContainer) return; // Nếu vẫn null thì thoát
+            let statusHtml = '';
+
+            // Main graduation status
+            const statusClass = getGraduationStatusClass(data.graduation_type);
+            // Xử lý lại trạng thái hiển thị
+            const displayStatus = formatAnalysisDisplayStatus(data.graduation_status);
+            statusHtml += `
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0"><i class="fas fa-graduation-cap"></i> ${I18N.analysisResultTitle}</h5>
+                </div>
+                <div class="card-body">
+                    <div class="graduation-status-main mb-4">
+                        <h4 class="mb-3">
+                            <span class="${statusClass}">${displayStatus}</span>
+                        </h4>
+                    </div>
+            `;
+            //             <h5 class="mb-3">
+            //     <strong>Loại tốt nghiệp:</strong> 
+            //     <span class="${statusClass}">${data.graduation_type}</span>
+            // </h5>
+            // GỢI Ý ĐỊNH HƯỚNG HỌC TẬP TƯƠNG LAI
+            if (data.future_attention_suggestions && data.future_attention_suggestions.length > 0) {
+                // Xác định loại tốt nghiệp mục tiêu
+                let targetLevel = data.target_level || '';
+                let targetLevelText = '';
+                if (targetLevel) {
+                    // Ví dụ: 'Đã tốt nghiệp - Giỏi' => 'Tốt nghiệp - loại giỏi'
+                    if (targetLevel.startsWith('Đã tốt nghiệp')) {
+                        const parts = targetLevel.split('-');
+                        if (parts.length === 2) {
+                            targetLevelText = I18N.improvementTargetGraduateLevel
+                                .replace('{level}', translateGraduationLevel(parts[1].trim().toLowerCase()));
+                        } else {
+                            const normalizedTarget = formatDisplayLabel(targetLevel.replace('Đã tốt nghiệp', 'Tốt nghiệp'));
+                            targetLevelText = I18N.improvementTargetGeneric.replace('{target}', normalizedTarget);
+                        }
+                    } else {
+                        const normalizedTarget = formatDisplayLabel(targetLevel);
+                        targetLevelText = I18N.improvementTargetGeneric.replace('{target}', normalizedTarget);
+                    }
+                }
+                statusHtml += `
+                <div class="improvement-section">
+                    <div class="alert alert-info" style="background: #e6f7ff; border-color: #b6e0fe;">
+                        <h5 class="alert-heading">
+                            <i class="fas fa-lightbulb"></i> ${I18N.improvementTitle}
+                        </h5>
+                        <p class="mb-3">${I18N.improvementIntroPrefix} ${targetLevelText ? targetLevelText : I18N.improvementDefaultDetail}</p>
+                        <div class="improvement-list">
+                `;
+                data.future_attention_suggestions.forEach((suggestion, index) => {
+                    let targetScoreHtml = '';
+                    if (typeof suggestion.target_score !== 'undefined') {
+                        // Nếu là TOEIC thì hiển thị chữ 'Đạt' thay vì số 1
+                        let targetText = (suggestion.subject === 'TOEIC' && suggestion.target_score == 1) ? I18N.passed : suggestion.target_score;
+                        if (typeof suggestion.current_score !== 'undefined') {
+                            let currentText = (suggestion.subject === 'TOEIC' && suggestion.current_score == 1) ? I18N.passed : (suggestion.subject === 'TOEIC' && suggestion.current_score == 0) ? I18N.notAchieved : suggestion.current_score;
+                            targetScoreHtml = `<p class='mb-1'><strong>${I18N.currentScoreLabel}</strong> <span class='badge bg-warning'>${currentText}</span> <strong>→ ${I18N.targetLabel}</strong> <span class='badge bg-success'>${targetText}</span></p>`;
+                        } else {
+                            targetScoreHtml = `<p class='mb-1'><strong>${I18N.targetLabel}</strong> <span class='badge bg-success'>${targetText}</span></p>`;
+                        }
+                    }
+                    statusHtml += `
+                        <div class="improvement-item mb-3 p-3 border rounded" style="background: #f8fafd;">
+                            <div class="row">
+                                <div class="col-md-8">
+                                    <h6 class="text-primary mb-2">
+                                        <i class="fas fa-arrow-right"></i> ${suggestion.subject}
+                                    </h6>
+                                    ${targetScoreHtml}
+                                    <p class="mb-0 small text-muted">${suggestion.reason}</p>
+                                </div>
+                                <div class="col-md-4 text-end">
+                                    <div class="improvement-impact">
+                                        <div class="importance-bar mt-2">
+                                            <div class="progress" style="height: 8px;">
+                                                <div class="progress-bar bg-info" 
+                                                     style="width: ${(suggestion.importance * 1000).toFixed(0)}%"
+                                                     title="${I18N.importanceTitlePrefix} ${(suggestion.importance * 100).toFixed(1)}%">
+                                                </div>
+                                            </div>
+                                            <small class="text-muted">${I18N.importanceLabel}</small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+                statusHtml += `
+                        </div>
+                        <div class="mt-3">
+                            <p class="mb-0 small">
+                                <i class="fas fa-info-circle"></i> 
+                                <strong>${I18N.noteLabel}</strong> ${I18N.noteText}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+                `;
+            } else if (data.is_graduated && data.graduation_type !== 'Chưa tốt nghiệp') {
+                // Hiển thị "Bạn đã tốt nghiệp - loại ..." nếu muốn, hoặc có thể giữ lại thông báo chúc mừng
+                statusHtml += `
+                    <div class="alert alert-success">
+                        <h5 class="alert-heading">
+                            <i class="fas fa-trophy"></i> ${I18N.congratsTitle}
+                        </h5>
+                        <p class="mb-0">${I18N.graduatedMsg.replace('{level}', String(translateGraduationLevel(data.graduation_type.replace('Đã tốt nghiệp - ', '')) || '').toLowerCase())}</p>
+                    </div>
+                `;
+            }
+
+            statusHtml += '</div>';
+            if (statusContainer) statusContainer.innerHTML = statusHtml;
+        }
+
+        function getGraduationStatusClass(graduationType) {
+            switch (graduationType) {
+                case 'Xuất sắc': return 'text-success fw-bold';
+                case 'Giỏi': return 'text-info fw-bold';
+                case 'Khá': return 'text-primary fw-bold';
+                case 'Trung bình': return 'text-warning fw-bold';
+                case 'Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học': return 'text-danger fw-bold';
+                case 'Đình chỉ': return 'text-purple fw-bold';
+                case 'Vượt quá thời hạn tốt nghiệp do không đạt toeic': return 'text-orange fw-bold';
+                default: return 'text-secondary fw-bold';
+            }
+        }
+
+        function classifyPredictionLabel(rawLabel) {
+            const s = String(rawLabel || '');
+            const lower = s.toLowerCase();
+
+            if (lower.includes('giỏi') || lower.includes('gioi')) return 'grad_good';
+            if (lower.includes('khá') || lower.includes('kha')) return 'grad_fair';
+            if (lower.includes('trung bình') || lower.includes('trung binh')) return 'grad_average';
+
+            if (lower.includes('toeic') && (lower.includes('không đạt') || lower.includes('khong dat') || lower.includes('thiếu') || lower.includes('thieu') || lower.includes('không hoàn thành') || lower.includes('khong hoan thanh'))) {
+                return 'overdue_toeic';
+            }
+            if (lower.includes('không hoàn thành môn học') || lower.includes('khong hoan thanh mon hoc')) return 'overdue_subjects';
+            if (lower.includes('đình chỉ') || lower.includes('dinh chi')) return 'suspend';
+
+            // Legacy prefix normalization may still be a graduation label
+            const legacy = lower.replace('đã tốt nghiệp - ', 'tốt nghiệp - ').replace('đã tốt nghiệp', 'tốt nghiệp');
+            if (legacy.includes('tốt nghiệp')) {
+                if (legacy.includes('giỏi') || legacy.includes('gioi')) return 'grad_good';
+                if (legacy.includes('khá') || legacy.includes('kha')) return 'grad_fair';
+                if (legacy.includes('trung bình') || legacy.includes('trung binh')) return 'grad_average';
+            }
+            return 'other';
+        }
+
+        function displayPredictionBars(predictions) {
+            // Single container rendering to avoid confusing split panels
+            const container = document.getElementById('pred_all_group');
+            if (!container) return;
+            container.innerHTML = '';
+
+            if (!predictions || Object.keys(predictions).length === 0) {
+                container.innerHTML = '<p class="text-muted">' + I18N.noPredictions + '</p>';
+                return;
+            }
+
+            // Normalize to entries with probability prop
+            let entries = [];
+            const firstValue = Object.values(predictions)[0];
+            if (typeof firstValue === 'number') {
+                entries = Object.entries(predictions).map(([label, prob]) => [label, { probability: prob }]);
+            } else {
+                entries = Object.entries(predictions).map(([label, info]) => [label, info]);
+            }
+
+            // Desired fixed order (as requested) - keep language-independent
+            const desiredOrder = [
+                'grad_good',
+                'grad_fair',
+                'grad_average',
+                'overdue_toeic',
+                'overdue_subjects',
+                'suspend'
+            ];
+
+            function orderIndexForLabel(rawLabel) {
+                const key = classifyPredictionLabel(rawLabel);
+                const idx = desiredOrder.indexOf(key);
+                return idx >= 0 ? idx : 999;
+            }
+
+            // Sort by requested order first, then probability desc
+            entries.sort((a, b) => {
+                const oa = orderIndexForLabel(a[0]);
+                const ob = orderIndexForLabel(b[0]);
+                if (oa !== ob) return oa - ob;
+                return (b[1].probability || 0) - (a[1].probability || 0);
+            });
+
+            // Helper to create bar html
+            function barHtml(label, prob) {
+                const displayLabel = formatDisplayLabel(label);
+                const percentage = (prob * 100).toFixed(1);
+                const colorClass = getLabelColorClass(label);
+                const progressColor = getLabelProgressColor(label);
+                return `
+                    <div class="mb-2">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="${colorClass}">${displayLabel}</span>
+                            <span class="badge bg-secondary">${percentage}%</span>
+                        </div>
+                        <div class="progress">
+                            <div class="progress-bar ${progressColor}" role="progressbar" style="width: ${percentage}%" aria-valuenow="${percentage}" aria-valuemin="0" aria-valuemax="100">${percentage}%</div>
+                        </div>
+                    </div>`;
+            }
+
+            // Render in requested order (single list)
+            entries.forEach(([label, info]) => {
+                const prob = info.probability || 0;
+                container.innerHTML += barHtml(label, prob);
+            });
+        }
+
+        // XGBoost-only: displayAssociationRules removed
+
+        function getLabelColorClass(label) {
+            if (label.includes('Giỏi')) return 'label-excellent';
+            if (label.includes('Khá')) return 'label-good';
+            if (label.includes('Trung bình')) return 'label-average';
+            if (label.includes('Vượt quá')) return 'label-late';
+            if (label.includes('Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học')) return 'label-dropout';
+            if (label.includes('Đình chỉ')) return 'label-suspend';
+            return '';
+        }
+
+        function getLabelProgressColor(label) {
+            if (label.includes('Giỏi')) return 'bg-success';
+            if (label.includes('Khá')) return 'bg-info';
+            if (label.includes('Trung bình')) return 'bg-warning';
+            if (label.includes('Vượt quá')) return 'bg-orange';
+            if (label.includes('Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học')) return 'bg-danger';
+            if (label.includes('Đình chỉ')) return 'bg-purple';
+            return 'bg-secondary';
+        }
+
+        function clearForm() {
+            document.getElementById('predictionForm').reset();
+            document.getElementById('results').classList.add('d-none');
+            document.getElementById('loading').classList.add('d-none');
+        }
+
+        // Format label for display according to special mapping
+        function formatDisplayLabel(label) {
+            if (!label) return '';
+
+            const s = String(label);
+            const key = classifyPredictionLabel(s);
+            if (key === 'grad_good') return I18N.labelGradGood;
+            if (key === 'grad_fair') return I18N.labelGradFair;
+            if (key === 'grad_average') return I18N.labelGradAverage;
+            if (key === 'overdue_toeic') return I18N.labelOverdueToeic;
+            if (key === 'overdue_subjects') return I18N.labelOverdueSubjects;
+            if (key === 'suspend') return I18N.labelSuspend;
+
+            // Fallback: normalize legacy prefix (keep original language, but still remove the old prefix)
+            return s.replace('Đã tốt nghiệp - ', 'Tốt nghiệp - ').replace('Đã tốt nghiệp', 'Tốt nghiệp');
+        }
+
+        // Batch prediction functionality
+        let selectedFile = null;
+        let batchResults = [];
+
+        document.addEventListener('DOMContentLoaded', function () {
+            const uploadArea = document.getElementById('uploadArea');
+            const fileInput = document.getElementById('batchFile');
+
+            // Click to select file
+            uploadArea.addEventListener('click', function () {
+                fileInput.click();
+            });
+
+            // File input change
+            fileInput.addEventListener('change', function (e) {
+                handleFileSelection(e.target.files[0]);
+            });
+
+            // Drag and drop handlers
+            uploadArea.addEventListener('dragover', function (e) {
+                e.preventDefault();
+                uploadArea.classList.add('dragover');
+            });
+
+            uploadArea.addEventListener('dragleave', function (e) {
+                e.preventDefault();
+                uploadArea.classList.remove('dragover');
+            });
+
+            uploadArea.addEventListener('drop', function (e) {
+                e.preventDefault();
+                uploadArea.classList.remove('dragover');
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    handleFileSelection(files[0]);
+                }
+            });
+        });
+
+        function handleFileSelection(file) {
+            if (!file) return;
+
+            // Check file type
+            const allowedTypes = ['text/csv', 'application/vnd.ms-excel',
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'];
+            const fileExtension = file.name.split('.').pop().toLowerCase();
+            const allowedExtensions = ['csv', 'xls', 'xlsx'];
+
+            if (!allowedExtensions.includes(fileExtension)) {
+                alert(I18N.fileTypeNotSupported);
+                return;
+            }
+
+            // Check file size (16MB)
+            if (file.size > 16 * 1024 * 1024) {
+                alert(I18N.fileTooLarge);
+                return;
+            }
+
+            selectedFile = file;
+
+            // Show selected file
+            document.querySelector('.upload-content').style.display = 'none';
+            document.getElementById('selectedFile').classList.remove('d-none');
+            document.getElementById('fileName').textContent = file.name;
+            document.getElementById('batchPredictBtn').disabled = false;
+        }
+
+        function clearFileSelection() {
+            selectedFile = null;
+            document.querySelector('.upload-content').style.display = 'block';
+            document.getElementById('selectedFile').classList.add('d-none');
+            document.getElementById('batchPredictBtn').disabled = true;
+            document.getElementById('batchFile').value = '';
+            document.getElementById('batchResults').classList.add('d-none');
+        }
+
+        // --- Teacher: Class-based bulk prediction functions ---
+        async function fetchClasses() {
+            try {
+                const res = await fetch('/api/classes');
+                const data = await res.json();
+                if (data && data.classes) {
+                    const sel = document.getElementById('classSelect');
+                    const area = document.getElementById('classPredictArea');
+                    const role = (document.documentElement.getAttribute('data-role') || '').toString().toLowerCase();
+                    const isStaff = (role === 'teacher' || role === 'admin' || role === '');
+
+                    const loadBtn = document.getElementById('loadClassStudentsBtn');
+                    const predictBtn = document.getElementById('predictClassBtn');
+                    const listDiv = document.getElementById('classStudentsList');
+
+                    // Always keep the area visible for staff (teacher/admin) so the UI doesn't look blank.
+                    if (area && isStaff) area.style.display = '';
+
+                    // Reset select
+                    if (sel) {
+                        sel.innerHTML = '';
+                    }
+
+                    if ((data.classes || []).length > 0) {
+                        if (sel) {
+                            sel.disabled = false;
+                            sel.innerHTML = '<option value="">' + I18N.chooseClassOption + '</option>';
+                            data.classes.forEach(c => {
+                                const opt = document.createElement('option');
+                                opt.value = c;
+                                opt.textContent = c;
+                                sel.appendChild(opt);
+                            });
+                        }
+                        if (loadBtn) loadBtn.disabled = false;
+                        if (predictBtn) predictBtn.disabled = true;
+                    } else {
+                        // No classes: disable dropdown so user can't open it.
+                        if (sel) {
+                            sel.disabled = true;
+                            sel.innerHTML = '<option value="">' + I18N.noAssignedClassOption + '</option>';
+                        }
+                        if (loadBtn) loadBtn.disabled = true;
+                        if (predictBtn) predictBtn.disabled = true;
+                        if (listDiv) {
+                            listDiv.style.display = 'none';
+                            listDiv.innerHTML = '';
+                        }
+                    }
+                }
+            } catch (err) {
+                console.error(I18N.errorFetchClassesPrefix, err);
+            }
+        }
+
+        async function loadClassStudents() {
+            const lop = document.getElementById('classSelect').value;
+            if (!lop) {
+                alert(I18N.pleaseChooseClass);
+                return;
+            }
+            const listDiv = document.getElementById('classStudentsList');
+            listDiv.style.display = 'none';
+            listDiv.innerHTML = '<div class="p-3 text-center">' + I18N.loadingStudents + '</div>';
+            try {
+                const res = await fetch(`/api/class/${encodeURIComponent(lop)}/students`);
+                const data = await res.json();
+                if (data && data.students) {
+                    renderClassStudents(data.students);
+                } else if (data.error) {
+                    listDiv.innerHTML = `<div class="alert alert-danger">${data.error}</div>`;
+                }
+            } catch (err) {
+                listDiv.innerHTML = `<div class="alert alert-danger">${I18N.errorLoadListPrefix}${err}</div>`;
+            }
+        }
+
+        function renderClassStudents(students) {
+            const listDiv = document.getElementById('classStudentsList');
+            if (!students || students.length === 0) {
+                listDiv.innerHTML = '<div class="p-3">' + I18N.noStudents + '</div>';
+                listDiv.style.display = '';
+                document.getElementById('predictClassBtn').disabled = true;
+                return;
+            }
+            let html = '<table class="table table-striped"><thead><tr><th><input id="selectAllStudents" type="checkbox" /></th><th>' + I18N.colNo + '</th><th>' + I18N.colName + '</th><th>' + I18N.colStudentId + '</th></tr></thead><tbody>';
+            students.forEach((s, idx) => {
+                const name = ((s.ho_dem || '') + ' ' + (s.ten || '')).trim();
+                html += `<tr><td><input class="student-checkbox" data-mssv="${s.mssv}" type="checkbox" checked /></td><td>${idx+1}</td><td>${name}</td><td>${s.mssv}</td></tr>`;
+            });
+            html += '</tbody></table>';
+            listDiv.innerHTML = html;
+            listDiv.style.display = '';
+            document.getElementById('predictClassBtn').disabled = false;
+
+            // select all handler
+            const selectAll = document.getElementById('selectAllStudents');
+            selectAll.addEventListener('change', function () {
+                document.querySelectorAll('.student-checkbox').forEach(cb => cb.checked = selectAll.checked);
+            });
+        }
+
+        async function predictClassStudents() {
+            const checkboxes = Array.from(document.querySelectorAll('.student-checkbox'));
+            if (checkboxes.length === 0) {
+                alert(I18N.noStudentsToPredict);
+                return;
+            }
+            const selected = checkboxes.filter(cb => cb.checked).map(cb => cb.getAttribute('data-mssv'));
+            if (selected.length === 0) {
+                if (!confirm(I18N.confirmPredictAll)) return;
+            }
+            // nếu không chọn ai, gửi mssv_list rỗng cùng với lop để backend lấy toàn bộ
+            const lop = document.getElementById('classSelect').value;
+            const payload = selected.length > 0 ? { mssv_list: selected } : { lop };
+            document.getElementById('batchLoading').classList.remove('d-none');
+            document.getElementById('batchResults').classList.add('d-none');
+            try {
+                const res = await fetch('/batch_predict_students', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                document.getElementById('batchLoading').classList.add('d-none');
+                if (data.error) {
+                    alert(I18N.errorPrefix + data.error);
+                    return;
+                }
+                if (data.batch_id) {
+                    window.location.href = `/batch_dashboard/${encodeURIComponent(data.batch_id)}`;
+                    return;
+                }
+                // Convert to similar shape as existing displayBatchResults expects
+                const results = (data.results || []).map((r, idx) => {
+                    // Normalize student_info so both file-upload and DB-based results have the same shape
+                    const rawInfo = r.student_info || {};
+                    const normalized = Object.assign({}, rawInfo);
+
+                    // name: prefer explicit name, then full_name, then concat ho_dem + ten
+                    const nameFromParts = ((rawInfo.ho_dem || '') + ' ' + (rawInfo.ten || '')).trim();
+                    normalized.name = normalized.name || rawInfo.full_name || nameFromParts || '';
+
+                    // student_id: prefer student_id, then mssv from student_info, then top-level r.mssv
+                    normalized.student_id = normalized.student_id || rawInfo.mssv || r.mssv || '';
+
+                    if (r.error) return { row_index: idx+1, student_info: normalized, error: r.error };
+
+                    return {
+                        row_index: idx+1,
+                        student_info: normalized,
+                        student_id: normalized.student_id,
+                        graduation_status: r.graduation_status || '',
+                        graduation_type: r.graduation_type || '',
+                        is_graduated: !!r.is_graduated,
+                        rf_probabilities: (r.xgb_probabilities || r.rf_probabilities || {})
+                    };
+                });
+                batchResults = results; // reuse existing export logic
+                displayBatchResults({ total_records: results.length, results: results });
+            } catch (err) {
+                document.getElementById('batchLoading').classList.add('d-none');
+                alert(I18N.errorPredictPrefix + err);
+            }
+        }
+
+        // Hook lên các nút khi DOM sẵn sàng
+        document.addEventListener('DOMContentLoaded', function () {
+            const loadBtn = document.getElementById('loadClassStudentsBtn');
+            const predictBtn = document.getElementById('predictClassBtn');
+            if (loadBtn) loadBtn.addEventListener('click', loadClassStudents);
+            if (predictBtn) predictBtn.addEventListener('click', predictClassStudents);
+
+            // Nếu role staff (teacher/admin) đã lưu trong localStorage, tự động fetch classes
+            try {
+                const role = localStorage.getItem('role');
+                if (role === 'teacher' || role === 'admin') fetchClasses();
+            } catch (e) {
+                // ignore
+            }
+
+            // When user switches to the batch tab, ensure class list is loaded (teacher/admin).
+            try {
+                const batchTabBtn = document.getElementById('batch-tab');
+                if (batchTabBtn) {
+                    batchTabBtn.addEventListener('shown.bs.tab', function () {
+                        try {
+                            const role = (localStorage.getItem('role') || '').toString().toLowerCase();
+                            if (role === 'teacher' || role === 'admin') fetchClasses();
+                        } catch (e) {
+                            // ignore
+                        }
+                    });
+                }
+            } catch (e) {
+                // ignore
+            }
+        });
+
+        function processBatchFile() {
+            if (!selectedFile) {
+                alert(I18N.pleaseChooseFileToProcess);
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+
+            // Show loading
+            document.getElementById('batchLoading').classList.remove('d-none');
+            document.getElementById('batchResults').classList.add('d-none');
+            document.getElementById('batchPredictBtn').disabled = true;
+
+            fetch('/batch_predict', {
+                method: 'POST',
+                body: formData
+            })
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById('batchLoading').classList.add('d-none');
+                    document.getElementById('batchPredictBtn').disabled = false;
+
+                    if (data.error) {
+                        alert(I18N.errorPrefix + data.error);
+                        if (data.required_columns) {
+                            alert(I18N.requiredColumnsPrefix + data.required_columns.join(', '));
+                        }
+                    } else {
+                        if (data.batch_id) {
+                            window.location.href = `/batch_dashboard/${encodeURIComponent(data.batch_id)}`;
+                            return;
+                        }
+                        batchResults = data.results;
+                        displayBatchResults(data);
+                    }
+                })
+                .catch(error => {
+                    document.getElementById('batchLoading').classList.add('d-none');
+                    document.getElementById('batchPredictBtn').disabled = false;
+                    alert(I18N.connectionErrorPrefix + error.message);
+                });
+        }
+
+        function displayBatchResults(data) {
+            document.getElementById('batchResults').classList.remove('d-none');
+
+            const resultsContainer = document.getElementById('batchResultsContent');
+
+            const formatDateDDMMYYYY = (d) => {
+                try {
+                    const day = String(d.getDate()).padStart(2, '0');
+                    const month = String(d.getMonth() + 1).padStart(2, '0');
+                    const year = String(d.getFullYear());
+                    return `${day}/${month}/${year}`;
+                } catch (e) {
+                    return '';
+                }
+            };
+
+            const getBatchCategory = (result) => {
+                const status = String(result?.graduation_status || '').toLowerCase();
+                if (status.includes('vượt quá thời hạn') || status.includes('vuot qua thoi han') || status.includes('trễ hạn') || status.includes('tre han')) {
+                    return 'risk';
+                }
+                if (!!result?.is_graduated) return 'eligible';
+                return 'ineligible';
+            };
+
+            // Summary
+            const successCount = data.results.filter(r => !r.error).length;
+            const errorCount = data.results.filter(r => r.error).length;
+
+            const eligibleCount = data.results.filter(r => !r.error && getBatchCategory(r) === 'eligible').length;
+            const riskCount = data.results.filter(r => !r.error && getBatchCategory(r) === 'risk').length;
+            const ineligibleCount = data.results.filter(r => !r.error && getBatchCategory(r) === 'ineligible').length;
+
+            const totalForSummary = successCount;
+            const pct = (n) => {
+                if (!totalForSummary) return 0;
+                return Math.round((n / totalForSummary) * 100);
+            };
+
+            const lopLabel = _getBatchExportClassLabel();
+            const exportDate = formatDateDDMMYYYY(new Date());
+
+            let html = `
+                <div class="card">
+                    <div class="card-body">
+                        <div class="text-center mb-3">
+                            <div class="fw-bold" style="font-size: 16px; text-transform: uppercase;">
+                                ${I18N.batchSystemTitle}
+                            </div>
+                            <div class="text-muted" style="font-size: 13px;">
+                                ${I18N.batchProgramLine}
+                            </div>
+                        </div>
+
+                        <hr class="my-3" />
+
+                        <div class="mb-2">
+                            <div class="fw-bold" style="font-size: 15px;">
+                                ${I18N.batchResultTitle}${lopLabel ? ` – ${I18N.classLabel} ${lopLabel}` : ''}
+                            </div>
+                            <div class="text-muted" style="font-size: 13px;">${I18N.exportDateLabel} ${exportDate}</div>
+                        </div>
+
+                        <div class="alert alert-info py-2 mb-3">
+                            <i class="fas fa-check-circle me-2"></i>
+                            ${I18N.processedPrefix.replace('{total}', data.total_records)} <strong>${I18N.successLabel}</strong> ${successCount}, <strong>${I18N.errorLabel}</strong> ${errorCount}
+                        </div>
+            `;
+
+            // Results table
+            html += '<div class="table-responsive">';
+            html += '<table class="table table-striped">';
+            html += `
+                <thead class="table-dark">
+                    <tr>
+                        <th>${I18N.colNo}</th>
+                        <th>${I18N.colName}</th>
+                        <th>${I18N.colStudentId}</th>
+                        <th>${I18N.predictionResultCol}</th>
+                        <th>${I18N.probabilityCol}</th>
+                    </tr>
+                </thead>
+                <tbody>
+            `;
+
+            data.results.forEach(result => {
+                if (result.error) {
+                    html += `
+                        <tr class="table-danger">
+                            <td>${result.row_index}</td>
+                            <td>${result.student_info.name || ''}</td>
+                            <td>${result.student_info.student_id || ''}</td>
+                            <td colspan="2" class="text-danger">${result.error}</td>
+                        </tr>
+                    `;
+                } else {
+                    const probs = (result.xgb_probabilities || result.rf_probabilities || {});
+                    const probValues = Object.values(probs);
+                    const maxProb = probValues.length ? Math.max(...probValues) : 0;
+                    const maxProbLabel = Object.keys(probs).find(key => probs[key] === maxProb);
+
+                    // Thay thế "Đã tốt nghiệp" thành "Tốt nghiệp" trong hiển thị
+                    const displayGraduationStatus = result.graduation_status.replace('Đã tốt nghiệp', 'Tốt nghiệp');
+
+                    const cat = getBatchCategory(result);
+                    const rowClass = cat === 'eligible' ? 'table-success' : (cat === 'risk' ? 'table-warning' : 'table-danger');
+                    const badgeClass = cat === 'eligible' ? 'bg-success' : (cat === 'risk' ? 'bg-warning text-dark' : 'bg-danger');
+
+                    html += `
+                        <tr class="${rowClass}">
+                            <td>${result.row_index}</td>
+                            <td>${result.student_info.name}</td>
+                            <td>${result.student_info.student_id || ''}</td>
+                            <td>
+                                <span class="badge ${badgeClass}">
+                                    ${displayGraduationStatus}
+                                </span>
+                            </td>
+                            <td>${Math.round(maxProb * 100)}%</td>
+                        </tr>
+                    `;
+                }
+            });
+
+            html += '</tbody></table></div>';
+
+            html += `
+                        <div class="mt-4">
+                            <div class="fw-bold" style="font-size: 15px; text-transform: uppercase;">${I18N.batchSummaryTitle}</div>
+                            <div class="mt-2" style="font-size: 14px;">
+                                <div>- ${I18N.totalStudentsLabel} ${totalForSummary}</div>
+                                <div>- ${I18N.eligibleLabel} ${eligibleCount} (${pct(eligibleCount)}%)</div>
+                                <div>- ${I18N.riskLabel} ${riskCount} (${pct(riskCount)}%)</div>
+                                <div>- ${I18N.ineligibleLabel} ${ineligibleCount} (${pct(ineligibleCount)}%)</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            resultsContainer.innerHTML = html;
+        }
+
+        function _buildBatchExportRows() {
+            if (!batchResults || batchResults.length === 0) return [];
+
+            const rows = [];
+            batchResults.forEach(result => {
+                const name = (result.student_info && (result.student_info.name || result.student_info.full_name)) ? (result.student_info.name || result.student_info.full_name) : '';
+                const studentId = (result.student_info && (result.student_info.student_id || result.student_info.mssv)) ? (result.student_info.student_id || result.student_info.mssv) : '';
+                const graduationStatus = result.graduation_status ? String(result.graduation_status).replace('Đã tốt nghiệp', 'Tốt nghiệp') : '';
+
+                let maxProbPct = '';
+                try {
+                    const probs = (result.xgb_probabilities || result.rf_probabilities || {});
+                    const values = Object.values(probs).map(v => Number(v));
+                    const maxProb = values.length ? Math.max(...values) : 0;
+                    maxProbPct = values.length ? (Math.round(maxProb * 100) + '%') : '';
+                } catch (e) {
+                    maxProbPct = '';
+                }
+
+                rows.push({
+                    stt: result.row_index,
+                    hoTen: name,
+                    mssv: studentId,
+                    ketQua: graduationStatus,
+                    xacSuat: maxProbPct
+                });
+            });
+            return rows;
+        }
+
+        function _getBatchExportClassLabel() {
+            const classSelect = document.getElementById('classSelect');
+            const selected = (classSelect && classSelect.value) ? String(classSelect.value).trim() : '';
+            if (selected) return selected;
+
+            // Fallback: if results contain class info and all rows share the same class, use it.
+            if (!batchResults || batchResults.length === 0) return '';
+            const classSet = new Set();
+            batchResults.forEach(result => {
+                const si = result.student_info || {};
+                const lop = (si.lop || si.Lop || si.class || '').toString().trim();
+                if (lop) classSet.add(lop);
+            });
+            if (classSet.size === 1) {
+                return Array.from(classSet)[0];
+            }
+            return '';
+        }
+
+        function _sanitizeFilePart(s) {
+            return String(s || '').trim().replace(/[^a-zA-Z0-9_\-]+/g, '_');
+        }
+
+        function _formatDateDDMMYYYY(d) {
+            try {
+                const day = String(d.getDate()).padStart(2, '0');
+                const month = String(d.getMonth() + 1).padStart(2, '0');
+                const year = String(d.getFullYear());
+                return `${day}/${month}/${year}`;
+            } catch (e) {
+                return '';
+            }
+        }
+
+        function _getBatchCategoryForSummary(result) {
+            const status = String(result?.graduation_status || '').toLowerCase();
+            if (status.includes('vượt quá thời hạn') || status.includes('vuot qua thoi han') || status.includes('trễ hạn') || status.includes('tre han')) {
+                return 'risk';
+            }
+            if (!!result?.is_graduated) return 'eligible';
+            return 'ineligible';
+        }
+
+        function _computeBatchSummary(results) {
+            const okRows = (results || []).filter(r => !r.error);
+            const total = okRows.length;
+            const eligible = okRows.filter(r => _getBatchCategoryForSummary(r) === 'eligible').length;
+            const risk = okRows.filter(r => _getBatchCategoryForSummary(r) === 'risk').length;
+            const ineligible = okRows.filter(r => _getBatchCategoryForSummary(r) === 'ineligible').length;
+            const pct = (n) => total ? Math.round((n / total) * 100) : 0;
+            return {
+                total,
+                eligible,
+                risk,
+                ineligible,
+                eligiblePct: pct(eligible),
+                riskPct: pct(risk),
+                ineligiblePct: pct(ineligible)
+            };
+        }
+
+        function printBatchSheet() {
+            // Ensure batch tab is active so print CSS shows the right section.
+            try {
+                const batchTabBtn = document.getElementById('batch-tab');
+                if (batchTabBtn) batchTabBtn.click();
+            } catch (e) {
+                // ignore
+            }
+            // Give the UI a tick to update tab visibility.
+            setTimeout(() => {
+                window.print();
+            }, 150);
+        }
+
+        function exportResultsExcel() {
+            if (typeof XLSX === 'undefined') {
+                alert(I18N.missingXlsxLib);
+                return;
+            }
+
+            const rows = _buildBatchExportRows();
+            if (!rows.length) {
+                alert(I18N.noDataToExport);
+                return;
+            }
+
+            const lopLabel = _getBatchExportClassLabel();
+            const exportDate = _formatDateDDMMYYYY(new Date());
+            const summary = _computeBatchSummary(batchResults);
+
+            const data = [];
+            data.push([I18N.batchSystemTitle]);
+            data.push([I18N.batchProgramLine]);
+            data.push([]);
+            if (lopLabel) {
+                data.push([`${I18N.batchResultTitle} - ${I18N.classLabel} ${lopLabel}`]);
+            } else {
+                data.push([I18N.batchResultTitle]);
+            }
+            data.push([`${I18N.exportDateLabel} ${exportDate}`]);
+            data.push([]);
+
+            const header = [I18N.colNo, I18N.colName, I18N.colStudentId, I18N.predictionResultCol, I18N.probabilityCol];
+            data.push(header);
+            rows.forEach(r => {
+                data.push([r.stt, r.hoTen, r.mssv, r.ketQua, r.xacSuat]);
+            });
+
+            data.push([]);
+            data.push([I18N.batchSummaryTitle]);
+            data.push([`- ${I18N.totalStudentsLabel} ${summary.total}`]);
+            data.push([`- ${I18N.eligibleLabel} ${summary.eligible} (${summary.eligiblePct}%)`]);
+            data.push([`- ${I18N.riskLabel} ${summary.risk} (${summary.riskPct}%)`]);
+            data.push([`- ${I18N.ineligibleLabel} ${summary.ineligible} (${summary.ineligiblePct}%)`]);
+
+            const ws = XLSX.utils.aoa_to_sheet(data);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'KetQua');
+
+            const fileSuffix = lopLabel ? ('_' + _sanitizeFilePart(lopLabel)) : '';
+            XLSX.writeFile(wb, `ket_qua_du_doan_hang_loat${fileSuffix}.xlsx`);
+        }
+
+        function exportResultsPdf() {
+            if (typeof pdfMake === 'undefined') {
+                alert(I18N.missingPdfLib);
+                return;
+            }
+
+            const rows = _buildBatchExportRows();
+            if (!rows.length) {
+                alert(I18N.noDataToExport);
+                return;
+            }
+
+            const lopLabel = _getBatchExportClassLabel();
+            const exportDate = _formatDateDDMMYYYY(new Date());
+            const summary = _computeBatchSummary(batchResults);
+
+            const body = [
+                [I18N.colNo, I18N.colName, I18N.colStudentId, I18N.predictionResultCol, I18N.probabilityCol]
+            ];
+            rows.forEach(r => {
+                body.push([String(r.stt ?? ''), r.hoTen, r.mssv, r.ketQua, r.xacSuat]);
+            });
+
+            const docDefinition = {
+                pageOrientation: 'landscape',
+                content: [
+                    {
+                        stack: [
+                            { text: I18N.batchSystemTitle, style: 'title' },
+                            { text: I18N.batchProgramLine, style: 'subtitle' },
+                            { text: ' ', margin: [0, 4, 0, 0] },
+                            { text: lopLabel ? (`${I18N.batchResultTitle} – ${I18N.classLabel} ${lopLabel}`) : I18N.batchResultTitle, style: 'header' },
+                            { text: `${I18N.exportDateLabel} ${exportDate}`, style: 'meta' }
+                        ]
+                    },
+                    {
+                        table: {
+                            headerRows: 1,
+                            widths: [35, '*', 85, '*', 70],
+                            body
+                        },
+                        layout: 'lightHorizontalLines'
+                    },
+                    { text: ' ', margin: [0, 6, 0, 0] },
+                    { text: I18N.batchSummaryTitle, style: 'section' },
+                    {
+                        ul: [
+                            `${I18N.totalStudentsLabel} ${summary.total}`,
+                            `${I18N.eligibleLabel} ${summary.eligible} (${summary.eligiblePct}%)`,
+                            `${I18N.riskLabel} ${summary.risk} (${summary.riskPct}%)`,
+                            `${I18N.ineligibleLabel} ${summary.ineligible} (${summary.ineligiblePct}%)`
+                        ],
+                        margin: [0, 4, 0, 0]
+                    }
+                ],
+                styles: {
+                    title: { fontSize: 14, bold: true, alignment: 'center', margin: [0, 0, 0, 2] },
+                    subtitle: { fontSize: 10, alignment: 'center', color: '#555555', margin: [0, 0, 0, 8] },
+                    header: { fontSize: 12, bold: true, margin: [0, 0, 0, 2] },
+                    meta: { fontSize: 9, color: '#666666', margin: [0, 0, 0, 10] },
+                    section: { fontSize: 11, bold: true }
+                },
+                defaultStyle: {
+                    fontSize: 9
+                }
+            };
+
+            const fileSuffix = lopLabel ? ('_' + _sanitizeFilePart(lopLabel)) : '';
+            pdfMake.createPdf(docDefinition).download(`ket_qua_du_doan_hang_loat${fileSuffix}.pdf`);
+        }
+
+        // MSSV Prediction functionality
+        let currentStudentData = null;
+        let mssvPredictionPieChart = null;
+
+        document.addEventListener('DOMContentLoaded', function () {
+            const loadStudentBtn = document.getElementById('loadStudentBtn');
+            const mssvInput = document.getElementById('mssvInput');
+            const mssvPredictionForm = document.getElementById('mssvPredictionForm');
+
+            if (loadStudentBtn) {
+                loadStudentBtn.addEventListener('click', loadStudentByMSSV);
+            }
+
+            if (mssvInput) {
+                mssvInput.addEventListener('keypress', function (e) {
+                    if (e.key === 'Enter') {
+                        loadStudentByMSSV();
+                    }
+                });
+            }
+
+            if (mssvPredictionForm) {
+                mssvPredictionForm.addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    predictMSSVGraduation();
+                });
+            }
+        });
+
+        function loadStudentByMSSV() {
+            const mssv = document.getElementById('mssvInput').value.trim();
+            if (!mssv) {
+                alert(I18N.pleaseEnterMssv);
+                return;
+            }
+
+            // Show loading on button
+            const loadBtn = document.getElementById('loadStudentBtn');
+            const originalText = loadBtn.innerHTML;
+            loadBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>' + I18N.loadingEllipsis;
+            loadBtn.disabled = true;
+
+            // Hide previous results
+            document.getElementById('studentInfo').classList.add('d-none');
+            document.getElementById('studentNotFound').classList.add('d-none');
+            document.getElementById('mssvPredictionForm').classList.add('d-none');
+            document.getElementById('mssvResults').classList.add('d-none');
+
+            fetch(`/api/student/${mssv}`)
+                .then(response => response.json())
+                .then(data => {
+                    loadBtn.innerHTML = originalText;
+                    loadBtn.disabled = false;
+
+                    if (data.error) {
+                        document.getElementById('studentNotFound').classList.remove('d-none');
+                        currentStudentData = null;
+                    } else {
+                        // Show student info
+                        currentStudentData = data.data;
+                        document.getElementById('studentMSSV').textContent = currentStudentData.personal_info.mssv;
+                        document.getElementById('studentName').textContent = currentStudentData.personal_info.full_name;
+
+                        document.getElementById('studentInfo').classList.remove('d-none');
+
+                        // Load scores into form
+                        loadScoresIntoMSSVForm(currentStudentData.scores);
+                        document.getElementById('mssvPredictionForm').classList.remove('d-none');
+                    }
+                })
+                .catch(error => {
+                    loadBtn.innerHTML = originalText;
+                    loadBtn.disabled = false;
+                    alert(I18N.connectionErrorPrefix + error.message);
+                });
+        }
+
+        function loadScoresIntoMSSVForm(scores) {
+            const grid = document.getElementById('mssvSubjectGrid');
+            if (!grid) return;
+
+            const inputs = grid.querySelectorAll('input, select');
+            inputs.forEach(input => {
+                const subjectName = input.name;
+
+                // Reset input state
+                input.disabled = false;
+                input.classList.remove('readonly-score');
+                input.value = '';
+
+                // Remove existing labels
+                const subjectItem = input.closest('.subject-item');
+                if (subjectItem) {
+                    subjectItem.classList.remove('has-readonly');
+                    const existingLabel = subjectItem.querySelector('.readonly-label');
+                    if (existingLabel) {
+                        existingLabel.remove();
+                    }
+                }
+
+                // Set score if available
+                if (scores && subjectName in scores && scores[subjectName] !== null && scores[subjectName] !== '') {
+                    let value = scores[subjectName];
+
+                    if (subjectName === 'TOEIC') {
+                        input.value = value == 1 ? '1' : (value == 0 ? '0' : '');
+                    } else {
+                        input.value = value.toString();
+                    }
+
+                    // Make readonly and style
+                    input.disabled = true;
+                    input.classList.add('readonly-score');
+                    input.title = I18N.readonlyScoreTitle;
+
+                    // Add readonly label
+                    if (subjectItem) {
+                        subjectItem.classList.add('has-readonly');
+                        const readonlyLabel = document.createElement('small');
+                        readonlyLabel.className = 'readonly-label';
+
+                        subjectItem.appendChild(readonlyLabel);
+                    }
+                } else {
+                    input.title = I18N.chooseScoreToPredictTitle;
+                }
+            });
+        }
+
+        function clearMssvForm() {
+            const grid = document.getElementById('mssvSubjectGrid');
+            if (!grid) return;
+
+            // Only clear non-readonly scores
+            const inputs = grid.querySelectorAll('input:not(.readonly-score), select:not(.readonly-score)');
+            inputs.forEach(input => {
+                input.value = '';
+            });
+
+            document.getElementById('mssvResults').classList.add('d-none');
+        }
+
+        function predictMSSVGraduation() {
+            if (!currentStudentData) {
+                alert(I18N.pleaseLoadStudentFirst);
+                return;
+            }
+
+            const formData = new FormData(document.getElementById('mssvPredictionForm'));
+            const additionalScores = {};
+
+            // Collect only additional scores (non-readonly)
+            for (let [key, value] of formData.entries()) {
+                const input = document.querySelector(`select[name="${key}"], input[name="${key}"]`);
+                if (input && !input.classList.contains('readonly-score') && value.trim() !== '') {
+                    additionalScores[key] = value;
+                }
+            }
+
+            console.log('Điểm bổ sung:', additionalScores);
+
+            // Show loading
+            document.getElementById('mssvLoading').classList.remove('d-none');
+            document.getElementById('mssvResults').classList.add('d-none');
+
+            // Make prediction request
+            fetch('/api/predict_student', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    mssv: currentStudentData.personal_info.mssv,
+                    additional_scores: additionalScores
+                })
+            })
+                .then(response => response.json())
+                .then(data => {
+                    console.log('Kết quả MSSV:', data);
+                    document.getElementById('mssvLoading').classList.add('d-none');
+                    if (data.error) {
+                        alert(I18N.errorPrefix + data.error);
+                    } else {
+                        displayMSSVResults(data);
+                    }
+                })
+                .catch(error => {
+                    document.getElementById('mssvLoading').classList.add('d-none');
+                    alert(I18N.connectionErrorPrefix + error.message);
+                });
+        }
+
+        function displayMSSVResults(data) {
+            document.getElementById('mssvResults').classList.remove('d-none');
+
+            // Display graduation status
+            displayMSSVGraduationStatus(data);
+
+            // Display prediction bars
+            displayMSSVPredictionBars(data.xgb_probabilities || data.rf_probabilities);
+
+            // Display TOEIC comparison
+            displayMSSVToeicComparison(data.toeic_comparison);
+        }
+
+        function displayMSSVGraduationStatus(data) {
+            let statusContainer = document.getElementById('mssvGraduationStatus');
+            if (!statusContainer) return;
+
+            let statusHtml = '';
+            const statusClass = getGraduationStatusClass(data.graduation_type);
+
+            const displayStatus = formatAnalysisDisplayStatus(data.graduation_status);
+
+            statusHtml += `
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0"><i class="fas fa-graduation-cap"></i> ${I18N.analysisFor.replace('{name}', data.student_info.full_name)}</h5>
+                </div>
+                <div class="card-body">
+                    <div class="graduation-status-main mb-4">
+                        <h4 class="mb-3">
+                            <span class="${statusClass}">${displayStatus}</span>
+                        </h4>
+                    </div>
+            `;
+
+            // Future attention suggestions
+            if (data.future_attention_suggestions && data.future_attention_suggestions.length > 0) {
+                let targetLevel = data.target_level || '';
+                let targetLevelText = '';
+                if (targetLevel) {
+                    if (targetLevel.startsWith('Đã tốt nghiệp')) {
+                        const parts = targetLevel.split('-');
+                        if (parts.length === 2) {
+                            targetLevelText = I18N.improvementTargetGraduateLevel
+                                .replace('{level}', translateGraduationLevel(parts[1].trim().toLowerCase()));
+                        } else {
+                            const normalizedTarget = formatDisplayLabel(targetLevel.replace('Đã tốt nghiệp', 'Tốt nghiệp'));
+                            targetLevelText = I18N.improvementTargetGeneric.replace('{target}', normalizedTarget);
+                        }
+                    } else {
+                        const normalizedTarget = formatDisplayLabel(targetLevel);
+                        targetLevelText = I18N.improvementTargetGeneric.replace('{target}', normalizedTarget);
+                    }
+                }
+
+                statusHtml += `
+                <div class="improvement-section">
+                    <div class="alert alert-info" style="background: #e6f7ff; border-color: #b6e0fe;">
+                        <h5 class="alert-heading">
+                            <i class="fas fa-lightbulb"></i> ${I18N.improvementTitle}
+                        </h5>
+                        <p class="mb-3">${I18N.improvementIntroPrefix} ${targetLevelText ? targetLevelText : I18N.improvementDefaultDetail}</p>
+                        <div class="improvement-list">
+                `;
+
+                data.future_attention_suggestions.forEach((suggestion, index) => {
+                    let targetScoreHtml = '';
+                    if (typeof suggestion.target_score !== 'undefined') {
+                        let targetText = (suggestion.subject === 'TOEIC' && suggestion.target_score == 1) ? I18N.passed : suggestion.target_score;
+                        if (typeof suggestion.current_score !== 'undefined') {
+                            let currentText = (suggestion.subject === 'TOEIC' && suggestion.current_score == 1) ? I18N.passed : (suggestion.subject === 'TOEIC' && suggestion.current_score == 0) ? I18N.notAchieved : suggestion.current_score;
+                            targetScoreHtml = `<p class='mb-1'><strong>${I18N.currentScoreLabel}</strong> <span class='badge bg-warning'>${currentText}</span> <strong>→ ${I18N.targetLabel}</strong> <span class='badge bg-success'>${targetText}</span></p>`;
+                        } else {
+                            targetScoreHtml = `<p class='mb-1'><strong>${I18N.targetLabel}</strong> <span class='badge bg-success'>${targetText}</span></p>`;
+                        }
+                    }
+
+                    statusHtml += `
+                        <div class="improvement-item mb-3 p-3 border rounded" style="background: #f8fafd;">
+                            <div class="row">
+                                <div class="col-md-8">
+                                    <h6 class="text-primary mb-2">
+                                        <i class="fas fa-arrow-right"></i> ${suggestion.subject}
+                                    </h6>
+                                    ${targetScoreHtml}
+                                    <p class="mb-0 small text-muted">${suggestion.reason}</p>
+                                </div>
+                                <div class="col-md-4 text-end">
+                                    <div class="improvement-impact">
+                                        <div class="importance-bar mt-2">
+                                            <div class="progress" style="height: 8px;">
+                                                <div class="progress-bar bg-info" 
+                                                     style="width: ${(suggestion.importance * 1000).toFixed(0)}%"
+                                                     title="${I18N.importanceTitlePrefix} ${(suggestion.importance * 100).toFixed(1)}%">
+                                                </div>
+                                            </div>
+                                            <small class="text-muted">${I18N.importanceLabel}</small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                statusHtml += `
+                        </div>
+                        <div class="mt-3">
+                            <p class="mb-0 small">
+                                <i class="fas fa-info-circle"></i> 
+                                <strong>${I18N.noteLabel}</strong> ${I18N.noteText}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+                `;
+            } else if (data.is_graduated && data.graduation_type !== 'Chưa tốt nghiệp') {
+                statusHtml += `
+                    <div class="alert alert-success">
+                        <h5 class="alert-heading">
+                            <i class="fas fa-trophy"></i> ${I18N.congratsTitle}
+                        </h5>
+                        <p class="mb-0">${I18N.graduatedMsg.replace('{level}', String(data.graduation_type.replace('Đã tốt nghiệp - ', '') || '').toLowerCase())}</p>
+                    </div>
+                `;
+            }
+
+            statusHtml += '</div>';
+            statusContainer.innerHTML = statusHtml;
+        }
+
+        function displayMSSVPredictionBars(predictions) {
+            const container = document.getElementById('mssvPredictionBars');
+            container.innerHTML = '';
+
+            if (!predictions || Object.keys(predictions).length === 0) {
+                container.innerHTML = '<p class="text-muted">' + I18N.noPredictions + '</p>';
+                return;
+            }
+
+            // Group and order similar to main display: graduation levels first then overdue group
+            const entries = Object.entries(predictions).map(([l, p]) => [l, p]);
+            const overdueKeywords = ['vượt quá', 'không hoàn', 'không đạt', 'đình chỉ'];
+            const levelOrder = { 'xuất sắc': 0, 'giỏi': 1, 'khá': 2, 'trung bình': 3 };
+
+            const grads = [];
+            const overdues = [];
+            entries.forEach(([label, prob]) => {
+                const lower = label.toLowerCase();
+                const isOver = overdueKeywords.some(k => lower.includes(k));
+                if (isOver) overdues.push([label, prob]);
+                else {
+                    let detected = 'zzz';
+                    Object.keys(levelOrder).forEach(k => { if (lower.includes(k)) detected = k; });
+                    grads.push([label, prob, detected]);
+                }
+            });
+
+            grads.sort((a, b) => {
+                const oa = levelOrder[a[2]] !== undefined ? levelOrder[a[2]] : 99;
+                const ob = levelOrder[b[2]] !== undefined ? levelOrder[b[2]] : 99;
+                if (oa !== ob) return oa - ob;
+                return b[1] - a[1];
+            });
+            overdues.sort((a, b) => b[1] - a[1]);
+
+            function makeBar(label, prob) {
+                const displayLabel = formatDisplayLabel(label);
+                const percentage = (prob * 100).toFixed(1);
+                const colorClass = getLabelColorClass(label);
+                const progressColor = getLabelProgressColor(label);
+                return `\n                    <div class="mb-2">\n                        <div class="d-flex justify-content-between align-items-center mb-1">\n                            <span class="${colorClass}">${displayLabel}</span>\n                            <span class="badge bg-secondary">${percentage}%</span>\n                        </div>\n                        <div class="progress">\n                            <div class="progress-bar ${progressColor}" role="progressbar" style="width: ${percentage}%" aria-valuenow="${percentage}" aria-valuemin="0" aria-valuemax="100">${percentage}%</div>\n                        </div>\n                    </div>`;
+            }
+
+            grads.forEach(([l, p]) => container.innerHTML += makeBar(l, p));
+            overdues.forEach(([l, p]) => container.innerHTML += makeBar(l, p));
+        }
+
+        function displayMSSVToeicComparison(toeicComparison) {
+            const container = document.getElementById('mssvToeicComparison');
+            if (!toeicComparison) {
+                container.innerHTML = '<p class="text-muted">' + I18N.noToeicComparisonData + '</p>';
+                return;
+            }
+
+            const withToeic = toeicComparison.with_toeic;
+            const withoutToeic = toeicComparison.without_toeic;
+            const impact = toeicComparison.toeic_impact;
+
+            let html = `<h6 class="mb-3"><i class="fas fa-certificate me-2"></i>${I18N.toeicIfHaveTitle}</h6>`;
+
+            function makeBar(label, prob) {
+                const displayLabel = label.replace('Đã tốt nghiệp', 'Tốt nghiệp');
+                const percentage = (prob * 100).toFixed(1);
+                const colorClass = getLabelColorClass(label);
+                const progressColor = getLabelProgressColor(label);
+                return `
+                    <div class="mb-2">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="${colorClass}">${displayLabel}</span>
+                            <span class="badge bg-secondary">${percentage}%</span>
+                        </div>
+                        <div class="progress">
+                            <div class="progress-bar ${progressColor}" role="progressbar" style="width: ${percentage}%" aria-valuenow="${percentage}" aria-valuemin="0" aria-valuemax="100">${percentage}%</div>
+                        </div>
+                    </div>`;
+            }
+
+            if (withToeic && withToeic.probabilities) {
+                const overdueKeywords = ['vượt quá', 'không hoàn', 'không đạt', 'đình chỉ'];
+                const levelOrder = { 'xuất sắc': 0, 'giỏi': 1, 'khá': 2, 'trung bình': 3 };
+                const grads = [];
+                const overdues = [];
+
+                Object.entries(withToeic.probabilities).forEach(([label, prob]) => {
+                    const lower = label.toLowerCase();
+                    const isOver = overdueKeywords.some(k => lower.includes(k));
+                    if (isOver) overdues.push([label, prob]);
+                    else {
+                        let detected = 'zzz';
+                        Object.keys(levelOrder).forEach(k => { if (lower.includes(k)) detected = k; });
+                        grads.push([label, prob, detected]);
+                    }
+                });
+
+                grads.sort((a, b) => {
+                    const oa = levelOrder[a[2]] !== undefined ? levelOrder[a[2]] : 99;
+                    const ob = levelOrder[b[2]] !== undefined ? levelOrder[b[2]] : 99;
+                    if (oa !== ob) return oa - ob;
+                    return b[1] - a[1];
+                });
+                overdues.sort((a, b) => b[1] - a[1]);
+
+                if (grads.length) {
+                    html += '<div class="fw-bold mb-2">' + I18N.graduationLabel + '</div>';
+                    grads.forEach(([l, p]) => html += makeBar(l, p));
+                }
+                if (overdues.length) {
+                    html += '<div class="fw-bold mt-3 mb-2">' + I18N.overdueReasonsLabel + '</div>';
+                    overdues.forEach(([l, p]) => html += makeBar(l, p));
+                }
+            }
+
+            if (impact) {
+                const probabilityDiff = (impact.probability_difference * 100).toFixed(1);
+                let comparisonMessage = '';
+                let comparisonClass = '';
+
+                if (impact.improves_graduation) {
+                    comparisonMessage = `<i class="fas fa-arrow-up text-success me-2"></i>${I18N.toeicHelpsGraduate}`;
+                    comparisonClass = 'alert-success';
+                } else if (impact.status_change) {
+                    if (parseFloat(probabilityDiff) > 0) {
+                        comparisonMessage = `<i class="fas fa-chart-line text-info me-2"></i>${I18N.toeicImproveOutcome.replace('{pct}', probabilityDiff)}`;
+                        comparisonClass = 'alert-info';
+                    } else {
+                        comparisonMessage = `<i class="fas fa-equals text-secondary me-2"></i>${I18N.toeicNoChange}`;
+                        comparisonClass = 'alert-secondary';
+                    }
+                } else {
+                    if (parseFloat(probabilityDiff) > 5) {
+                        comparisonMessage = `<i class="fas fa-thumbs-up text-primary me-2"></i>${I18N.toeicStrong.replace('{pct}', probabilityDiff)}`;
+                        comparisonClass = 'alert-primary';
+                    } else if (parseFloat(probabilityDiff) > 0) {
+                        comparisonMessage = `<i class="fas fa-plus text-info me-2"></i>${I18N.toeicSlight.replace('{pct}', probabilityDiff)}`;
+                        comparisonClass = 'alert-light';
+                    } else {
+                        comparisonMessage = `<i class="fas fa-minus text-muted me-2"></i>${I18N.toeicNoImpact}`;
+                        comparisonClass = 'alert-light';
+                    }
+                }
+
+                html += `\n                    <div class="alert ${comparisonClass} mt-3">\n                        <strong>${I18N.compareNoToeic}</strong> ${comparisonMessage}\n                    </div>\n                `;
+            }
+
+            container.innerHTML = html;
+        }
+    </script>
+
+    <!-- Student: Sticky footer predict button (fixed to bottom of screen) -->
+    <div class="sticky-predict-footer" id="studentStickyPredictFooter" aria-label="{{ _('Nút dự đoán cố định') }}">
+        <div class="sticky-inner">
+            <button type="submit" class="btn btn-predict" form="predictionForm">
+                <i class="fas fa-magic me-2"></i>{{ _('Dự đoán kết quả') }}
+            </button>
+        </div>
+    </div>
+
+    <!-- Prediction notice modal (3 cases: warning/success/neutral) -->
+    <div class="modal fade" id="predictionNoticeModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content notice-modal notice-modal--neutral">
+                <div class="modal-body">
+                    <div class="notice-modal__top">
+                        <div class="notice-modal__icon" aria-hidden="true">
+                            <i class="fas" id="predictionNoticeIcon"></i>
+                        </div>
+                        <div class="notice-modal__text">
+                            <div class="notice-modal__title" id="predictionNoticeTitle">{{ _('Kết quả ổn định') }}</div>
+                            <div class="notice-modal__desc" id="predictionNoticeDesc"></div>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ _('Đóng') }}"></button>
+                    </div>
+
+                    <div class="notice-metric" role="group" aria-label="{{ _('So sánh nguy cơ trễ tốt nghiệp') }}">
+                        <div class="notice-metric__row">
+                            <span class="notice-metric__value" id="predictionNoticePrev">--</span>
+                            <span class="notice-metric__arrow" aria-hidden="true">→</span>
+                            <span class="notice-metric__value" id="predictionNoticeCurr">--</span>
+                        </div>
+                        <div class="notice-metric__delta" id="predictionNoticeDelta">(--%)</div>
+                    </div>
+
+                    <div class="notice-modal__actions">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{{ _('Đóng') }}</button>
+                        <a class="btn" id="predictionNoticeDetailBtn" href="/history">{{ _('Xem chi tiết') }}</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+
+</html>

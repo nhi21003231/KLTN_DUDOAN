@@ -1,0 +1,516 @@
+TÀI LIỆU USE CASE THEO ACTOR (Flask + MySQL + XGBoost)
+
+Dự án: Cause-aware XGBoost – Dự đoán nguy cơ trễ tốt nghiệp
+File: USECASE_THEO_ACTOR.txt
+Ngày tạo: 06/03/2026
+
+MỤC TIÊU
+- Liệt kê TOÀN BỘ chức năng theo từng actor.
+- Mô tả Use Case theo template thống nhất để dễ “bảo vệ hội đồng”.
+- Nguồn căn cứ: toàn bộ @app.route trong app.py.
+
+GHI CHÚ CHUNG (QUAN TRỌNG)
+- Cơ chế đăng nhập:
+  - Student đăng nhập qua /login (POST) → lưu session['mssv'], session['role']='student'.
+  - Teacher/Admin đăng nhập qua /login_teacher (POST) → lưu session và role tương ứng.
+  - Một số API hỗ trợ JWT (flask-jwt-extended) nhưng UI web chủ yếu dùng Session.
+- Dữ liệu chính:
+  - MySQL tables (dự kiến): users, teacher_profiles, sinhvien_scores, prediction_history, classes (nếu có).
+  - File lưu kết quả dự đoán hàng loạt: uploads/batch_results/*.json
+  - Avatar: uploads/avatars/*
+
+
+1) ACTOR & PHÂN QUYỀN (TÓM TẮT)
+
+A. Guest/Anonymous (khách)
+- Truy cập trang nhập điểm (/) và gọi dự đoán nhanh (/predict).
+- Tải file mẫu batch (/download_sample).
+- Xem batch dashboard theo batch_id (/batch_dashboard/<batch_id> ...) nếu biết batch_id.
+- Xem avatar (/avatar/<username>) và API công khai lấy thông tin SV (/api/student/<mssv>).
+
+B. Student (Sinh viên)
+- Đăng nhập, xem dashboard lịch sử dự đoán (/history) và chi tiết từng lần dự đoán (/history/<id>).
+- Lấy dữ liệu dashboard qua /api/student_dashboard.
+- Đổi mật khẩu (/change_password), upload avatar (/api/avatar), logout (/logout).
+
+C. Teacher (Giảng viên)
+- Lấy danh sách lớp được phân công (/api/classes), lấy danh sách sinh viên theo lớp (/api/class/<lop>/students).
+- Dự đoán hàng loạt theo lớp/danh sách MSSV từ DB (/batch_predict_students).
+- Xem/cập nhật hồ sơ giảng viên (/api/profile/teacher).
+
+D. Admin (Quản trị)
+- Quản lý user (/admin/users, /admin/users/<id>/edit, sample CSV).
+- Phân công lớp chủ nhiệm cho giảng viên (/admin/homeroom).
+- Nhập/cập nhật điểm (1 SV hoặc import CSV) (/admin/scores, sample CSV).
+- Tạo lớp trong bảng classes (/api/classes POST).
+
+
+2) DANH SÁCH CHỨC NĂNG THEO ACTOR (MAPPING ROUTE)
+
+2.1 Guest/Anonymous
+- GET  /                       : Trang nhập điểm (index) (nếu admin đang login sẽ redirect admin/scores)
+- GET  /login                  : Trang đăng nhập sinh viên
+- POST /login                  : API đăng nhập sinh viên (JSON)
+- GET  /login_teacher          : Trang đăng nhập giảng viên/admin
+- POST /login_teacher          : API đăng nhập giảng viên/admin (JSON)
+- POST /register               : API đăng ký (tạo user student)
+- GET  /get_subjects           : API trả danh sách môn (subject_columns)
+- POST /predict                : API dự đoán theo điểm nhập tay
+- POST /api/predict_student    : API dự đoán theo MSSV (lấy điểm từ DB + điểm bổ sung)
+- GET  /api/student/<mssv>     : API thông tin SV theo MSSV (public)
+- GET  /download_sample        : Tải file mẫu CSV dự đoán batch
+- POST /batch_predict          : Upload file → dự đoán batch
+- GET  /batch_dashboard/<id>                   : Xem dashboard batch đã lưu
+- GET  /batch_dashboard/<id>/detail/<student>  : Xem chi tiết 1 SV trong batch
+- GET  /batch_dashboard/<id>/download          : Tải CSV kết quả batch
+- GET  /batch_dashboard/<id>/data              : JSON payload batch
+- GET  /avatar/<username>      : Xem avatar (fallback ui-avatars)
+
+2.2 Student
+- GET  /history                : Dashboard SV (yêu cầu session + role=student)
+- GET  /api/student_dashboard  : API dữ liệu dashboard SV (session/JWT)
+- GET  /history/<int:id>       : Chi tiết 1 lần dự đoán (SV chỉ xem của mình)
+- GET|POST /change_password    : Đổi mật khẩu (session)
+- POST /api/avatar             : Upload avatar (session hoặc JWT)
+- GET  /logout                 : Đăng xuất
+- GET  /scores                 : API xem điểm của mình (JWT)
+
+2.3 Teacher
+- GET  /api/classes            : Lấy danh sách lớp được phép (teacher: lớp chủ nhiệm)
+- GET  /api/class/<lop>/students : Danh sách SV theo lớp (teacher: chỉ lớp được phân công)
+- POST /batch_predict_students : Dự đoán batch theo lớp/ds MSSV từ DB (có kiểm tra lớp)
+- GET|POST /api/profile/teacher : Xem/cập nhật hồ sơ giảng viên
+- GET  /api/me                 : API thông tin user hiện tại
+- GET  /api/get_fullname/<mssv>: Lấy fullname SV (teacher/admin có thể query)
+- GET  /logout                 : Đăng xuất
+- GET|POST /change_password    : Đổi mật khẩu
+
+2.4 Admin
+- GET  /admin                  : Home admin (redirect /admin/scores)
+- GET|POST /admin/users        : CRUD users + import bulk + reset password
+- GET  /admin/users/sample_csv : Tải CSV mẫu import users
+- GET|POST /admin/users/<id>/edit : Sửa user + đồng bộ dữ liệu liên quan
+- GET|POST /admin/homeroom     : Phân công lớp chủ nhiệm cho giảng viên
+- GET|POST /admin/scores       : Nhập điểm 1 SV / import điểm
+- GET  /admin/scores/sample_csv: Tải CSV mẫu import điểm
+- POST /api/classes            : Tạo lớp (admin only)
+- GET  /api/classes            : Xem danh sách lớp
+
+Ghi chú: /history_teacher hiện trả 404 (đã remove feature).
+
+
+3) USE CASE CHI TIẾT
+
+3.1 Guest/Anonymous Use Cases
+
+UC-01: Xem trang nhập điểm & form dự đoán nhanh
+- Actor chính: Guest
+- Mục tiêu: Nhập điểm các môn và gửi dự đoán.
+- Tiền điều kiện: Không.
+- Luồng chính:
+  1) Guest truy cập GET /.
+  2) Hệ thống render index.html với danh sách môn (predictor.subject_columns).
+- Ngoại lệ:
+  - Nếu đang đăng nhập role=admin → redirect /admin/scores.
+- Hậu điều kiện: Form sẵn sàng gửi POST /predict.
+- Route liên quan: GET /
+
+UC-02: Đăng ký tài khoản sinh viên
+- Actor chính: Guest
+- Mục tiêu: Tạo user mới role=student.
+- Tiền điều kiện: Có MSSV (username).
+- Luồng chính:
+  1) Client gửi POST /register (JSON: mssv, password).
+  2) Hệ thống tạo user trong MySQL (users).
+  3) Trả JSON msg thành công.
+- Ngoại lệ:
+  - Thiếu MSSV → 400.
+  - Lỗi DB → 500 (tuỳ triển khai hàm MySQL).
+- Hậu điều kiện: Tài khoản tồn tại trong users.
+- Route: POST /register
+- Dữ liệu: users
+
+UC-03: Đăng nhập sinh viên
+- Actor chính: Student (chưa đăng nhập)
+- Mục tiêu: Xác thực và tạo session đăng nhập.
+- Tiền điều kiện: Có user role=student.
+- Luồng chính:
+  1) Mở GET /login để xem trang.
+  2) Gửi POST /login (JSON: mssv, password).
+  3) Server kiểm tra users + password hash, đảm bảo role=student.
+  4) Server tạo JWT access_token (trả về) và set session['mssv'], session['role'].
+  5) Trả redirect_url='/' cho UI.
+- Ngoại lệ:
+  - Sai user/pass → 401.
+  - Đúng user nhưng role != student → 403.
+  - Lỗi kết nối MySQL → 500.
+- Hậu điều kiện: Student đã đăng nhập session; có JWT để gọi /scores nếu cần.
+- Route: GET /login, POST /login
+
+UC-04: Đăng nhập giảng viên/admin
+- Actor chính: Teacher hoặc Admin (chưa đăng nhập)
+- Mục tiêu: Xác thực staff và tạo session.
+- Tiền điều kiện: Có user role=teacher/admin.
+- Luồng chính:
+  1) Mở GET /login_teacher.
+  2) Gửi POST /login_teacher (JSON: username, password).
+  3) Server kiểm tra users + password hash, role != student.
+  4) Set session['mssv']=username, session['role']=role.
+  5) redirect_url: admin → /admin/scores; teacher → '/'.
+- Ngoại lệ:
+  - Sai user/pass → 401.
+  - Nếu role=student → 403.
+- Hậu điều kiện: Staff đã đăng nhập.
+- Route: GET /login_teacher, POST /login_teacher
+
+UC-05: Lấy danh sách môn học phục vụ UI
+- Actor chính: Guest (hoặc bất kỳ)
+- Mục tiêu: Client lấy subject_columns để render form/kiểm tra file.
+- Tiền điều kiện: Predictor đã khởi tạo.
+- Luồng chính:
+  1) Client gọi GET /get_subjects.
+  2) Server trả JSON {subjects:[...]}
+- Route: GET /get_subjects
+
+UC-06: Dự đoán nhanh theo điểm nhập tay
+- Actor chính: Guest/Student/Teacher/Admin
+- Mục tiêu: Dự đoán nhãn tốt nghiệp + xác suất theo XGBoost.
+- Tiền điều kiện: Có ít nhất 1 điểm hợp lệ theo validate_score.
+- Luồng chính:
+  1) Client gửi POST /predict với JSON {<subject>: <score>...}.
+  2) Server lọc input_scores hợp lệ (xử lý TOEIC đạt/không đạt).
+  3) Chạy dự đoán: _xgb_predict_for_response → (label, probabilities).
+  4) Tính risk_pct = sum(probability của nhóm nhãn “trễ/không tốt nghiệp đúng hạn”).
+  5) Tính gợi ý cải thiện (future_attention_suggestions).
+  6) Nếu có session đăng nhập → lưu prediction_history và trả history_id.
+- Ngoại lệ:
+  - Không có điểm hợp lệ → trả error.
+  - Lỗi xử lý → trả error.
+- Hậu điều kiện:
+  - Nếu logged-in: thêm 1 record prediction_history.
+- Route: POST /predict
+- Dữ liệu: prediction_history
+
+UC-07: Dự đoán theo MSSV (lấy điểm từ DB)
+- Actor chính: Guest/Teacher/Admin (theo code hiện tại không bắt buộc login)
+- Mục tiêu: Dự đoán cho 1 MSSV dựa trên dữ liệu sinhvien_scores + điểm bổ sung.
+- Tiền điều kiện: MSSV tồn tại trong sinhvien_scores.
+- Luồng chính:
+  1) Client gửi POST /api/predict_student {mssv, additional_scores}.
+  2) Server query sinhvien_scores → lấy scores.
+  3) Merge với additional_scores (ưu tiên điểm bổ sung).
+  4) Chạy dự đoán XGBoost + toeic comparison + suggestions.
+  5) Lưu prediction_history với mssv = MSSV được dự đoán.
+- Ngoại lệ:
+  - Thiếu MSSV → 400.
+  - Không tìm thấy sinh viên → 404.
+  - Không có điểm hợp lệ → 400.
+- Hậu điều kiện: Có record prediction_history cho MSSV.
+- Route: POST /api/predict_student
+- Dữ liệu: sinhvien_scores, prediction_history
+
+UC-08: Dự đoán batch bằng file upload
+- Actor chính: Guest/Teacher/Admin
+- Mục tiêu: Upload CSV/XLS/XLSX, dự đoán cho từng dòng.
+- Tiền điều kiện: File đúng định dạng; có đủ cột môn.
+- Luồng chính:
+  1) Client gửi POST /batch_predict (multipart/form-data: file).
+  2) Server đọc file bằng pandas.
+  3) Validate đủ các cột môn theo predictor.subject_columns.
+  4) For mỗi dòng: parse input_scores, chạy predict, tính risk_pct + reason_breakdown.
+  5) Nếu có session → lưu prediction_history (best-effort).
+  6) Server tạo batch_id, lưu payload JSON vào uploads/batch_results/<batch_id>.json.
+  7) Trả JSON {success, batch_id, results...}
+- Ngoại lệ:
+  - Thiếu file/định dạng sai → error.
+  - File thiếu cột → error.
+- Hậu điều kiện: batch_results JSON được lưu (nếu lưu được).
+- Route: POST /batch_predict
+- Dữ liệu: uploads/batch_results, prediction_history (tuỳ đăng nhập)
+
+UC-09: Xem dashboard batch theo batch_id
+- Actor chính: Guest/Teacher/Admin
+- Mục tiêu: Xem tổng hợp kết quả batch đã chạy.
+- Tiền điều kiện: batch_id tồn tại trong uploads/batch_results.
+- Luồng chính:
+  1) Truy cập GET /batch_dashboard/<batch_id>.
+  2) Server đọc payload JSON, sort theo risk_pct, phân trang 5 SV/trang.
+  3) Tổng hợp counts (high/medium/low/error) và reasons_total.
+  4) Render batch_dashboard.html.
+- Ngoại lệ:
+  - batch_id không tồn tại → 404.
+- Route: GET /batch_dashboard/<batch_id>
+
+UC-10: Xem chi tiết 1 sinh viên trong batch
+- Actor chính: Guest/Teacher/Admin
+- Mục tiêu: Xem chi tiết record dự đoán của 1 SV trong batch.
+- Tiền điều kiện: batch_id tồn tại; student_id tồn tại trong payload.
+- Luồng chính:
+  1) Truy cập GET /batch_dashboard/<batch_id>/detail/<student_id>.
+  2) Server tìm record tương ứng, tạo gợi ý (hints) dựa trên reason_breakdown.
+  3) Render batch_detail.html.
+- Ngoại lệ: không tìm thấy → 404.
+
+UC-11: Tải CSV kết quả batch
+- Actor chính: Guest/Teacher/Admin
+- Mục tiêu: Export kết quả batch thành CSV.
+- Luồng chính:
+  1) GET /batch_dashboard/<batch_id>/download.
+  2) Server build CSV in-memory và send_file.
+- Ngoại lệ: batch_id không tồn tại → 404.
+
+UC-12: Lấy payload JSON batch (phục vụ export client)
+- Actor chính: Guest/Teacher/Admin
+- Mục tiêu: Client lấy full payload để xuất Excel/PDF.
+- Luồng chính: GET /batch_dashboard/<batch_id>/data → jsonify.
+
+UC-13: Tải file mẫu CSV dự đoán batch
+- Actor chính: Guest
+- Mục tiêu: Có file template đúng cột.
+- Luồng chính: GET /download_sample → trả file CSV mẫu.
+
+UC-14: Xem avatar người dùng
+- Actor chính: Guest
+- Mục tiêu: Hiển thị avatar.
+- Luồng chính:
+  1) GET /avatar/<username>.
+  2) Nếu có file trong uploads/avatars → trả file.
+  3) Nếu không có → redirect ui-avatars.com.
+
+UC-15: Lấy thông tin sinh viên theo MSSV (public)
+- Actor chính: Guest
+- Mục tiêu: Tra cứu nhanh thông tin SV + điểm hiện có.
+- Luồng chính: GET /api/student/<mssv> → trả JSON (personal_info + scores).
+- Ngoại lệ: không tìm thấy → 404.
+
+
+3.2 Student Use Cases
+
+UC-20: Xem Dashboard lịch sử dự đoán (SV)
+- Actor chính: Student
+- Mục tiêu: Xem tổng quan nguy cơ trễ + biểu đồ xu hướng + bảng lịch sử.
+- Tiền điều kiện: Đã login (session) và role=student.
+- Luồng chính:
+  1) Student truy cập GET /history.
+  2) Server kiểm tra session, role.
+  3) Render dashboard.html.
+  4) Trên client, dashboard fetch dữ liệu từ /api/student_dashboard.
+- Ngoại lệ: chưa login → redirect /login; role khác → redirect /.
+
+UC-21: Lấy dữ liệu Dashboard (SV)
+- Actor chính: Student
+- Mục tiêu: Trả dữ liệu cho chart + bảng.
+- Tiền điều kiện: Có session hoặc JWT identity.
+- Luồng chính:
+  1) Client gọi GET /api/student_dashboard.
+  2) Server lấy prediction_history theo mssv.
+  3) Trả notice (so sánh 2 lần gần nhất), trend (12 điểm), history (phân trang), recent/latest.
+- Ngoại lệ: không có auth → 401.
+- Route: GET /api/student_dashboard
+- Dữ liệu: prediction_history
+
+UC-22: Xem chi tiết 1 lần dự đoán
+- Actor chính: Student
+- Mục tiêu: Xem input_data, probabilities, toeic comparison và so sánh với lần trước.
+- Tiền điều kiện: Logged in; history_id tồn tại và thuộc về student.
+- Luồng chính:
+  1) GET /history/<history_id>.
+  2) Server query prediction_history theo id.
+  3) Check quyền: student chỉ xem record mssv==session['mssv'].
+  4) Parse JSON blobs, lấy record trước đó để tạo notice.
+  5) Render history_detail.html.
+- Ngoại lệ: không tồn tại → 404; không đúng quyền → 403.
+
+UC-23: Đổi mật khẩu
+- Actor chính: Student/Teacher/Admin
+- Mục tiêu: Đổi mật khẩu theo policy.
+- Tiền điều kiện: Đã login session.
+- Luồng chính:
+  1) GET /change_password → render form.
+  2) POST /change_password → verify old_password, validate policy, update DB.
+  3) Trả thông báo thành công (HTML hoặc JSON).
+- Ngoại lệ: thiếu field/confirm mismatch/policy fail/sai mật khẩu cũ → báo lỗi.
+
+UC-24: Upload avatar
+- Actor chính: Student/Teacher/Admin
+- Mục tiêu: Cập nhật ảnh đại diện.
+- Tiền điều kiện: Đã login (session hoặc JWT).
+- Luồng chính:
+  1) POST /api/avatar (multipart: avatar).
+  2) Server validate ext (png/jpg/jpeg/webp) + size <=2MB.
+  3) Save vào uploads/avatars, xoá avatar ext khác.
+  4) Trả avatar_url.
+
+UC-25: Logout
+- Actor chính: Student/Teacher/Admin
+- Mục tiêu: Kết thúc phiên làm việc.
+- Luồng chính:
+  1) GET /logout.
+  2) Server session.clear().
+  3) Redirect: student → /login; staff → /login_teacher.
+
+UC-26: Xem điểm của mình (JWT)
+- Actor chính: Student
+- Mục tiêu: Client/API lấy điểm SV hiện tại.
+- Tiền điều kiện: Có JWT token hợp lệ.
+- Luồng chính:
+  1) GET /scores với Authorization Bearer.
+  2) Server get_jwt_identity → MSSV.
+  3) Query sinhvien_scores theo MSSV, trả JSON các môn.
+- Ngoại lệ: không có JWT → 401; không tìm thấy → 404.
+
+
+3.3 Teacher Use Cases
+
+UC-30: Xem danh sách lớp được phân công
+- Actor chính: Teacher
+- Mục tiêu: Lấy danh sách lớp chủ nhiệm để chọn batch predict.
+- Tiền điều kiện: Teacher đã login; teacher_profiles.homeroom_classes đã cấu hình.
+- Luồng chính:
+  1) GET /api/classes.
+  2) Server list classes từ DB và filter theo homeroom_classes.
+- Ngoại lệ: chưa login/role khác → trả classes=[] (hoặc Forbidden tuỳ trường hợp).
+
+UC-31: Xem danh sách SV theo lớp
+- Actor chính: Teacher
+- Mục tiêu: Lấy MSSV + họ tên SV trong lớp.
+- Tiền điều kiện: Teacher login; lop thuộc lớp được phân công.
+- Luồng chính:
+  1) GET /api/class/<lop>/students.
+  2) Server check quyền teacher (lop ∈ allowed) rồi query sinhvien_scores.
+  3) Trả JSON {students:[...]}
+- Ngoại lệ: Forbidden → 403.
+
+UC-32: Dự đoán batch theo lớp/danh sách MSSV từ DB
+- Actor chính: Teacher
+- Mục tiêu: Dự đoán tập SV lớp chủ nhiệm.
+- Tiền điều kiện: Teacher có lớp chủ nhiệm; dữ liệu điểm tồn tại.
+- Luồng chính:
+  1) POST /batch_predict_students {lop} hoặc {mssv_list}.
+  2) Server kiểm tra quyền lớp; lọc mssv_list theo lớp allowed.
+  3) Với mỗi MSSV: lấy điểm từ DB, dự đoán, tính risk_pct/reason_breakdown.
+  4) Lưu prediction_history theo người thực hiện (session['mssv']) ở dạng “người lưu = giáo viên”.
+  5) Lưu payload batch_results và trả batch_id.
+- Ngoại lệ:
+  - Teacher chưa được phân công lớp → 403.
+  - Lop không thuộc quyền → 403.
+
+UC-33: Xem/Cập nhật hồ sơ giảng viên
+- Actor chính: Teacher (hoặc Admin)
+- Mục tiêu: Quản lý thông tin liên hệ.
+- Luồng chính:
+  1) GET /api/profile/teacher → trả profile.
+  2) POST /api/profile/teacher → update ho_dem/ten/email/phone (giữ homeroom_classes).
+- Ngoại lệ: role không hợp lệ → 403.
+
+UC-34: Xem thông tin user hiện tại
+- Actor chính: Teacher/Admin/Student
+- Mục tiêu: Client lấy username/role/fullname.
+- Luồng chính: GET /api/me (ưu tiên JWT optional, fallback session).
+- Ngoại lệ: chưa login → 401.
+
+UC-35: Lấy fullname của sinh viên
+- Actor chính: Student (chỉ của mình) hoặc Teacher/Admin (có thể query)
+- Luồng chính: GET /api/get_fullname/<mssv>.
+- Ngoại lệ: student query người khác → 403.
+
+
+3.4 Admin Use Cases
+
+UC-40: Vào trang quản trị
+- Actor chính: Admin
+- Mục tiêu: Vào khu vực admin.
+- Luồng chính: GET /admin → guard role admin → redirect /admin/scores.
+- Ngoại lệ: chưa login → redirect /login_teacher; role != admin → redirect /.
+
+UC-41: Quản lý users (tạo/sửa/xóa/reset/import)
+- Actor chính: Admin
+- Mục tiêu: Quản trị tài khoản student/teacher/admin.
+- Tiền điều kiện: Admin login.
+- Luồng chính (GET):
+  1) GET /admin/users với filter q, role, page.
+  2) Server query users theo phân trang.
+- Luồng chính (POST – create):
+  1) Admin nhập username/password/role.
+  2) Nếu student: yêu cầu chọn lớp; đảm bảo lớp tồn tại (classes).
+  3) Tạo user, đồng bộ sinhvien_scores hoặc teacher_profiles.
+- Luồng chính (POST – import_bulk):
+  1) Upload CSV.
+  2) Parse header linh hoạt; tạo user theo từng dòng.
+  3) Với student: đảm bảo lớp tồn tại (auto-create best effort).
+  4) Trả thống kê created/skipped/failed.
+- Luồng chính (POST – delete):
+  1) Xóa user (không cho xóa chính mình).
+  2) Nếu student: xóa sinhvien_scores.
+  3) Nếu teacher/admin: xóa teacher_profiles.
+- Luồng chính (POST – reset_pw_1): reset mật khẩu về '1' (không cho reset chính mình).
+- Route: /admin/users
+- Dữ liệu: users, sinhvien_scores, teacher_profiles, classes
+
+UC-42: Tải CSV mẫu import users
+- Actor chính: Admin
+- Luồng chính: GET /admin/users/sample_csv → tải sample_import_users.csv.
+
+UC-43: Sửa user (đồng bộ MSSV/role)
+- Actor chính: Admin
+- Mục tiêu: Đổi username/role/mật khẩu và đồng bộ bảng liên quan.
+- Luồng chính:
+  1) GET /admin/users/<id>/edit → load user.
+  2) POST → update user.
+  3) Nếu đổi role sang student: migrate MSSV trong sinhvien_scores.
+  4) Nếu đổi sang teacher/admin: migrate teacher_profiles username.
+- Ngoại lệ: user không tồn tại → redirect /admin/users.
+
+UC-44: Nhập/cập nhật điểm sinh viên (1 SV)
+- Actor chính: Admin
+- Mục tiêu: Nhập điểm vào sinhvien_scores theo whitelist subject_columns.
+- Tiền điều kiện: MSSV tồn tại trong users với role=student.
+- Luồng chính:
+  1) GET /admin/scores?mssv=... để tra cứu.
+  2) POST /admin/scores để update điểm + họ tên.
+  3) Server upsert theo whitelist môn học.
+- Ngoại lệ: MSSV không tồn tại/không phải student → báo lỗi.
+
+UC-45: Import điểm hàng loạt (CSV)
+- Actor chính: Admin
+- Mục tiêu: Import điểm cho nhiều SV, tự tạo user student nếu thiếu.
+- Luồng chính:
+  1) POST /admin/scores action=import_scores_bulk + upload CSV.
+  2) Parse header: MSSV/Ho_dem/Ten/Lop/Nganh + các cột môn.
+  3) Ensure class tồn tại (best effort create).
+  4) Ensure user student tồn tại (tạo nếu thiếu), rồi upsert sinhvien_scores.
+  5) Trả thống kê processed/created/updated/failed.
+
+UC-46: Tải CSV mẫu import điểm
+- Actor chính: Admin
+- Luồng chính: GET /admin/scores/sample_csv.
+
+UC-47: Phân công lớp chủ nhiệm cho giảng viên
+- Actor chính: Admin
+- Mục tiêu: Chọn teacher và gán danh sách lớp.
+- Luồng chính:
+  1) GET /admin/homeroom (có thể kèm ?username=...)
+  2) POST action=search → load teacher profile.
+  3) POST action=save/update → lưu homeroom_classes (JSON) vào teacher_profiles.
+- Ngoại lệ: username không tồn tại/role != teacher → báo lỗi.
+
+UC-48: Tạo lớp (classes table)
+- Actor chính: Admin
+- Mục tiêu: Thêm lớp mới để dùng khi tạo SV/import.
+- Luồng chính:
+  1) POST /api/classes {class_name}.
+  2) Server kiểm tra role=admin.
+  3) Tạo lớp và trả lại danh sách classes.
+- Ngoại lệ: role != admin → 403.
+
+
+4) CHỨC NĂNG ĐÃ LOẠI BỎ
+- GET /history_teacher: hiện abort(404).
+
+
+5) GỢI Ý KHI TRÌNH BÀY TRƯỚC HỘI ĐỒNG (NGẮN)
+- Nhấn mạnh phân quyền theo session role (student/teacher/admin).
+- Nhấn mạnh audit/trace: prediction_history lưu mỗi lần dự đoán (SV hoặc staff).
+- Với batch: batch_results lưu file JSON để mở lại dashboard theo batch_id.
+
+HẾT.

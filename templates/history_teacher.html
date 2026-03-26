@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ _('Lịch sử dự đoán (Giảng viên)') }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/history_teacher.css') }}">
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="app-sidebar" id="appSidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-title">{{ _('CHỨC NĂNG') }}</div>
+                <button class="sidebar-toggle" type="button" id="sidebarToggle" aria-label="{{ _('Thu gọn/Mở rộng menu') }}">
+                    <i class="fas fa-th"></i>
+                </button>
+            </div>
+            <a class="sidebar-link" href="/">
+                <i class="fas fa-home"></i>
+                <span class="sidebar-text">{{ _('Trang chủ') }}</span>
+            </a>
+        </aside>
+
+        <div class="app-main">
+            <nav class="navbar navbar-expand-lg navbar-light app-topbar">
+                <div class="container-fluid">
+                    <span class="navbar-brand"><i class="fas fa-graduation-cap me-2"></i>{{ _('Dự đoán tốt nghiệp') }}</span>
+                    <div class="ms-auto d-flex align-items-center gap-2">
+                        {% include '_lang_switch.html' %}
+                        <div id="userDropdown" class="dropdown">
+                            <a href="#" class="d-flex align-items-center text-decoration-none dropdown-toggle"
+                               id="dropdownMenuButton" data-bs-toggle="dropdown" aria-expanded="false">
+                                <img src="https://ui-avatars.com/api/?name=User" alt="avatar" width="32" height="32"
+                                     class="rounded-circle me-2" id="userAvatar">
+                                <span id="userFullName" class="fw-bold text-primary"></span>
+                            </a>
+                            <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="dropdownMenuButton">
+                                <li><a class="dropdown-item" href="/profile"><i class="fas fa-user me-2"></i>{{ _('Thông tin cá nhân') }}</a></li>
+                                <li><a class="dropdown-item" href="/change_password"><i class="fas fa-key me-2"></i>{{ _('Đổi mật khẩu') }}</a></li>
+                                <li><a class="dropdown-item text-danger" href="#" id="logoutMenu"><i class="fas fa-sign-out-alt me-2"></i>{{ _('Đăng xuất') }}</a></li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </nav>
+
+            <div class="app-content">
+                <div class="history-container">
+                    <h2>{{ _('Lịch sử dự đoán do bạn tạo') }}</h2>
+                    {% if history %}
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>{{ _('Thời gian') }}</th>
+                                <th>{{ _('MSSV dự đoán') }}</th>
+                                <th>{{ _('Họ tên sinh viên') }}</th>
+                                <th>{{ _('Kết quả phân tích') }}</th>
+                                <th>{{ _('Kết quả XGBoost') }}</th>
+                                <th>{{ _('Kết quả (giả định có TOEIC)') }}</th>
+                                <th>{{ _('Input') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in history %}
+                            <tr>
+                                <td class="timestamp">{{ item.timestamp }}</td>
+                                <td class="small">{{ item.predicted_mssv or '-' }}</td>
+                                <td class="small">{{ item.predicted_name or '-' }}</td>
+                                <td class="small">
+                                    {% if item.analysis_summary %}
+                                        <strong>{{ item.analysis_summary }}</strong>
+                                    {% else %}
+                                        {% if item.analysis_result is string %}
+                                            {{ item.analysis_result }}
+                                        {% elif item.analysis_result is mapping %}
+                                            <div><strong>{{ item.analysis_result.get('graduation_status','') }}</strong></div>
+                                            <div style="font-size:0.95em;color:#666">{{ item.analysis_result.get('graduation_type','') }}</div>
+                                        {% else %}
+                                            {{ item.analysis_result }}
+                                        {% endif %}
+                                    {% endif %}
+                                </td>
+                                <td class="small">
+                                    <ul style="list-style:none;padding-left:0;margin:0;">
+                                    {% for label, prob in item.prediction_result.items() %}
+                                        <li>{{ label }} {{ (prob|float * 100)|round(1) }}%</li>
+                                    {% endfor %}
+                                    </ul>
+                                </td>
+                                <td class="small">
+                                    {% if item.prediction_with_toeic %}
+                                    <ul style="list-style:none;padding-left:0;margin:0;">
+                                    {% for label, prob in item.prediction_with_toeic.items() %}
+                                        <li>{{ label }} {{ (prob|float * 100)|round(1) }}%</li>
+                                    {% endfor %}
+                                    </ul>
+                                    {% else %}
+                                        -
+                                    {% endif %}
+                                </td>
+                                <td class="muted">
+                                    <pre style="white-space:pre-wrap;max-height:140px;overflow:auto;margin:0;padding:0;">{{ item.input_data }}</pre>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    <div style="margin-top:12px; text-align:center;">
+                        {% if total_pages and total_pages > 1 %}
+                        <nav aria-label="Page navigation">
+                            <ul style="list-style:none;padding:0;display:inline-flex;gap:6px;margin:0;">
+                                {% if page > 1 %}
+                                <li><a href="?page={{ page - 1 }}" style="display:inline-block;padding:6px 10px;background:#eee;border-radius:6px;text-decoration:none;color:#333;">&laquo; {{ _('Trước') }}</a></li>
+                                {% else %}
+                                <li><span style="display:inline-block;padding:6px 10px;background:#f5f5f5;border-radius:6px;color:#aaa;">&laquo; {{ _('Trước') }}</span></li>
+                                {% endif %}
+
+                                {% set start_page = page - 2 if page - 2 > 1 else 1 %}
+                                {% set end_page = page + 2 if page + 2 < total_pages else total_pages %}
+                                {% if start_page > 1 %}
+                                    <li><a href="?page=1" style="display:inline-block;padding:6px 10px;background:#fff;border-radius:6px;text-decoration:none;color:#333;border:1px solid #ddd;">1</a></li>
+                                    {% if start_page > 2 %}
+                                        <li><span style="display:inline-block;padding:6px 10px;color:#666;">...</span></li>
+                                    {% endif %}
+                                {% endif %}
+
+                                {% for p in range(start_page, end_page + 1) %}
+                                    {% if p == page %}
+                                        <li><span style="display:inline-block;padding:6px 10px;background:#2b5aa6;color:#fff;border-radius:6px;">{{ p }}</span></li>
+                                    {% else %}
+                                        <li><a href="?page={{ p }}" style="display:inline-block;padding:6px 10px;background:#fff;border-radius:6px;text-decoration:none;color:#333;border:1px solid #ddd;">{{ p }}</a></li>
+                                    {% endif %}
+                                {% endfor %}
+
+                                {% if end_page < total_pages %}
+                                    {% if end_page < total_pages - 1 %}
+                                        <li><span style="display:inline-block;padding:6px 10px;color:#666;">...</span></li>
+                                    {% endif %}
+                                    <li><a href="?page={{ total_pages }}" style="display:inline-block;padding:6px 10px;background:#fff;border-radius:6px;text-decoration:none;color:#333;border:1px solid #ddd;">{{ total_pages }}</a></li>
+                                {% endif %}
+
+                                {% if page < total_pages %}
+                                <li><a href="?page={{ page + 1 }}" style="display:inline-block;padding:6px 10px;background:#eee;border-radius:6px;text-decoration:none;color:#333;">{{ _('Sau') }} &raquo;</a></li>
+                                {% else %}
+                                <li><span style="display:inline-block;padding:6px 10px;background:#f5f5f5;border-radius:6px;color:#aaa;">{{ _('Sau') }} &raquo;</span></li>
+                                {% endif %}
+                            </ul>
+                        </nav>
+                        {% endif %}
+                    </div>
+                    {% else %}
+                    <p>{{ _('Chưa có bản ghi nào bạn tạo.') }}</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/js/all.min.js"></script>
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const token = localStorage.getItem('access_token');
+        const mssv = localStorage.getItem('mssv');
+        let fullname = localStorage.getItem('fullname');
+        const roleLower = (localStorage.getItem('role') || '').toString().toLowerCase();
+
+        // Sidebar UX: remember collapsed state
+        (function () {
+            const key = 'sidebar_collapsed';
+            try {
+                if (localStorage.getItem(key) === '1') document.body.classList.add('sidebar-collapsed');
+            } catch (e) {
+                // ignore
+            }
+        })();
+
+        if (!token || !mssv) {
+            window.location.href = (roleLower === 'teacher' || roleLower === 'admin') ? '/login_teacher' : '/login';
+            return;
+        }
+
+        let nameText = fullname ? fullname : mssv;
+        const userFullNameEl = document.getElementById('userFullName');
+        const userAvatarEl = document.getElementById('userAvatar');
+        function _getAvatarV() {
+            try { return localStorage.getItem('avatar_v') || ''; } catch (e) { return ''; }
+        }
+        function _avatarUrl(username, displayName) {
+            const v = _getAvatarV();
+            const qs = new URLSearchParams();
+            if (displayName) qs.set('name', displayName);
+            if (v) qs.set('v', v);
+            return `/avatar/${encodeURIComponent(username || '')}?${qs.toString()}`;
+        }
+        function applyName(nextName) {
+            nameText = nextName ? nextName : mssv;
+            if (userFullNameEl) userFullNameEl.textContent = nameText;
+            if (userAvatarEl) userAvatarEl.src = _avatarUrl(mssv, nameText);
+        }
+
+        applyName(fullname);
+
+        if (!fullname) {
+            fetch('/api/me')
+                .then(res => res.json())
+                .then(data => {
+                    if (data && data.ok === true && data.fullname) {
+                        fullname = data.fullname;
+                        try { localStorage.setItem('fullname', fullname); } catch (e) { /* ignore */ }
+                        applyName(fullname);
+                    }
+                })
+                .catch(function () { /* ignore */ });
+        }
+
+        const toggleBtn = document.getElementById('sidebarToggle');
+        if (toggleBtn) {
+            toggleBtn.addEventListener('click', function () {
+                document.body.classList.toggle('sidebar-collapsed');
+                try {
+                    localStorage.setItem('sidebar_collapsed', document.body.classList.contains('sidebar-collapsed') ? '1' : '0');
+                } catch (e) {
+                    // ignore
+                }
+            });
+        }
+
+        // Sidebar UX: auto-highlight active link based on URL
+        (function () {
+            try {
+                const path = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
+                const links = Array.from(document.querySelectorAll('.app-sidebar a.sidebar-link[href]'));
+                for (const a of links) {
+                    const href = a.getAttribute('href');
+                    if (!href || href === '#') continue;
+                    const p = new URL(href, window.location.origin).pathname.replace(/\/+$/, '') || '/';
+                    if (p === path) {
+                        links.forEach(x => x.classList.remove('active'));
+                        a.classList.add('active');
+                        break;
+                    }
+                }
+            } catch (e) {
+                // ignore
+            }
+        })();
+
+        const logoutMenu = document.getElementById('logoutMenu');
+        if (logoutMenu) {
+            logoutMenu.addEventListener('click', function(e) {
+                e.preventDefault();
+                localStorage.removeItem('access_token');
+                localStorage.removeItem('mssv');
+                localStorage.removeItem('fullname');
+                localStorage.removeItem('role');
+                window.location.href = '/logout';
+            });
+        }
+    });
+    </script>
+</body>
+</html>

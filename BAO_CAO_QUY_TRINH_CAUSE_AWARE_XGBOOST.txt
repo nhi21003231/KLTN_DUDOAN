@@ -1,0 +1,288 @@
+BÁO CÁO KỸ THUẬT (DẠNG BÀI BÁO)
+
+Tiêu đề: Hệ thống cảnh báo sớm nguy cơ trễ tốt nghiệp dựa trên XGBoost và gán nhãn “nhận thức nguyên nhân” (cause-aware)
+Dự án: XGBoot_5_11012026_chaykitangdan_21012026
+Ngày: 2026-03-05
+
+======================================================================
+TÓM TẮT
+----------------------------------------------------------------------
+Tài liệu này mô tả chi tiết quy trình xử lý của hệ thống dự đoán kết quả/tiến độ tốt nghiệp và cảnh báo sớm nguy cơ trễ tốt nghiệp. Quy trình được trình bày theo sơ đồ 7 bước: (1) Thu thập dữ liệu, (2) Tiền xử lý và xây dựng đặc trưng, (3) Gán nhãn nhận thức nguyên nhân (cause-aware labeling), (4) Huấn luyện & thẩm định mô hình, (5) Dự đoán kết quả, (6) Giải thích toàn cục/cục bộ, và (7) Hỗ trợ ra quyết định/can thiệp học vụ.
+
+Hệ thống hiện thực hoá bằng Flask (web), MySQL (lưu điểm & lịch sử), và XGBoost (phân loại đa lớp). Điểm đầu vào được chuẩn hoá theo các ràng buộc (TOEIC ∈ {0,1}, KLTN theo tập giá trị hợp lệ, các môn khác theo lưới điểm). Dự án sử dụng chiến lược “multi-model theo split”: huấn luyện nhiều mô hình (mỗi mô hình tương ứng một file trong splits/), sau đó suy luận bằng cách chọn mô hình phù hợp hoặc ensemble xác suất.
+
+Quan trọng: thuật ngữ “cause-aware” trong dự án này được hiểu theo nghĩa thực dụng phục vụ cảnh báo/giải thích (gom nhóm xác suất nhãn thành các nguyên nhân dễ hiểu như TOEIC/môn bắt buộc/GPA thấp), không phải suy luận nhân quả (causal inference) theo nghĩa thống kê nhân quả.
+
+======================================================================
+1. GIỚI THIỆU
+----------------------------------------------------------------------
+Bài toán: Dựa trên điểm các môn và điều kiện liên quan (ví dụ TOEIC), hệ thống dự đoán trạng thái/loại tốt nghiệp và ước lượng “nguy cơ trễ tốt nghiệp”. Mục tiêu là tạo đầu ra dễ dùng cho cán bộ học vụ/giáo viên chủ nhiệm: danh sách sinh viên cần can thiệp sớm, lý do chính, và gợi ý hành động.
+
+Thách thức:
+- Dữ liệu điểm thường không đầy đủ (môn chưa học, chưa cập nhật).
+- Nhãn dự đoán đa lớp và có các nhãn tiêu cực (trễ do TOEIC/môn học, đình chỉ...).
+- Cần giải thích kết quả theo cách trực quan cho người dùng không chuyên ML.
+
+======================================================================
+2. TỔNG QUAN KIẾN TRÚC HỆ THỐNG
+----------------------------------------------------------------------
+Hệ thống gồm 3 lớp chính:
+(1) Lớp dữ liệu
+- splits/: dữ liệu train dạng CSV, mỗi file đại diện một “split” (ví dụ ki1..ki10).
+- MySQL: lưu users, sinhvien_scores (điểm), prediction_history (lịch sử dự đoán).
+- uploads/batch_results/: lưu kết quả dự đoán hàng loạt (JSON) để render dashboard theo batch_id.
+
+(2) Lớp mô hình
+- predictor.py:
+  + XGBoostGraduationFramework: train/predict/validate cho một mô hình.
+  + XGBoostMultiModelPredictor: giữ nhiều mô hình, chọn mô hình phù hợp hoặc ensemble.
+
+(3) Lớp ứng dụng web
+- app.py:
+  + Khởi tạo predictor: load bundle nếu có, nếu không có thì train từ splits/.
+  + Các route dự đoán: /predict (đơn), /batch_predict (file), /batch_predict_students (theo lớp/MSSV từ DB).
+  + Các route dashboard batch: /batch_dashboard/<batch_id>, /detail, /download.
+  + Lưu lịch sử dự đoán vào MySQL để theo dõi theo thời gian.
+
+======================================================================
+3. QUY TRÌNH THEO SƠ ĐỒ (ĐỐI CHIẾU VỚI CODE)
+----------------------------------------------------------------------
+Sơ đồ gốc: Collect data → Preprocessing & Feature Construction → Cause-Aware Labeling → Model Training & Validation → Outcome Prediction → Global & Local Explainability → Academic Decision Support & Intervention.
+
+---------------------------------------------------------------------
+3.1. Collect data (Thu thập dữ liệu)
+---------------------------------------------------------------------
+Hệ thống có 2 nhóm dữ liệu: train (offline) và dự đoán (online).
+
+A) Dữ liệu train
+- Nguồn: thư mục splits/ gồm nhiều file CSV.
+- Mỗi CSV có:
+  + Cột nhãn (target): Loai_tot_nghiep.
+  + Các cột điểm môn học (features).
+
+B) Dữ liệu dự đoán (online)
+- Dự đoán đơn: người dùng nhập điểm các môn (JSON) gọi /predict.
+- Dự đoán hàng loạt từ file: người dùng upload CSV/XLSX gọi /batch_predict.
+- Dự đoán theo lớp/MSSV từ DB: gọi /batch_predict_students (lấy điểm từ bảng sinhvien_scores).
+
+Kết quả batch (danh sách sinh viên + xác suất + risk + reason) được lưu ra file JSON trong uploads/batch_results/ để có thể mở lại dashboard theo batch_id.
+
+---------------------------------------------------------------------
+3.2. Preprocessing & Feature Construction (Tiền xử lý & xây dựng đặc trưng)
+---------------------------------------------------------------------
+Mục tiêu bước này là:
+- Chọn đúng tập feature (cột môn) phù hợp với mô hình.
+- Chuẩn hoá cách biểu diễn điểm (float) và TOEIC (0/1).
+- Kiểm tra ràng buộc hợp lệ nhằm giảm nhiễu dữ liệu.
+
+A) Chọn feature khi train
+- predictor.py đọc CSV và loại bỏ các cột không phải feature:
+  exclude_cols = ['Xếp loại', 'Trạng thái', 'Loai_tot_nghiep', 'nhan']
+- Các cột còn lại được xem là subject_columns (feature list).
+
+B) Chuẩn hoá điểm khi dự đoán
+- TOEIC:
+  + Map các biểu diễn text/số (đạt/không đạt/pass/fail/true/false/1/0) về 1 hoặc 0.
+- Các môn thường:
+  + Ép kiểu float.
+  + Kiểm tra hợp lệ bằng validate_score().
+
+C) Ràng buộc hợp lệ (Input validation)
+- TOEIC chỉ nhận {0,1}.
+- KLTN chỉ nhận trong tập: [1.5, 2.0, 2.5, 3.0, 3.5, 3.8, 4.0].
+- Các môn khác nằm trong lưới điểm score_ranges: [0, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 3.8, 4.0].
+
+D) Xử lý thiếu dữ liệu
+- Khi predict(), hệ thống tạo vector đầu vào theo subject_columns.
+- Môn không có trong input_scores sẽ điền 0.
+- Lưu ý thực nghiệm: cơ chế này giúp mô hình chạy được khi thiếu môn, nhưng có thể tạo thiên lệch nếu “0” không phản ánh đúng “chưa học/chưa có điểm”.
+
+---------------------------------------------------------------------
+3.3. Cause-Aware Labeling (Gán nhãn “nhận thức nguyên nhân”)
+---------------------------------------------------------------------
+Trong dự án, gán nhãn diễn ra ở 2 tầng:
+
+A) Nhãn học máy (supervised label)
+- Nhãn gốc: Loai_tot_nghiep.
+- Đây là nhãn mà XGBoost học để phân loại.
+
+B) Nhãn/nhóm nguyên nhân phục vụ cảnh báo (post-labeling)
+Sau khi mô hình trả về phân phối xác suất theo nhãn, hệ thống gom xác suất về 3 nhóm “nguyên nhân” để hiển thị dashboard:
+- Thiếu môn bắt buộc
+- Chưa đạt TOEIC
+- GPA thấp
+
+Nguyên tắc gom nhóm:
+- Nếu label chứa “toeic” → cộng vào nhóm TOEIC.
+- Nếu label chứa “môn học/mon hoc” hoặc thuộc nhóm “trễ tốt nghiệp” không rõ nguyên nhân → cộng vào nhóm thiếu môn.
+- Nếu label chứa “đình chỉ/dinh chi” → quy về GPA thấp.
+
+Kết quả gom nhóm được chuẩn hoá ra % (0..100) để dễ hiển thị progress bar/pie chart.
+
+Ghi chú học thuật:
+- Đây là heuristic dựa trên chuỗi ký tự của nhãn, không phải mô hình nhân quả.
+- Vì vậy, “nguyên nhân” trong UI nên hiểu là “nhóm rủi ro có khả năng liên quan” (proxy), không phải kết luận nguyên nhân chắc chắn.
+
+---------------------------------------------------------------------
+3.4. Model Training & Validation (Huấn luyện và thẩm định)
+---------------------------------------------------------------------
+Hệ thống huấn luyện theo chiến lược multi-model (theo split):
+- Mỗi file CSV trong splits/ → train 1 mô hình XGBoost.
+- Mỗi mô hình có:
+  + xgb_model (XGBClassifier)
+  + label_encoder (mã hoá nhãn)
+  + subject_columns (danh sách feature dùng trong split đó)
+
+Quy trình train một split:
+1) Đọc dữ liệu và xác định subject_columns.
+2) Tách train/test (80/20).
+3) Fit XGBClassifier (n_estimators=100, eval_metric='mlogloss').
+4) Tính accuracy trên test set và log ra.
+
+Lưu kết quả train:
+- metrics_library.json và metrics_library.csv: lưu accuracy theo từng split.
+- xgb_splits_bundle.pkl: bundle chứa toàn bộ mô hình (mỗi split) để load nhanh khi chạy web.
+
+Khi chạy web:
+- Ưu tiên load bundle. Nếu không có bundle (hoặc lỗi load), hệ thống tự train từ splits/.
+
+---------------------------------------------------------------------
+3.5. Outcome Prediction (Dự đoán kết quả)
+---------------------------------------------------------------------
+Đầu vào: input_scores là dictionary {tên_môn: điểm} sau khi chuẩn hoá.
+Đầu ra chính:
+- graduation_status: nhãn dự đoán (string) từ mô hình.
+- xgb_probabilities: phân phối xác suất {label: p}.
+
+Cách suy luận khi có nhiều mô hình (multi-model predictor):
+- Nếu input cung cấp đủ môn cho nhiều split (fully matching) → chạy tất cả các mô hình “khớp đủ môn” và lấy trung bình xác suất (ensemble mean).
+- Nếu input thiếu môn → chọn 1 mô hình có overlap lớn nhất (và ưu tiên mô hình có nhiều feature hơn nếu overlap bằng nhau).
+
+Các đường đi dự đoán (routing):
+- /predict: dự đoán cho 1 người dùng nhập điểm.
+- /batch_predict: dự đoán hàng loạt từ file upload.
+- /batch_predict_students: dự đoán theo danh sách MSSV hoặc lớp (lấy điểm từ DB).
+
+---------------------------------------------------------------------
+3.6. Global & Local Explainability (Giải thích toàn cục & cục bộ)
+---------------------------------------------------------------------
+Hệ thống cung cấp 4 loại “giải thích” thực dụng:
+
+(1) Xác suất theo nhãn (local)
+- Với mỗi lần dự đoán, hiển thị các nhãn và xác suất.
+- Dùng trực tiếp output predict_proba.
+
+(2) Nguy cơ trễ tốt nghiệp (local, dạng chỉ số)
+- Định nghĩa risk như tổng xác suất các nhãn tiêu cực.
+- Công thức (mô tả):
+  risk(x) = Σ_{y ∈ Y_negative} P(y | x)
+  risk_pct = round(100 * risk(x), 1)
+- Mục tiêu: chuyển bài toán đa lớp về một chỉ số cảnh báo 0..100% dễ triage.
+
+(3) Gom nguyên nhân (local & global)
+- Local: reason_breakdown (%) cho từng sinh viên.
+- Global (batch): đếm xem trong nhóm nguy cơ cao, nguyên nhân nào là “lớn nhất” cho mỗi sinh viên (argmax theo 3 nhóm) và cộng dồn thành biểu đồ.
+
+(4) Kịch bản giả định TOEIC (counterfactual đơn giản)
+- Tính phân phối xác suất khi “giả định TOEIC đạt” (TOEIC=1) so với khi không có TOEIC.
+- Mục tiêu: giúp người dùng thấy tác động của TOEIC lên kết quả.
+
+(5) Gợi ý cải thiện (counterfactual theo lưới điểm)
+- Hệ thống thử tăng điểm theo các bước hợp lệ (dựa trên lưới điểm) để tìm hành động ít “chi phí bước” mà giúp đạt nhãn mục tiêu tốt hơn.
+- Đây là heuristic tối ưu đơn giản dựa trên việc gọi lại mô hình nhiều lần với điểm tăng.
+
+Giới hạn giải thích:
+- Chưa có SHAP/feature importance “chuẩn” để giải thích đóng góp từng môn.
+- Các “nguyên nhân” là heuristic dựa trên nhãn dự đoán.
+
+---------------------------------------------------------------------
+3.7. Academic Decision Support & Intervention (Hỗ trợ ra quyết định & can thiệp)
+---------------------------------------------------------------------
+A) Dashboard hàng loạt (batch)
+- Hệ thống lưu kết quả batch (JSON) và render lại theo batch_id.
+- Tại dashboard:
+  + Sắp xếp sinh viên theo risk_pct giảm dần.
+  + Phân trang cố định 5 sinh viên/trang.
+  + Hiển thị tổng quan (Cảnh báo cao / Nguy cơ / An toàn / Lỗi).
+  + Tổng hợp nguyên nhân phổ biến trong nhóm nguy cơ cao.
+
+B) Trang chi tiết (batch detail)
+- Hiển thị reason_breakdown theo progress bar.
+- Tạo “hints” can thiệp dựa trên ngưỡng % (ví dụ ≥10% thì gợi ý TOEIC / hoàn thành môn / cải thiện GPA).
+
+C) Lưu lịch sử dự đoán (history)
+- Với dự đoán đơn và một phần dự đoán batch, hệ thống lưu bản ghi vào prediction_history.
+- Dùng để:
+  + Xem lại kết quả theo thời gian.
+  + So sánh “nguy cơ trễ tốt nghiệp” giữa lần mới và lần trước để tạo thông báo cảnh báo.
+
+======================================================================
+4. ĐỐI CHIẾU “MỖI KHỐI TRONG SƠ ĐỒ” ↔ “THÀNH PHẦN TRONG CODE”
+----------------------------------------------------------------------
+(1) Collect data
+- Train: splits/ (ki1..ki10), dùng trong train_and_save_xgboost_splits.
+- Predict: /predict, /batch_predict, /batch_predict_students.
+
+(2) Preprocessing & Feature Construction
+- predictor.py: load_data() tạo subject_columns; validate_score() chuẩn hoá hợp lệ.
+- app.py: parse TOEIC, ép float, lọc môn hợp lệ.
+
+(3) Cause-Aware Labeling
+- Nhãn gốc: Loai_tot_nghiep (train).
+- Gom nguyên nhân: _reason_breakdown_from_probs() (runtime).
+
+(4) Model Training & Validation
+- train_xgboost() (train split) + lưu metrics_library.* + bundle.
+- app.py: load_xgboost_splits_models() hoặc train_and_save_xgboost_splits().
+
+(5) Outcome Prediction
+- XGBoostMultiModelPredictor.predict(): ensemble hoặc pick-best-model.
+- app.py: _xgb_predict_for_response() (chuẩn hoá output JSON-safe).
+
+(6) Global & Local Explainability
+- Local: xgb_probabilities, risk_pct, reason_breakdown, toeic_comparison, future_attention_suggestions.
+- Global: batch_dashboard tổng hợp counts + reasons_total.
+
+(7) Academic Decision Support & Intervention
+- batch_dashboard.html: triage danh sách cần can thiệp.
+- batch_detail.html: lý do + gợi ý can thiệp.
+- history_detail.html: xem lại xác suất, kịch bản TOEIC, và notice so sánh theo thời gian.
+
+======================================================================
+5. HẠN CHẾ VÀ KHUYẾN NGHỊ (THEO GIỌNG VĂN BÀI BÁO)
+----------------------------------------------------------------------
+Hạn chế chính:
+1) Mã hoá “thiếu môn” bằng 0 có thể gây sai lệch (0 vừa có thể là “chưa học”, vừa có thể là “điểm 0”).
+2) Cause-aware hiện tại là heuristic dựa trên nhãn; nếu tên nhãn thay đổi, logic gom nguyên nhân có thể bị lệch.
+3) Chưa có kiểm chuẩn xác suất (probability calibration). Risk_pct dựa trên xác suất raw, có thể quá tự tin/thiếu tự tin.
+4) Gợi ý cải thiện là counterfactual heuristic; không đảm bảo khả thi trong thực tế học vụ (phụ thuộc điều kiện tiên quyết, lịch học, ...).
+
+Khuyến nghị:
+- Chuẩn hoá biểu diễn thiếu dữ liệu (NaN/None) thay vì 0; hoặc thêm feature “đã có điểm/đã học”.
+- Bổ sung SHAP cho giải thích cục bộ (top môn ảnh hưởng) nếu cần “explainability” đúng chuẩn.
+- Chuẩn hoá ontology nhãn và tách mapping label→reason thành một bảng cấu hình thay vì heuristic theo chuỗi.
+
+======================================================================
+PHỤ LỤC A — MẪU DÒNG CHẢY DỮ LIỆU (PSEUDOCODE)
+----------------------------------------------------------------------
+Input (điểm) → Chuẩn hoá → Dự đoán → Tính risk/reason → Lưu/Hiển thị
+
+1) parse_input_scores(raw)
+   scores = {}
+   for subject in subject_columns:
+      v = raw[subject]
+      if subject == TOEIC: scores[TOEIC] = map_to_0_1(v)
+      else: scores[subject] = validate_to_grid(float(v))
+   return scores
+
+2) (pred, probs) = multi_model_predict(scores)
+
+3) risk = sum(probs[label] for label in negative_labels)
+   risk_pct = 100 * risk
+   risk_level = {Cao/Trung bình/Thấp} theo ngưỡng
+
+4) reason_breakdown = group_probs_to_reasons(probs)
+
+5) Render dashboard/detail; (optional) save_prediction_history(...)
+
+KẾT THÚC TÀI LIỆU

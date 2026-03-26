@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang }}">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{ _('Admin - Quản lý users') }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_users.css') }}">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="app-sidebar" id="appSidebar">
+        <div class="sidebar-header">
+            <div class="sidebar-title">{{ _('CHỨC NĂNG') }}</div>
+            <button class="sidebar-toggle" type="button" id="sidebarToggle" aria-label="{{ _('Thu gọn/Mở rộng menu') }}">
+                <i class="fas fa-th"></i>
+            </button>
+        </div>
+        <a class="sidebar-link" href="/">
+            <i class="fas fa-home"></i>
+            <span class="sidebar-text">{{ _('Trang chủ') }}</span>
+        </a>
+        <a class="sidebar-link" href="/admin/scores">
+            <i class="fas fa-pen-to-square"></i>
+            <span class="sidebar-text">{{ _('Nhập/Cập nhật điểm') }}</span>
+        </a>
+        <div class="sidebar-group">
+            <button class="sidebar-link sidebar-dropdown-toggle active" type="button" aria-expanded="true" aria-controls="usersSubmenu" data-open-prefix="/admin/users">
+                <i class="fas fa-users-gear"></i>
+                <span class="sidebar-text">{{ _('Quản lý users') }}</span>
+                <i class="fas fa-chevron-down sidebar-chevron" aria-hidden="true"></i>
+            </button>
+            <div class="sidebar-sub" id="usersSubmenu" aria-label="{{ _('Chức năng quản lý users') }}">
+                <a class="sidebar-sublink" href="/admin/users?view=create" data-users-view="create">
+                    <i class="fas fa-user-plus"></i>
+                    <span class="sidebar-text">{{ _('Thêm user') }}</span>
+                </a>
+                <a class="sidebar-sublink" href="/admin/users?view=list" data-users-view="list">
+                    <i class="fas fa-list"></i>
+                    <span class="sidebar-text">{{ _('Danh sách users') }}</span>
+                </a>
+            </div>
+        </div>
+        <div class="sidebar-group">
+            <button class="sidebar-link sidebar-dropdown-toggle" type="button" aria-expanded="false" aria-controls="homeroomSubmenu" data-open-prefix="/admin/homeroom">
+                <i class="fas fa-chalkboard-user"></i>
+                <span class="sidebar-text">{{ _('Lớp chủ nhiệm') }}</span>
+                <i class="fas fa-chevron-down sidebar-chevron" aria-hidden="true"></i>
+            </button>
+            <div class="sidebar-sub" id="homeroomSubmenu" aria-label="{{ _('Chức năng lớp chủ nhiệm') }}">
+                <a class="sidebar-sublink" href="/admin/homeroom/manage">
+                    <i class="fas fa-list"></i>
+                    <span class="sidebar-text">{{ _('Quản lý lớp chủ nhiệm') }}</span>
+                </a>
+                <a class="sidebar-sublink" href="/admin/homeroom">
+                    <i class="fas fa-pen-to-square"></i>
+                    <span class="sidebar-text">{{ _('Cập nhật lớp chủ nhiệm') }}</span>
+                </a>
+            </div>
+        </div>
+    </aside>
+
+    <div class="app-main">
+        <nav class="navbar navbar-expand-lg navbar-light app-topbar">
+            <div class="container-fluid">
+                <span class="navbar-brand"><i class="fas fa-shield-halved me-2"></i>{{ _('Trang Admin') }}</span>
+                <div class="ms-auto d-flex align-items-center gap-2">
+                    {% include '_lang_switch.html' %}
+                    <div class="dropdown">
+                        <a href="#" class="d-flex align-items-center text-decoration-none dropdown-toggle"
+                           id="dropdownMenuButton" data-bs-toggle="dropdown" aria-expanded="false">
+                           <img src="https://ui-avatars.com/api/?name={{ admin|default('Admin')|urlencode }}" alt="avatar" width="32" height="32"
+                               class="rounded-circle me-2" id="userAvatar">
+                           <span class="fw-bold text-primary" id="userFullName">{{ admin }}</span>
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="dropdownMenuButton">
+                            <li><a class="dropdown-item" href="/profile"><i class="fas fa-user me-2"></i>{{ _('Thông tin cá nhân') }}</a></li>
+                            <li><a class="dropdown-item" href="/change_password"><i class="fas fa-key me-2"></i>{{ _('Đổi mật khẩu') }}</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item text-danger" href="/logout"><i class="fas fa-sign-out-alt me-2"></i>{{ _('Đăng xuất') }}</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <div class="app-content">
+            <div class="container container-narrow">
+    <div class="mb-3">
+        <div class="h4 mb-0">{{ _('Quản lý users') }}</div>
+        <!-- <div class="muted">Thêm / sửa / xóa tài khoản trong bảng <strong>users</strong>. Nếu role = <strong>student</strong> thì sẽ tự tạo dòng trong <strong>sinhvien_scores</strong> (MSSV + họ tên).</div> -->
+    </div>
+
+    {% if msg or error %}
+        <div
+            id="pageAlerts"
+            data-msg='{% if msg %}{{ msg|tojson }}{% else %}null{% endif %}'
+            data-error='{% if error %}{{ error|tojson }}{% else %}null{% endif %}'
+            hidden
+        ></div>
+        <script>
+            window.addEventListener('DOMContentLoaded', function () {
+                const el = document.getElementById('pageAlerts');
+                if (!el) return;
+
+                try {
+                    const msg = JSON.parse(el.dataset.msg || 'null');
+                    if (msg) window.alert(msg);
+                } catch (e) {
+                    // ignore
+                }
+
+                try {
+                    const err = JSON.parse(el.dataset.error || 'null');
+                    if (err) window.alert(err);
+                } catch (e) {
+                    // ignore
+                }
+            });
+        </script>
+    {% endif %}
+
+    <div class="card mb-3" id="create-user">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <strong>{{ _('Thêm user') }}</strong>
+            <form method="post" enctype="multipart/form-data" class="m-0" id="bulkImportUsersForm">
+                <input type="hidden" name="action" value="import_bulk">
+                <input class="d-none" type="file" name="users_file" id="bulkImportUsersFile" accept=".csv,text/csv">
+                <a class="btn btn-outline-secondary btn-sm me-1" href="/admin/users/sample_csv" title="{{ _('Tải file mẫu CSV') }}">
+                    <i class="fas fa-download me-1"></i>{{ _('Tải file mẫu CSV') }}
+                </a>
+                <button class="btn btn-outline-primary btn-sm" type="button" id="bulkImportUsersBtn" title="{{ _('Chọn file CSV') }}">
+                    <i class="fas fa-file-import me-1"></i>{{ _('Import hàng loạt users') }}
+                </button>
+            </form>
+        </div>
+        <div class="card-body">
+            <form method="post" class="row g-2">
+                <input type="hidden" name="action" value="create">
+                <div class="col-md-3">
+                    <label class="form-label">{{ _('Tài khoản') }}</label>
+                    <input class="form-control" name="username" placeholder="{{ _('VD: Admin/gv001/21001234') }}" required>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">{{ _('Mật khẩu') }}</label>
+                    <div class="pw-field">
+                        <input class="form-control" id="create_user_password" name="password" type="password" placeholder="{{ _('Nhập mật khẩu') }}" required>
+                        <button class="pw-toggle js-toggle-password" type="button" data-target="#create_user_password" aria-label="{{ _('Hiện/ẩn mật khẩu') }}">
+                            <i class="fa-solid fa-eye-slash"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="role_create">{{ _('Role') }}</label>
+                    <select class="form-select" name="role" id="role_create">
+                        <option value="student" selected>{{ _('Sinh viên') }} (student)</option>
+                        <option value="teacher">{{ _('Giảng viên') }} (teacher)</option>
+                        <option value="admin">Admin</option>
+                    </select>
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <button class="btn btn-success w-100" type="submit"><i class="fas fa-user-plus me-1"></i>{{ _('Tạo user') }}</button>
+                </div>
+
+                <div class="col-md-6 create-student-only">
+                    <label class="form-label">{{ _('Họ đệm') }} </label>
+                    <input class="form-control" name="student_ho_dem" placeholder="{{ _('VD: Nguyễn Văn') }}">
+                </div>
+                <div class="col-md-6 create-student-only">
+                    <label class="form-label">{{ _('Tên') }}</label>
+                    <input class="form-control" name="student_ten" placeholder="{{ _('VD: An') }}">
+                </div>
+
+                <div class="col-md-6 create-teacher-admin-only">
+                    <label class="form-label">{{ _('Họ đệm') }} </label>
+                    <input class="form-control" name="staff_ho_dem" placeholder="{{ _('VD: Trần Văn') }}" data-staff-required="1">
+                </div>
+                <div class="col-md-6 create-teacher-admin-only">
+                    <label class="form-label">{{ _('Tên') }} </label>
+                    <input class="form-control" name="staff_ten" placeholder="{{ _('VD: A') }}" data-staff-required="1">
+                </div>
+                <div class="col-md-6 create-teacher-admin-only">
+                    <label class="form-label">{{ _('Email') }} </label>
+                    <input class="form-control" name="staff_email" type="email" placeholder="{{ _('VD: gv1@domain.com') }}">
+                </div>
+                <div class="col-md-6 create-teacher-admin-only">
+                    <label class="form-label">{{ _('SĐT') }} </label>
+                    <input class="form-control" name="staff_phone" placeholder="{{ _('VD: 0901234567') }}">
+                </div>
+
+                <div class="col-md-6 create-student-only">
+                    <label class="form-label" for="create_lop_select">{{ _('Lớp') }} </label>
+                    <div class="input-group">
+                        <select class="form-select" name="lop" id="create_lop_select" data-student-required="1" title="{{ _('Chọn lớp') }}">
+                            <option value="" selected>{{ _('-- Chọn lớp --') }}</option>
+                            {% for c in classes %}
+                                <option value="{{ c }}">{{ c }}</option>
+                            {% endfor %}
+                        </select>
+                        <button class="btn btn-outline-primary" type="button" id="create_class_btn" title="{{ _('Tạo lớp mới') }}">
+                            <i class="fas fa-plus"></i>
+                        </button>
+                    </div>
+                    <!-- <div class="form-text">Lớp phải được chọn từ danh sách có trong CSDL.</div> -->
+                </div>
+
+                <div class="col-md-12 create-teacher-only">
+                    <label class="form-label" for="create_homeroom_classes">{{ _('Chủ nhiệm lớp') }} </label>
+                    <div class="class-checkboxes" id="create_homeroom_classes" role="group" aria-label="{{ _('Chọn lớp chủ nhiệm') }}">
+                        {% for c in classes %}
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="homeroom_classes" id="homeroom_{{ loop.index }}" value="{{ c }}">
+                                <label class="form-check-label" for="homeroom_{{ loop.index }}">{{ c }}</label>
+                            </div>
+                        {% endfor %}
+                        {% if not classes %}
+                            <div class="text-muted">{{ _('Chưa có lớp trong CSDL.') }}</div>
+                        {% endif %}
+                    </div>
+                    <!-- <div class="form-text">Click để chọn nhiều lớp (không cần giữ Ctrl).</div> -->
+                </div>
+                <div class="col-md-6 create-student-only">
+                    <label class="form-label">{{ _('Ngành') }}</label>
+                    <input class="form-control" name="nganh" placeholder="{{ _('VD: Hệ thống thông tin') }}" value="{{ _('Hệ thống Thông tin') }}" readonly>
+                </div>
+
+                <!-- <div class="col-12">
+                    <div class="muted small">Gợi ý: tạo sinh viên thì nhập họ tên để hiển thị đẹp ở trang điểm/dự đoán.</div>
+                </div> -->
+            </form>
+        </div>
+    </div>
+
+    <div class="card" id="user-list">
+        <div class="card-header"><strong>{{ _('Danh sách users') }}</strong></div>
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <div class="muted">{{ _('Hiển thị') }} {{ users|length }} / {{ total_users }} users</div>
+                <div class="muted">{{ _('Trang') }} <strong>{{ page }}</strong> / {{ total_pages }}</div>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-end gap-2 mb-3">
+                <form method="get" class="row g-2 align-items-end m-0">
+                    <div class="col-auto">
+                        <label class="form-label mb-1" for="role_filter">{{ _('Lọc theo quyền') }}</label>
+                        <select class="form-select" id="role_filter" name="role">
+                            <option value="" {% if not role_filter %}selected{% endif %}>{{ _('Tất cả') }}</option>
+                            <option value="student" {% if role_filter == 'student' %}selected{% endif %}>student</option>
+                            <option value="teacher" {% if role_filter == 'teacher' %}selected{% endif %}>teacher</option>
+                            <option value="admin" {% if role_filter == 'admin' %}selected{% endif %}>admin</option>
+                        </select>
+                    </div>
+                    <div class="col-auto">
+                        <label class="form-label mb-1" for="page_keep">&nbsp;</label>
+                        <input type="hidden" name="page" id="page_keep" value="1">
+                        <button class="btn btn-outline-primary" type="submit">{{ _('Áp dụng') }}</button>
+                    </div>
+                </form>
+
+                <form method="get" class="ms-auto">
+                    <input type="hidden" name="page" value="1">
+                    {% if role_filter %}<input type="hidden" name="role" value="{{ role_filter }}">{% endif %}
+                    <div class="input-group input-group-sm">
+                        <input class="form-control" name="q" value="{{ q|default('') }}" placeholder="{{ _('Tìm tài khoản...') }}" autocomplete="off">
+                        <button class="btn btn-outline-secondary" type="submit" title="{{ _('Tìm kiếm') }}">
+                            <i class="fas fa-magnifying-glass"></i>
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>{{ _('Tài khoản') }}</th>
+                            <th>{{ _('Role') }}</th>
+                            <th class="text-end">{{ _('Thao tác') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for u in users %}
+                            <tr>
+                                <td>{{ u.id }}</td>
+                                <td><strong>{{ u.username }}</strong></td>
+                                <td>
+                                    {% set r = (u.role or '')|lower %}
+                                    {% if r == 'admin' %}
+                                        <span class="badge text-bg-danger badge-role">admin</span>
+                                    {% elif r == 'teacher' %}
+                                        <span class="badge text-bg-warning badge-role">teacher</span>
+                                    {% else %}
+                                        <span class="badge text-bg-primary badge-role">student</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end">
+                                    <form method="post" class="d-inline" onsubmit="return confirm({{ _('Reset mật khẩu user này về 1?')|tojson }});">
+                                        <input type="hidden" name="action" value="reset_pw_1">
+                                        <input type="hidden" name="user_id" value="{{ u.id }}">
+                                        <button class="btn btn-outline-secondary btn-sm" type="submit" title="{{ _('Reset mật khẩu về 1') }}">
+                                            <i class="fas fa-rotate-right me-1"></i>{{ _('Đặt lại mật khẩu') }}
+                                        </button>
+                                    </form>
+                                    <a class="btn btn-outline-primary btn-sm" href="/admin/users/{{ u.id }}/edit">
+                                        <i class="fas fa-pen me-1"></i>{{ _('Sửa') }}
+                                    </a>
+                                    <form method="post" class="d-inline" onsubmit="return confirm({{ _('Xóa user này?')|tojson }});">
+                                        <input type="hidden" name="action" value="delete">
+                                        <input type="hidden" name="user_id" value="{{ u.id }}">
+                                        <button class="btn btn-outline-danger btn-sm" type="submit">
+                                            <i class="fas fa-trash me-1"></i>{{ _('Xóa') }}
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                        {% if not users %}
+                            <tr><td colspan="4" class="text-center muted">{{ _('Chưa có user nào.') }}</td></tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% if total_pages > 1 %}
+                <nav aria-label="User pagination">
+                    {% set start_page = page - 2 %}
+                    {% set end_page = page + 2 %}
+                    {% if start_page < 1 %}{% set start_page = 1 %}{% endif %}
+                    {% if end_page > total_pages %}{% set end_page = total_pages %}{% endif %}
+
+                    <div class="d-flex justify-content-end gap-1 flex-wrap">
+                        <a class="btn btn-outline-secondary btn-sm {% if page <= 1 %}disabled{% endif %}" href="/admin/users?page={{ page - 1 }}{% if role_filter %}&role={{ role_filter }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}">&laquo;</a>
+
+                        {% if start_page > 1 %}
+                            <a class="btn btn-outline-secondary btn-sm" href="/admin/users?page=1{% if role_filter %}&role={{ role_filter }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}">1</a>
+                            {% if start_page > 2 %}
+                                <span class="btn btn-outline-secondary btn-sm disabled">…</span>
+                            {% endif %}
+                        {% endif %}
+
+                        {% for p in range(start_page, end_page + 1) %}
+                            <a class="btn btn-sm {% if p == page %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="/admin/users?page={{ p }}{% if role_filter %}&role={{ role_filter }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}">{{ p }}</a>
+                        {% endfor %}
+
+                        {% if end_page < total_pages %}
+                            {% if end_page < total_pages - 1 %}
+                                <span class="btn btn-outline-secondary btn-sm disabled">…</span>
+                            {% endif %}
+                            <a class="btn btn-outline-secondary btn-sm" href="/admin/users?page={{ total_pages }}{% if role_filter %}&role={{ role_filter }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}">{{ total_pages }}</a>
+                        {% endif %}
+
+                        <a class="btn btn-outline-secondary btn-sm {% if page >= total_pages %}disabled{% endif %}" href="/admin/users?page={{ page + 1 }}{% if role_filter %}&role={{ role_filter }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}">&raquo;</a>
+                    </div>
+                </nav>
+            {% endif %}
+        </div>
+    </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Student-only: Create class modal -->
+<div class="modal fade" id="createClassModal" tabindex="-1" aria-labelledby="createClassModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                    <h5 class="modal-title" id="createClassModalLabel">{{ _('Tạo lớp mới') }}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ _('Đóng') }}"></button>
+            </div>
+            <div class="modal-body">
+                    <label class="form-label" for="new_class_name">{{ _('Tên lớp') }}</label>
+                    <input class="form-control" id="new_class_name" placeholder="{{ _('VD: DHHTTT17A') }}">
+                <!-- <div class="form-text">Chỉ Admin tạo lớp; giảng viên không tạo lớp.</div> -->
+                <div class="alert alert-danger mt-3 d-none" id="create_class_error"></div>
+            </div>
+            <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ _('Hủy') }}</button>
+                    <button type="button" class="btn btn-primary" id="save_new_class_btn">{{ _('Lưu') }}</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const MSG_CREATE_CLASS_REQUIRED = {{ _('Vui lòng nhập tên lớp.')|tojson }};
+    const MSG_CREATE_CLASS_FAILED = {{ _('Không tạo được lớp.')|tojson }};
+
+    // Bulk import users (CSV)
+    const bulkForm = document.getElementById('bulkImportUsersForm');
+    const bulkBtn = document.getElementById('bulkImportUsersBtn');
+    const bulkFile = document.getElementById('bulkImportUsersFile');
+    if (bulkBtn && bulkFile && bulkForm) {
+        bulkBtn.addEventListener('click', function () {
+            bulkFile.click();
+        });
+        bulkFile.addEventListener('change', function () {
+            if (bulkFile.files && bulkFile.files.length > 0) {
+                bulkForm.submit();
+            }
+        });
+    }
+
+    const userFullNameEl = document.getElementById('userFullName');
+    const userAvatarEl = document.getElementById('userAvatar');
+    const username = (localStorage.getItem('mssv') || '').trim() || (userFullNameEl ? userFullNameEl.textContent.trim() : '');
+    let fullname = (localStorage.getItem('fullname') || '').trim();
+
+    function _getAvatarV() {
+        try { return localStorage.getItem('avatar_v') || ''; } catch (e) { return ''; }
+    }
+    function _avatarUrl(u, displayName) {
+        const v = _getAvatarV();
+        const qs = new URLSearchParams();
+        if (displayName) qs.set('name', displayName);
+        if (v) qs.set('v', v);
+        return `/avatar/${encodeURIComponent(u || '')}?${qs.toString()}`;
+    }
+    function applyName(nameText) {
+        const displayName = nameText ? nameText : (username || 'admin');
+        if (userFullNameEl) userFullNameEl.textContent = displayName;
+        if (userAvatarEl) userAvatarEl.src = _avatarUrl(username || displayName, displayName);
+    }
+
+    applyName(fullname);
+    if (!fullname && username) {
+        fetch('/api/me')
+            .then(res => res.json())
+            .then(data => {
+                if (data && data.ok === true && data.fullname) {
+                    fullname = String(data.fullname);
+                    try { localStorage.setItem('fullname', fullname); } catch (e) { /* ignore */ }
+                    applyName(fullname);
+                }
+            })
+            .catch(function () { /* ignore */ });
+    }
+
+    // Sidebar UX: remember collapsed state
+    (function () {
+        const key = 'sidebar_collapsed';
+        try {
+            if (localStorage.getItem(key) === '1') document.body.classList.add('sidebar-collapsed');
+        } catch (e) {
+            // ignore
+        }
+    })();
+
+    const toggleBtn = document.getElementById('sidebarToggle');
+    if (toggleBtn) {
+        toggleBtn.addEventListener('click', function () {
+            document.body.classList.toggle('sidebar-collapsed');
+            try {
+                localStorage.setItem('sidebar_collapsed', document.body.classList.contains('sidebar-collapsed') ? '1' : '0');
+            } catch (e) {
+                // ignore
+            }
+        });
+    }
+
+    // Sidebar UX: auto-highlight active link based on URL
+    (function () {
+        try {
+            const path = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
+            const links = Array.from(document.querySelectorAll('.app-sidebar a.sidebar-link[href]'));
+            for (const a of links) {
+                const href = a.getAttribute('href');
+                if (!href || href === '#') continue;
+                const p = new URL(href, window.location.origin).pathname.replace(/\/+$/, '') || '/';
+                if (p === path) {
+                    links.forEach(x => x.classList.remove('active'));
+                    a.classList.add('active');
+                    break;
+                }
+            }
+        } catch (e) {
+            // ignore
+        }
+    })();
+
+    // Sidebar dropdowns
+    (function () {
+        const groups = document.querySelectorAll('.app-sidebar .sidebar-group');
+        const path = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
+
+        groups.forEach(function (group) {
+            const toggle = group.querySelector('.sidebar-dropdown-toggle');
+            if (!toggle) return;
+
+            function setOpen(isOpen) {
+                group.classList.toggle('open', !!isOpen);
+                toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            }
+
+            const prefix = (toggle.getAttribute('data-open-prefix') || '').trim();
+            if (prefix && path.startsWith(prefix)) setOpen(true);
+
+            toggle.addEventListener('click', function () {
+                setOpen(!group.classList.contains('open'));
+            });
+        });
+    })();
+
+    // Users page: show only selected section (create/list)
+    (function () {
+        const createCard = document.getElementById('create-user');
+        const listCard = document.getElementById('user-list');
+        const subLinks = Array.from(document.querySelectorAll('.app-sidebar a.sidebar-sublink[data-users-view]'));
+
+        const usersGroup = document.querySelector('.app-sidebar .sidebar-group');
+
+        function setActive(view) {
+            const v = (view || '').toLowerCase();
+            const showCreate = (v === 'create');
+            const showList = (v === 'list');
+
+            if (createCard) createCard.hidden = !showCreate;
+            if (listCard) listCard.hidden = !showList;
+
+            subLinks.forEach(function (a) {
+                const av = (a.getAttribute('data-users-view') || '').toLowerCase();
+                a.classList.toggle('active', av === v);
+            });
+
+            // Ensure dropdown stays open when selecting a view
+            if (usersGroup) usersGroup.classList.add('open');
+        }
+
+        // Default: show list
+        let initialView = 'list';
+        try {
+            const params = new URLSearchParams(window.location.search || '');
+            const v = (params.get('view') || '').toLowerCase();
+            if (v === 'create' || v === 'list') initialView = v;
+        } catch (e) {
+            // ignore
+        }
+
+        setActive(initialView);
+
+        // Client-side switching without scroll
+        subLinks.forEach(function (a) {
+            a.addEventListener('click', function (ev) {
+                ev.preventDefault();
+                const v = (a.getAttribute('data-users-view') || '').toLowerCase();
+                if (v !== 'create' && v !== 'list') return;
+                setActive(v);
+                try {
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('view', v);
+                    url.hash = '';
+                    window.history.replaceState({}, '', url.toString());
+                } catch (e) {
+                    // ignore
+                }
+            });
+        });
+    })();
+
+    const roleCreate = document.getElementById('role_create');
+    const studentOnlyBlocks = document.querySelectorAll('.create-student-only');
+    const teacherOnlyBlocks = document.querySelectorAll('.create-teacher-only');
+    const teacherAdminBlocks = document.querySelectorAll('.create-teacher-admin-only');
+
+    const createClassBtn = document.getElementById('create_class_btn');
+    const createLopSelect = document.getElementById('create_lop_select');
+    const createClassModalEl = document.getElementById('createClassModal');
+    const newClassInput = document.getElementById('new_class_name');
+    const saveNewClassBtn = document.getElementById('save_new_class_btn');
+    const createClassError = document.getElementById('create_class_error');
+
+    function setCreateClassError(message) {
+        if (!createClassError) return;
+        if (!message) {
+            createClassError.classList.add('d-none');
+            createClassError.textContent = '';
+            return;
+        }
+        createClassError.textContent = message;
+        createClassError.classList.remove('d-none');
+    }
+
+    function rebuildClassSelect(classes, selectedValue) {
+        if (!createLopSelect) return;
+        const keepFirst = createLopSelect.querySelector('option[value=""]');
+        createLopSelect.innerHTML = '';
+        if (keepFirst) {
+            createLopSelect.appendChild(keepFirst);
+        } else {
+            const opt = document.createElement('option');
+            opt.value = '';
+            opt.textContent = '-- Chọn lớp --';
+            opt.selected = true;
+            createLopSelect.appendChild(opt);
+        }
+
+        (classes || []).forEach(function (c) {
+            const opt = document.createElement('option');
+            opt.value = c;
+            opt.textContent = c;
+            createLopSelect.appendChild(opt);
+        });
+        if (selectedValue) createLopSelect.value = selectedValue;
+    }
+
+    function applyCreateRoleVisibility() {
+        if (!roleCreate) return;
+        const isStudent = (roleCreate.value || '').toLowerCase() === 'student';
+        const isTeacher = (roleCreate.value || '').toLowerCase() === 'teacher';
+        const isAdmin = (roleCreate.value || '').toLowerCase() === 'admin';
+        studentOnlyBlocks.forEach(function (block) {
+            block.hidden = !isStudent;
+            block.querySelectorAll('input, select, textarea, button').forEach(function (el) {
+                el.disabled = !isStudent;
+            });
+        });
+
+        teacherOnlyBlocks.forEach(function (block) {
+            block.hidden = !isTeacher;
+            block.querySelectorAll('input, select, textarea, button').forEach(function (el) {
+                el.disabled = !isTeacher;
+            });
+        });
+
+        teacherAdminBlocks.forEach(function (block) {
+            const show = (isTeacher || isAdmin);
+            block.hidden = !show;
+            block.querySelectorAll('input, select, textarea, button').forEach(function (el) {
+                el.disabled = !show;
+            });
+        });
+
+        // Make only the needed fields required for student.
+        document.querySelectorAll('[data-student-required="1"]').forEach(function (el) {
+            el.required = isStudent;
+        });
+
+        // Make only the needed fields required for teacher/admin.
+        document.querySelectorAll('[data-staff-required="1"]').forEach(function (el) {
+            el.required = (isTeacher || isAdmin);
+        });
+    }
+
+    if (roleCreate) {
+        roleCreate.addEventListener('change', applyCreateRoleVisibility);
+        applyCreateRoleVisibility();
+    }
+
+    // Student-only: create class flow
+    let createClassModal = null;
+    if (createClassModalEl && window.bootstrap && window.bootstrap.Modal) {
+        createClassModal = new bootstrap.Modal(createClassModalEl);
+    }
+
+    if (createClassBtn) {
+        createClassBtn.addEventListener('click', function () {
+            const isStudent = (roleCreate && (roleCreate.value || '').toLowerCase() === 'student');
+            if (!isStudent) return;
+            setCreateClassError('');
+            if (newClassInput) newClassInput.value = '';
+            if (createClassModal) createClassModal.show();
+        });
+    }
+
+    async function createClass(className) {
+        const resp = await fetch('/api/classes', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ class_name: className })
+        });
+        const data = await resp.json().catch(function () { return {}; });
+        if (!resp.ok || !data || data.ok !== true) {
+            throw new Error((data && (data.error || data.message)) || MSG_CREATE_CLASS_FAILED);
+        }
+        return data;
+    }
+
+    if (saveNewClassBtn) {
+        saveNewClassBtn.addEventListener('click', async function () {
+            const className = (newClassInput && newClassInput.value || '').trim();
+            if (!className) {
+                setCreateClassError(MSG_CREATE_CLASS_REQUIRED);
+                return;
+            }
+            setCreateClassError('');
+            saveNewClassBtn.disabled = true;
+            try {
+                const result = await createClass(className);
+                rebuildClassSelect(result.classes || [], result.created || className);
+                if (createClassModal) createClassModal.hide();
+            } catch (e) {
+                setCreateClassError(e && e.message ? e.message : MSG_CREATE_CLASS_FAILED);
+            } finally {
+                saveNewClassBtn.disabled = false;
+            }
+        });
+    }
+
+    if (newClassInput) {
+        newClassInput.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Enter') {
+                ev.preventDefault();
+                if (saveNewClassBtn) saveNewClassBtn.click();
+            }
+        });
+    }
+
+    // Password eye toggle (admin create user)
+    document.querySelectorAll('.js-toggle-password').forEach(function (btn) {
+        const sel = btn.getAttribute('data-target');
+        const input = sel ? document.querySelector(sel) : null;
+        const icon = btn.querySelector('i');
+        if (!input || !icon) return;
+
+        btn.addEventListener('click', function () {
+            const willShow = input.type === 'password';
+            input.type = willShow ? 'text' : 'password';
+            icon.classList.toggle('fa-eye', willShow);
+            icon.classList.toggle('fa-eye-slash', !willShow);
+        });
+    });
+});
+</script>
+</body>
+</html>

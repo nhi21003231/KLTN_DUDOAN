@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang }}">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{ _('Admin - Cập nhật lớp chủ nhiệm') }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_homeroom.css') }}">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="app-sidebar" id="appSidebar">
+        <div class="sidebar-header">
+            <div class="sidebar-title">{{ _('CHỨC NĂNG') }}</div>
+            <button class="sidebar-toggle" type="button" id="sidebarToggle" aria-label="{{ _('Thu gọn/Mở rộng menu') }}">
+                <i class="fas fa-th"></i>
+            </button>
+        </div>
+        <a class="sidebar-link" href="/">
+            <i class="fas fa-home"></i>
+            <span class="sidebar-text">{{ _('Trang chủ') }}</span>
+        </a>
+        <a class="sidebar-link" href="/admin/scores">
+            <i class="fas fa-pen-to-square"></i>
+            <span class="sidebar-text">{{ _('Nhập/Cập nhật điểm') }}</span>
+        </a>
+        <div class="sidebar-group">
+            <button class="sidebar-link sidebar-dropdown-toggle" type="button" aria-expanded="false" aria-controls="usersSubmenu" data-open-prefix="/admin/users">
+                <i class="fas fa-users-gear"></i>
+                <span class="sidebar-text">{{ _('Quản lý users') }}</span>
+                <i class="fas fa-chevron-down sidebar-chevron" aria-hidden="true"></i>
+            </button>
+            <div class="sidebar-sub" id="usersSubmenu" aria-label="{{ _('Chức năng quản lý users') }}">
+                <a class="sidebar-sublink" href="/admin/users?view=create" data-users-view="create">
+                    <i class="fas fa-user-plus"></i>
+                    <span class="sidebar-text">{{ _('Thêm user') }}</span>
+                </a>
+                <a class="sidebar-sublink" href="/admin/users?view=list" data-users-view="list">
+                    <i class="fas fa-list"></i>
+                    <span class="sidebar-text">{{ _('Danh sách users') }}</span>
+                </a>
+            </div>
+        </div>
+        <div class="sidebar-group open">
+            <button class="sidebar-link sidebar-dropdown-toggle active" type="button" aria-expanded="true" aria-controls="homeroomSubmenu" data-open-prefix="/admin/homeroom">
+                <i class="fas fa-chalkboard-user"></i>
+                <span class="sidebar-text">{{ _('Lớp chủ nhiệm') }}</span>
+                <i class="fas fa-chevron-down sidebar-chevron" aria-hidden="true"></i>
+            </button>
+            <div class="sidebar-sub" id="homeroomSubmenu" aria-label="{{ _('Chức năng lớp chủ nhiệm') }}">
+                <a class="sidebar-sublink" href="/admin/homeroom/manage">
+                    <i class="fas fa-list"></i>
+                    <span class="sidebar-text">{{ _('Quản lý lớp chủ nhiệm') }}</span>
+                </a>
+                <a class="sidebar-sublink active" href="/admin/homeroom">
+                    <i class="fas fa-pen-to-square"></i>
+                    <span class="sidebar-text">{{ _('Cập nhật lớp chủ nhiệm') }}</span>
+                </a>
+            </div>
+        </div>
+    </aside>
+
+    <div class="app-main">
+        <nav class="navbar navbar-expand-lg navbar-light app-topbar">
+            <div class="container-fluid">
+                <span class="navbar-brand"><i class="fas fa-chalkboard-user me-2"></i>{{ _('Cập nhật lớp chủ nhiệm') }}</span>
+                <div class="ms-auto d-flex align-items-center gap-2">
+                    {% include '_lang_switch.html' %}
+                    <div class="dropdown">
+                        <a href="#" class="d-flex align-items-center text-decoration-none dropdown-toggle"
+                           id="dropdownMenuButton" data-bs-toggle="dropdown" aria-expanded="false">
+                           <img src="https://ui-avatars.com/api/?name={{ admin|default('Admin')|urlencode }}" alt="avatar" width="32" height="32"
+                               class="rounded-circle me-2" id="userAvatar">
+                           <span class="fw-bold text-primary" id="userFullName">{{ admin }}</span>
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="dropdownMenuButton">
+                            <li><a class="dropdown-item" href="/profile"><i class="fas fa-user me-2"></i>{{ _('Thông tin cá nhân') }}</a></li>
+                            <li><a class="dropdown-item" href="/change_password"><i class="fas fa-key me-2"></i>{{ _('Đổi mật khẩu') }}</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item text-danger" href="/logout"><i class="fas fa-sign-out-alt me-2"></i>{{ _('Đăng xuất') }}</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <div class="app-content">
+            <div class="container container-narrow">
+                <div class="mb-3">
+                    <div class="h4 mb-0">{{ _('Lớp chủ nhiệm') }}</div>
+                    <!-- <div class="muted">Nhập username giảng viên để tìm, sau đó chọn lớp và lưu.</div> -->
+                </div>
+
+                {% if msg %}
+                    <div class="alert alert-success">{{ msg }}</div>
+                {% endif %}
+                {% if error %}
+                    <div class="alert alert-danger">{{ error }}</div>
+                {% endif %}
+
+                <div class="card mb-3">
+                    <div class="card-header"><strong>{{ _('Tìm giảng viên') }}</strong></div>
+                    <div class="card-body">
+                        <form method="post" class="row g-2 align-items-end">
+                            <input type="hidden" name="action" value="search">
+                            <div class="col-md-6">
+                                <label class="form-label">{{ _('Username giảng viên') }}</label>
+                                <input class="form-control" name="username" value="{{ username or '' }}" placeholder="{{ _('VD: gv001') }}" required>
+                            </div>
+                            <div class="col-md-3">
+                                <button class="btn btn-outline-primary w-100" type="submit">
+                                    <i class="fas fa-magnifying-glass me-1"></i>{{ _('Tìm') }}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                {% if show_editor %}
+                <div class="card">
+                    <div class="card-header"><strong>{{ _('Cập nhật lớp chủ nhiệm') }}</strong></div>
+                    <div class="card-body">
+                        <form method="post">
+                            <input type="hidden" name="action" value="save">
+                            <input type="hidden" name="username" value="{{ username }}">
+
+                            <div class="mb-2"><strong>{{ _('Giảng viên:') }}</strong> {{ username }}</div>
+                            {% if teacher_info %}
+                                <div class="row g-2 mb-3">
+                                    <div class="col-md-6">
+                                        <div class="p-2 bg-light rounded">
+                                            <div class="small muted">{{ _('Họ tên') }}</div>
+                                            <div><strong>{{ teacher_info.fullname or '-' }}</strong></div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="p-2 bg-light rounded">
+                                            <div class="small muted">{{ _('Email') }}</div>
+                                            <div><strong>{{ teacher_info.email or '-' }}</strong></div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="p-2 bg-light rounded">
+                                            <div class="small muted">{{ _('SĐT') }}</div>
+                                            <div><strong>{{ teacher_info.phone or '-' }}</strong></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endif %}
+
+                            <div class="d-flex align-items-center justify-content-between gap-2">
+                                <label class="form-label mb-0" for="homeroom_classes">{{ _('Chọn lớp chủ nhiệm') }}</label>
+                                <button class="btn btn-outline-primary btn-sm" type="button" id="create_class_btn_homeroom" title="{{ _('Tạo lớp mới') }}">
+                                    <i class="fas fa-plus"></i>
+                                </button>
+                            </div>
+                            <div class="class-checkboxes" id="homeroom_classes" role="group" aria-label="{{ _('Chọn lớp chủ nhiệm') }}">
+                                {% for c in classes %}
+                                    {% set checked = (c in (selected_classes or [])) %}
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="homeroom_classes" id="hc_{{ loop.index }}" value="{{ c }}" {% if checked %}checked{% endif %}>
+                                        <label class="form-check-label" for="hc_{{ loop.index }}">{{ c }}</label>
+                                    </div>
+                                {% endfor %}
+                                {% if not classes %}
+                                    <div class="text-muted">{{ _('Chưa có lớp trong CSDL.') }}</div>
+                                {% endif %}
+                            </div>
+                            <div class="alert alert-danger mt-3 d-none" id="create_class_error_homeroom"></div>
+
+                            <div class="d-flex justify-content-end gap-2 mt-3">
+                                <button class="btn btn-primary" type="submit">
+                                    <i class="fas fa-save me-1"></i>{{ _('Lưu') }}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Create class modal (Admin) -->
+<div class="modal fade" id="createClassModalHomeroom" tabindex="-1" aria-labelledby="createClassModalHomeroomLabel" aria-hidden="true"
+    data-msg-required="{{ _('Vui lòng nhập tên lớp.') }}"
+    data-msg-failed="{{ _('Không tạo được lớp.') }}"
+    data-empty-classes="{{ _('Chưa có lớp trong CSDL.') }}">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="createClassModalHomeroomLabel">{{ _('Tạo lớp mới') }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ _('Đóng') }}"></button>
+            </div>
+            <div class="modal-body">
+                <label class="form-label" for="new_class_name_homeroom">{{ _('Tên lớp') }}</label>
+                <input class="form-control" id="new_class_name_homeroom" placeholder="{{ _('VD: DHHTTT17A') }}">
+                <div class="alert alert-danger mt-3 d-none" id="create_class_modal_error_homeroom"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ _('Hủy') }}</button>
+                <button type="button" class="btn btn-primary" id="save_new_class_btn_homeroom">{{ _('Lưu') }}</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const modalEl = document.getElementById('createClassModalHomeroom');
+    const MSG_CREATE_CLASS_REQUIRED = (modalEl && modalEl.getAttribute('data-msg-required')) || 'Vui lòng nhập tên lớp.';
+    const MSG_CREATE_CLASS_FAILED = (modalEl && modalEl.getAttribute('data-msg-failed')) || 'Không tạo được lớp.';
+    const MSG_EMPTY_CLASSES = (modalEl && modalEl.getAttribute('data-empty-classes')) || 'Chưa có lớp trong CSDL.';
+    // Topbar: show admin fullname + avatar (session/JWT) via /api/me
+    (function () {
+        const userFullNameEl = document.getElementById('userFullName');
+        const userAvatarEl = document.getElementById('userAvatar');
+        const usernameFromDom = (userFullNameEl ? userFullNameEl.textContent.trim() : '');
+        let username = (localStorage.getItem('mssv') || '').trim() || usernameFromDom;
+        let fullname = (localStorage.getItem('fullname') || '').trim();
+
+        function _getAvatarV() {
+            try { return localStorage.getItem('avatar_v') || ''; } catch (e) { return ''; }
+        }
+        function _avatarUrl(u, displayName) {
+            const v = _getAvatarV();
+            const qs = new URLSearchParams();
+            if (displayName) qs.set('name', displayName);
+            if (v) qs.set('v', v);
+            return `/avatar/${encodeURIComponent(u || '')}?${qs.toString()}`;
+        }
+        function applyName(nameText) {
+            const displayName = nameText ? nameText : (username || 'admin');
+            if (userFullNameEl) userFullNameEl.textContent = displayName;
+            if (userAvatarEl) userAvatarEl.src = _avatarUrl(username || displayName, displayName);
+        }
+
+        // Apply cached fullname quickly
+        applyName(fullname);
+
+        // Always attempt to refresh name from server (works for session-based admin)
+        fetch('/api/me')
+            .then(res => res.json())
+            .then(data => {
+                if (!data || data.ok !== true) return;
+                if (data.username) {
+                    username = String(data.username);
+                    try { localStorage.setItem('mssv', username); } catch (e) { /* ignore */ }
+                }
+                if (data.fullname) {
+                    fullname = String(data.fullname);
+                    try { localStorage.setItem('fullname', fullname); } catch (e) { /* ignore */ }
+                }
+                applyName(fullname);
+            })
+            .catch(function () { /* ignore */ });
+    })();
+
+    // Sidebar UX: remember collapsed state
+    (function () {
+        const key = 'sidebar_collapsed';
+        try {
+            if (localStorage.getItem(key) === '1') document.body.classList.add('sidebar-collapsed');
+        } catch (e) {
+            // ignore
+        }
+    })();
+
+    const toggleBtn = document.getElementById('sidebarToggle');
+    if (toggleBtn) {
+        toggleBtn.addEventListener('click', function () {
+            document.body.classList.toggle('sidebar-collapsed');
+            try {
+                localStorage.setItem('sidebar_collapsed', document.body.classList.contains('sidebar-collapsed') ? '1' : '0');
+            } catch (e) {
+                // ignore
+            }
+        });
+    }
+
+    // Sidebar dropdowns
+    (function () {
+        const groups = document.querySelectorAll('.app-sidebar .sidebar-group');
+        const path = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
+
+        groups.forEach(function (group) {
+            const toggle = group.querySelector('.sidebar-dropdown-toggle');
+            if (!toggle) return;
+
+            function setOpen(isOpen) {
+                group.classList.toggle('open', !!isOpen);
+                toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            }
+
+            const prefix = (toggle.getAttribute('data-open-prefix') || '').trim();
+            if (prefix && path.startsWith(prefix)) setOpen(true);
+
+            toggle.addEventListener('click', function () {
+                setOpen(!group.classList.contains('open'));
+            });
+        });
+    })();
+
+    // Sidebar UX: auto-highlight active link based on URL
+    (function () {
+        try {
+            const path = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
+            const links = Array.from(document.querySelectorAll('.app-sidebar a.sidebar-link[href]'));
+            for (const a of links) {
+                const href = a.getAttribute('href');
+                if (!href || href === '#') continue;
+                const p = new URL(href, window.location.origin).pathname.replace(/\/+$/, '') || '/';
+                if (p === path) {
+                    links.forEach(x => x.classList.remove('active'));
+                    a.classList.add('active');
+                    break;
+                }
+            }
+        } catch (e) {
+            // ignore
+        }
+    })();
+
+    // Admin: create new class and refresh checkbox list
+    (function () {
+        const createBtn = document.getElementById('create_class_btn_homeroom');
+        const modalEl = document.getElementById('createClassModalHomeroom');
+        const newClassInput = document.getElementById('new_class_name_homeroom');
+        const saveBtn = document.getElementById('save_new_class_btn_homeroom');
+        const modalErr = document.getElementById('create_class_modal_error_homeroom');
+        const pageErr = document.getElementById('create_class_error_homeroom');
+        const checkboxWrap = document.getElementById('homeroom_classes');
+
+        if (!createBtn || !modalEl || !newClassInput || !saveBtn || !checkboxWrap) return;
+
+        let modal = null;
+        if (window.bootstrap && window.bootstrap.Modal) {
+            modal = new bootstrap.Modal(modalEl);
+        }
+
+        function setError(el, message) {
+            if (!el) return;
+            if (!message) {
+                el.classList.add('d-none');
+                el.textContent = '';
+                return;
+            }
+            el.textContent = message;
+            el.classList.remove('d-none');
+        }
+
+        function selectedClassesSet() {
+            const out = new Set();
+            checkboxWrap.querySelectorAll('input[type="checkbox"][name="homeroom_classes"]:checked').forEach(function (cb) {
+                out.add((cb.value || '').toString());
+            });
+            return out;
+        }
+
+        function rebuildCheckboxes(classes, selected) {
+            checkboxWrap.innerHTML = '';
+            const list = (classes || []).filter(Boolean);
+            if (!list.length) {
+                const empty = document.createElement('div');
+                empty.className = 'text-muted';
+                empty.textContent = MSG_EMPTY_CLASSES;
+                checkboxWrap.appendChild(empty);
+                return;
+            }
+            list.forEach(function (c, idx) {
+                const wrapper = document.createElement('div');
+                wrapper.className = 'form-check';
+
+                const input = document.createElement('input');
+                input.className = 'form-check-input';
+                input.type = 'checkbox';
+                input.name = 'homeroom_classes';
+                input.id = 'hc_dyn_' + String(idx + 1);
+                input.value = c;
+                if (selected && selected.has(c)) input.checked = true;
+
+                const label = document.createElement('label');
+                label.className = 'form-check-label';
+                label.setAttribute('for', input.id);
+                label.textContent = c;
+
+                wrapper.appendChild(input);
+                wrapper.appendChild(label);
+                checkboxWrap.appendChild(wrapper);
+            });
+        }
+
+        async function createClass(className) {
+            const resp = await fetch('/api/classes', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                body: JSON.stringify({ class_name: className })
+            });
+            const data = await resp.json().catch(function () { return {}; });
+            if (!resp.ok || !data || data.ok !== true) {
+                throw new Error((data && (data.error || data.message)) || MSG_CREATE_CLASS_FAILED);
+            }
+            return data;
+        }
+
+        createBtn.addEventListener('click', function () {
+            setError(pageErr, '');
+            setError(modalErr, '');
+            newClassInput.value = '';
+            if (modal) modal.show();
+        });
+
+        saveBtn.addEventListener('click', async function () {
+            const className = (newClassInput.value || '').trim();
+            if (!className) {
+                setError(modalErr, MSG_CREATE_CLASS_REQUIRED);
+                return;
+            }
+            setError(modalErr, '');
+            setError(pageErr, '');
+            const selected = selectedClassesSet();
+            selected.add(className);
+
+            saveBtn.disabled = true;
+            try {
+                const result = await createClass(className);
+                rebuildCheckboxes(result.classes || [], selected);
+                if (modal) modal.hide();
+            } catch (e) {
+                const msg = (e && e.message) ? e.message : MSG_CREATE_CLASS_FAILED;
+                setError(modalErr, msg);
+                setError(pageErr, msg);
+            } finally {
+                saveBtn.disabled = false;
+            }
+        });
+
+        newClassInput.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Enter') {
+                ev.preventDefault();
+                saveBtn.click();
+            }
+        });
+    })();
+});
+</script>
+</body>
+</html>
