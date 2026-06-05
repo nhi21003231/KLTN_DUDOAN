@@ -1,0 +1,115 @@
+{# Shared sidebar partial.
+   Variables expected:
+     - active: string id of the active link. One of:
+         'home', 'history', 'batch',
+         'admin_scores', 'admin_users', 'admin_homeroom'
+     - current_user_role: provided by context processor (student|teacher|admin|'')
+   Sub-menus open automatically when their group matches `active`. #}
+{% set _role = (current_user_role or '')|lower %}
+{% set _is_admin = _role == 'admin' %}
+{% set _is_teacher = _role == 'teacher' %}
+{% set _is_student = _role == 'student' or _role == '' %}
+
+<aside class="app-sidebar" id="appSidebar">
+    <div class="sidebar-brand">
+        <i class="fas fa-graduation-cap sidebar-brand__icon"></i>
+        <span class="sidebar-brand__text">{{ _('Dự đoán tốt nghiệp') }}</span>
+    </div>
+
+    <div class="sidebar-header">
+        <div class="sidebar-title">{{ _('MENU CHỨC NĂNG') }}</div>
+        <button class="sidebar-toggle" type="button" id="sidebarToggle" aria-label="{{ _('Thu gọn/Mở rộng menu') }}">
+            <i class="fas fa-th"></i>
+        </button>
+    </div>
+
+    <a class="sidebar-link {% if active == 'home' %}active{% endif %}" href="/">
+        <i class="fas fa-home"></i>
+        <span class="sidebar-text">{{ _('Trang chủ') }}</span>
+    </a>
+
+    {% if _is_student %}
+        <a class="sidebar-link {% if active == 'history' %}active{% endif %}" href="/history">
+            <i class="fas fa-history"></i>
+            <span class="sidebar-text">{{ _('Lịch sử dự đoán') }}</span>
+        </a>
+    {% endif %}
+
+    {% if _is_admin %}
+        <a class="sidebar-link {% if active == 'admin_scores' %}active{% endif %}" href="/admin/scores">
+            <i class="fas fa-pen-to-square"></i>
+            <span class="sidebar-text">{{ _('Nhập/Cập nhật điểm') }}</span>
+        </a>
+
+        <div class="sidebar-group {% if active == 'admin_users' %}open{% endif %}">
+            <button class="sidebar-link sidebar-dropdown-toggle {% if active == 'admin_users' %}active{% endif %}"
+                    type="button"
+                    aria-expanded="{% if active == 'admin_users' %}true{% else %}false{% endif %}"
+                    aria-controls="usersSubmenu"
+                    data-open-prefix="/admin/users">
+                <i class="fas fa-users-gear"></i>
+                <span class="sidebar-text">{{ _('Quản lý users') }}</span>
+                <i class="fas fa-chevron-down sidebar-chevron" aria-hidden="true"></i>
+            </button>
+            <div class="sidebar-sub" id="usersSubmenu" aria-label="{{ _('Chức năng quản lý users') }}">
+                <a class="sidebar-sublink" href="/admin/users?view=create" data-users-view="create">
+                    <i class="fas fa-user-plus"></i>
+                    <span class="sidebar-text">{{ _('Thêm user') }}</span>
+                </a>
+                <a class="sidebar-sublink" href="/admin/users?view=list" data-users-view="list">
+                    <i class="fas fa-list"></i>
+                    <span class="sidebar-text">{{ _('Danh sách users') }}</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="sidebar-group {% if active == 'admin_homeroom' %}open{% endif %}">
+            <button class="sidebar-link sidebar-dropdown-toggle {% if active == 'admin_homeroom' %}active{% endif %}"
+                    type="button"
+                    aria-expanded="{% if active == 'admin_homeroom' %}true{% else %}false{% endif %}"
+                    aria-controls="homeroomSubmenu"
+                    data-open-prefix="/admin/homeroom">
+                <i class="fas fa-chalkboard-user"></i>
+                <span class="sidebar-text">{{ _('Lớp chủ nhiệm') }}</span>
+                <i class="fas fa-chevron-down sidebar-chevron" aria-hidden="true"></i>
+            </button>
+            <div class="sidebar-sub" id="homeroomSubmenu" aria-label="{{ _('Chức năng lớp chủ nhiệm') }}">
+                <a class="sidebar-sublink" href="/admin/homeroom/manage">
+                    <i class="fas fa-list"></i>
+                    <span class="sidebar-text">{{ _('Quản lý lớp chủ nhiệm') }}</span>
+                </a>
+                <a class="sidebar-sublink" href="/admin/homeroom">
+                    <i class="fas fa-pen-to-square"></i>
+                    <span class="sidebar-text">{{ _('Cập nhật lớp chủ nhiệm') }}</span>
+                </a>
+            </div>
+        </div>
+    {% endif %}
+
+    <div class="sidebar-footer">
+        <div class="sidebar-footer__copy">© 2026 {{ _('Trường Đại học') }}</div>
+        <div class="sidebar-footer__copy">{{ _('Công Nghiệp TP.HCM') }}</div>
+    </div>
+</aside>
+
+<script>
+(function () {
+    if (window.__sidebarPartialBound) return;
+    window.__sidebarPartialBound = true;
+
+    document.querySelectorAll('.app-sidebar .sidebar-dropdown-toggle').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            var group = btn.closest('.sidebar-group');
+            if (!group) return;
+            var willOpen = !group.classList.contains('open');
+            btn.closest('.app-sidebar').querySelectorAll('.sidebar-group.open').forEach(function (g) {
+                if (g !== group) g.classList.remove('open');
+            });
+            group.classList.toggle('open', willOpen);
+            btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        });
+    });
+})();
+</script>

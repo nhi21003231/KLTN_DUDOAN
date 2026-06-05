@@ -1,0 +1,13 @@
+Accuracy out-of-sample: 82.49%
+
+              precision    recall  f1-score   support
+
+         EXC     1.0000    0.5556    0.7143        36
+        GOOD     0.8000    1.0000    0.8889        72
+         AVG     0.0000    0.0000    0.0000         2
+     TOEIC_D     0.8000    1.0000    0.8889        52
+    COURSE_D     1.0000    0.1333    0.2353        15
+
+    accuracy                         0.8249       177
+   macro avg     0.7200    0.5378    0.5455       177
+weighted avg     0.8486    0.8249    0.7879       177

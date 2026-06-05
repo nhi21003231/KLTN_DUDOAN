@@ -21,7 +21,6 @@
 2.5,2.5,1.0,2.0,2.5,0.0,1.0,2.5,0.0,2.0,1.0,2.5,2.0,0.0,1.5,2.5,2.0,0.0,1.5,0,Trung bình yếu,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
 3.0,3.0,1.5,2.0,2.0,0.0,1.0,3.0,0.0,2.0,0.0,0.0,1.5,0.0,1.5,2.5,2.5,0.0,1.5,1,Trung bình yếu,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
 2.5,2.0,2.0,2.5,2.0,0.0,0.0,2.5,0.0,0.0,0.0,0.0,2.5,0.0,0.0,0.0,1.5,0.0,0.0,0,Kém,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
-3.0,2.0,2.5,1.5,2.0,1.0,1.0,2.0,2.0,2.5,4.0,1.5,2.5,1.0,1.5,2.5,2.0,3.0,1.0,1,Trung bình yếu,Đình chỉ,Đình chỉ,6
 3.5,2.5,2.0,2.5,1.5,1.5,1.5,3.0,3.8,3.0,2.5,2.5,2.5,2.5,2.5,2.5,2.0,3.8,3.0,1,Khá,Đã tốt nghiệp,Đã tốt nghiệp - Khá,2
 2.5,3.0,2.0,2.0,2.5,2.0,2.5,2.5,2.5,2.5,3.0,3.0,2.5,2.0,2.5,2.0,2.5,2.5,1.0,1,Khá,Đã tốt nghiệp,Đã tốt nghiệp - Khá,2
 3.0,2.5,3.8,2.5,2.0,1.5,1.5,2.0,1.0,2.5,1.5,2.5,2.0,1.5,1.5,1.0,1.0,2.0,1.0,1,Trung bình,Đã tốt nghiệp,Đã tốt nghiệp - Trung bình,3
@@ -69,7 +68,6 @@
 3.5,3.0,2.5,2.5,2.5,2.0,2.5,2.5,3.0,3.0,2.5,1.5,2.5,2.5,1.0,3.0,1.5,3.0,2.0,1,Khá,Đã tốt nghiệp,Đã tốt nghiệp - Khá,2
 3.0,2.5,3.0,2.5,2.5,2.5,3.0,2.5,3.5,3.5,2.5,3.0,2.5,3.0,2.5,3.5,2.0,3.5,3.0,1,Khá,Đã tốt nghiệp,Đã tốt nghiệp - Khá,2
 2.0,3.0,1.5,2.5,2.5,2.5,0.0,2.0,3.0,1.0,1.5,2.5,2.5,2.5,1.0,0.0,2.5,3.0,1.5,0,Trung bình yếu,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
-2.5,2.5,1.0,2.5,2.5,1.0,1.5,4.0,2.0,1.0,1.5,2.5,2.5,1.5,1.0,2.0,1.5,2.0,1.0,0,Trung bình yếu,Đình chỉ,Đình chỉ,6
 3.0,3.5,1.0,2.5,2.5,2.0,1.0,3.0,3.0,2.5,1.5,3.0,2.5,2.0,1.5,3.0,2.5,3.0,2.0,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
 2.5,2.5,2.0,2.0,2.5,0.0,1.0,2.5,0.0,1.5,1.0,1.5,2.5,0.0,2.5,0.0,2.5,1.5,0.0,0,Trung bình yếu,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
 2.5,2.5,1.0,1.5,2.5,3.5,1.5,2.5,1.0,2.5,1.0,1.0,2.5,1.0,2.5,0.0,2.5,1.5,1.0,0,Trung bình yếu,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
@@ -88,7 +86,6 @@
 2.5,2.5,3.5,1.5,3.0,3.5,2.5,3.0,3.0,3.0,3.0,1.5,2.5,2.5,1.5,1.5,2.5,2.0,2.5,1,Trung bình,Đã tốt nghiệp,Đã tốt nghiệp - Trung bình,3
 2.0,2.5,1.0,2.0,2.5,3.0,1.0,1.0,0.0,3.0,1.0,1.0,2.5,1.0,1.5,0.0,2.5,2.0,1.5,1,Trung bình,Đã tốt nghiệp,Đã tốt nghiệp - Trung bình,3
 2.0,2.5,3.5,1.0,2.5,2.5,2.5,2.0,2.0,2.0,1.0,2.0,2.5,0.0,1.5,2.0,2.0,1.5,1.0,1,Trung bình,Đã tốt nghiệp,Đã tốt nghiệp - Trung bình,3
-2.0,2.0,0.0,1.0,0.0,1.0,2.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,1.5,0,Kém,Đình chỉ,Đình chỉ,6
 2.0,3.0,1.0,1.5,2.5,2.5,1.0,3.0,2.5,2.5,2.0,2.0,2.0,1.0,2.5,0.0,2.5,2.5,1.5,0,Trung bình,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
 2.5,3.0,2.0,2.5,2.5,0.0,1.0,2.5,0.0,2.5,0.0,0.0,1.0,1.0,3.0,0.0,2.5,1.5,1.0,0,Trung bình yếu,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
 1.5,2.5,0.0,1.0,2.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,Trung bình yếu,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
@@ -467,7 +464,6 @@
 2.5,1.5,2.5,3.0,3.0,2.5,3.5,2.5,1.0,2.5,1.0,2.5,1.5,3.5,3.0,4.0,2.5,3.8,4.0,1,Khá,Đã tốt nghiệp,Đã tốt nghiệp - Khá,2
 2.5,2.5,3.0,3.8,3.0,1.5,1.0,3.8,1.0,2.5,3.0,3.0,2.5,3.0,2.0,3.5,2.0,3.8,2.5,1,Khá,Đã tốt nghiệp,Đã tốt nghiệp - Khá,2
 3.0,2.5,3.5,0.0,2.5,0.0,0.0,3.5,0.0,1.0,0.0,2.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0,Trung bình,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
-1.0,2.5,3.0,0.0,3.0,0.0,0.0,2.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0,Kém,Đình chỉ,Đình chỉ,6
 1.5,2.5,0.0,0.0,2.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,3.0,0.0,0.0,0.0,0.0,0,Kém,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
 2.5,2.5,3.0,3.0,2.5,2.0,2.0,2.5,1.0,3.0,1.0,3.0,2.5,3.0,3.0,1.5,3.0,3.0,2.5,1,Trung bình,Đã tốt nghiệp,Đã tốt nghiệp - Trung bình,3
 1.5,3.0,2.5,0.0,1.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0,Kém,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
@@ -476,7 +472,6 @@
 3.0,1.5,4.0,2.0,3.0,2.5,3.0,3.0,3.5,3.0,3.5,3.8,3.0,3.5,2.5,3.0,1.5,3.5,3.0,1,Khá,Đã tốt nghiệp,Đã tốt nghiệp - Khá,2
 2.5,2.0,2.5,1.5,2.5,2.5,1.0,2.5,0.0,1.5,0.0,1.5,1.5,2.5,2.0,2.0,1.0,0.0,0.0,0,Trung bình yếu,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
 2.5,3.0,3.0,3.0,2.5,3.0,2.5,3.5,3.8,3.0,3.0,3.0,3.0,4.0,3.8,3.5,2.5,4.0,4.0,1,Giỏi,Đã tốt nghiệp,Đã tốt nghiệp - Giỏi,1
-0.0,2.5,3.5,0.0,2.5,0.0,0.0,2.5,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,Trung bình yếu,Đình chỉ,Đình chỉ,6
 2.5,2.5,3.8,1.5,3.0,2.5,1.5,2.5,2.5,1.5,2.5,2.5,3.0,3.0,2.5,3.0,2.0,3.0,2.0,1,Khá,Đã tốt nghiệp,Đã tốt nghiệp - Khá,2
 2.0,3.0,2.5,1.5,3.0,1.0,2.0,3.0,1.5,2.5,1.0,1.0,3.0,3.0,3.5,3.5,2.5,3.0,2.5,1,Khá,Đã tốt nghiệp,Đã tốt nghiệp - Khá,2
 2.0,2.5,2.5,1.5,2.5,1.0,1.5,2.0,1.0,1.5,2.5,1.5,1.5,3.5,2.5,2.5,2.5,2.5,2.0,1,Trung bình,Đã tốt nghiệp,Đã tốt nghiệp - Trung bình,3
@@ -494,7 +489,6 @@
 2.5,3.0,2.5,1.5,2.5,3.0,2.5,3.5,1.5,2.5,2.5,1.5,3.0,4.0,2.0,3.5,2.5,2.5,3.0,1,Trung bình,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
 4.0,3.0,4.0,3.5,3.0,3.0,3.0,3.8,3.0,3.5,2.5,3.0,3.8,3.8,3.0,3.5,2.5,3.0,2.5,0,Giỏi,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
 2.5,3.0,2.5,1.0,2.5,2.0,1.5,3.0,1.0,1.0,1.0,2.0,2.5,2.5,3.0,2.5,2.5,3.0,4.0,1,Trung bình,Đã tốt nghiệp,Đã tốt nghiệp - Trung bình,3
-3.0,2.5,3.5,2.5,3.0,2.5,3.0,2.5,3.0,3.0,3.0,2.5,2.5,3.5,2.5,3.0,2.5,3.5,2.0,0,Khá,Đình chỉ,Đình chỉ,6
 2.5,2.5,2.5,2.0,2.5,1.5,1.0,2.5,3.5,2.5,1.5,1.0,2.0,2.5,2.5,1.0,2.5,3.0,3.5,1,Khá,Đã tốt nghiệp,Đã tốt nghiệp - Khá,2
 1.5,2.5,2.5,3.8,3.0,2.0,3.8,2.5,3.0,3.5,2.5,3.0,3.0,3.5,3.0,3.0,3.8,3.8,3.5,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
 2.5,2.0,0.0,0.0,3.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0,Kém,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
@@ -700,3 +694,95 @@
 2.5,2.5,3.0,1.0,3.0,2.5,3.0,2.5,1.5,2.5,2.5,3.0,3.0,3.8,2.5,2.5,2.5,3.0,3.8,1,Khá,Đã tốt nghiệp,Đã tốt nghiệp - Khá,2
 2.5,2.0,3.0,3.0,3.0,1.5,2.0,3.8,3.0,2.5,3.0,3.0,3.0,3.8,2.5,2.5,3.0,2.5,2.5,1,Khá,Đã tốt nghiệp,Đã tốt nghiệp - Khá,2
 3.0,2.0,3.8,3.5,2.5,2.5,1.5,4.0,3.5,2.5,3.0,3.8,3.0,4.0,3.0,3.0,3.0,3.0,3.8,1,Khá,Đã tốt nghiệp,Đã tốt nghiệp - Khá,2
+2.5,3.0,1.0,1.0,2.5,2.0,2.5,2.5,1.5,1.0,1.5,3.0,2.0,1.0,1.0,0.0,3.5,2.0,1.5,1,Trung bình,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
+3.5,3.0,2.5,1.0,3.0,3.5,3.0,3.8,2.5,3.5,2.5,3.8,1.5,4.0,3.0,4.0,2.5,3.0,3.5,1,Giỏi,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
+2.5,2.5,1.5,1.0,2.5,3.0,3.0,4.0,1.0,2.5,2.5,2.5,1.0,2.5,3.5,3.0,1.0,2.5,3.0,0,Trung bình,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.0,3.0,2.5,1.0,2.5,2.5,2.5,3.5,2.5,1.5,1.5,1.5,2.0,3.0,2.5,2.5,2.5,3.0,3.5,1,Trung bình,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
+3.5,2.0,2.5,2.5,2.5,2.0,1.5,3.0,2.5,3.0,2.0,2.0,3.0,4.0,2.5,3.0,3.0,3.0,2.5,1,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
+2.5,2.5,3.0,3.0,3.0,2.0,2.5,2.0,2.5,2.5,2.5,2.5,3.0,3.8,2.5,2.5,1.5,3.0,2.0,1,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
+3.0,2.0,2.5,2.5,3.0,1.5,1.5,1.5,1.0,2.5,2.0,2.5,2.5,2.5,2.5,3.5,3.0,2.0,3.5,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.0,2.0,3.0,1.0,2.5,2.5,3.0,1.0,1.5,2.0,3.0,3.0,2.5,4.0,3.5,1.5,2.0,3.0,3.0,1,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
+0.0,2.0,2.5,1.5,2.5,2.0,2.0,1.5,3.0,3.0,3.0,2.5,2.5,0.0,3.0,2.5,3.0,3.0,3.5,0,Trung bình,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+3.5,2.0,4.0,1.5,3.0,3.8,3.0,2.0,3.0,3.5,2.5,2.0,1.5,3.0,3.0,1.0,3.0,3.0,3.0,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+4.0,2.5,3.8,2.0,2.5,1.5,2.5,4.0,3.8,3.0,2.0,3.5,2.5,4.0,3.0,3.0,1.0,3.0,3.8,1,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
+1.5,2.0,3.0,2.0,3.0,2.5,3.0,3.0,3.8,3.0,3.0,4.0,3.5,4.0,3.0,3.8,2.5,3.0,3.0,1,Giỏi,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
+3.0,2.5,2.5,1.5,2.5,2.5,2.0,3.8,2.5,2.0,3.0,3.0,2.0,4.0,3.0,3.0,3.0,2.5,3.5,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+3.5,2.5,3.5,2.0,3.0,2.5,2.5,2.5,1.0,2.5,2.5,3.0,2.5,4.0,3.0,1.5,3.0,2.5,3.0,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.5,2.5,4.0,2.0,2.5,3.0,2.5,4.0,3.5,2.5,3.0,3.0,2.0,4.0,1.0,3.0,2.5,2.5,4.0,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.5,2.5,2.5,1.0,3.0,3.0,2.5,3.0,2.0,1.5,2.5,1.5,2.0,4.0,3.0,1.5,2.5,3.0,3.0,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+1.5,2.5,2.5,1.0,3.0,3.0,2.0,3.0,3.0,3.0,2.5,2.5,3.5,2.5,2.5,2.5,2.0,2.5,2.5,0,Trung bình,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.0,2.0,3.8,2.5,3.0,3.0,3.0,2.5,2.5,3.0,2.5,3.0,3.0,3.8,3.0,3.0,2.5,2.5,3.8,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+3.0,3.0,3.0,2.5,3.0,1.5,1.5,3.0,2.0,1.0,2.5,3.0,1.0,4.0,3.0,2.5,3.0,3.0,3.0,0,Trung bình,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.5,2.5,2.5,1.0,3.0,1.5,2.5,3.5,1.0,1.0,1.0,2.5,1.5,3.5,3.0,3.0,2.5,2.0,0.0,0,Trung bình,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+3.0,2.5,4.0,1.0,3.0,2.5,2.5,3.5,2.5,2.5,2.5,2.5,2.5,4.0,3.0,2.5,3.0,3.0,3.5,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.0,3.0,2.5,3.5,2.5,1.0,2.0,1.5,2.0,3.0,1.5,3.0,2.5,0.0,2.5,3.0,2.5,3.0,3.0,0,Trung bình,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.5,2.5,2.0,1.0,3.0,2.5,2.5,2.5,2.5,2.0,2.5,3.0,2.5,4.0,2.5,3.5,3.0,2.5,3.5,1,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
+2.5,2.0,3.5,1.0,3.0,2.5,2.0,3.5,1.5,2.5,2.5,3.5,3.0,3.8,3.0,3.5,3.5,3.0,3.8,1,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
+3.5,2.0,3.0,3.0,2.5,3.0,3.0,3.0,2.5,3.5,3.0,3.0,3.0,2.5,2.0,3.0,3.5,3.0,2.5,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.0,2.0,4.0,1.5,2.5,2.5,1.5,3.5,2.0,1.5,2.5,3.0,2.0,4.0,3.0,3.0,1.0,3.0,3.5,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.5,3.0,3.8,1.0,3.0,2.5,2.0,3.5,2.5,2.5,2.5,3.0,2.5,4.0,1.5,3.5,3.0,3.0,2.0,1,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
+2.5,3.0,3.0,1.5,3.0,2.5,2.5,3.0,3.0,2.5,3.0,3.8,1.5,4.0,3.0,3.5,3.0,3.0,3.0,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+1.5,2.5,1.0,1.0,3.0,2.5,1.0,3.0,1.0,1.0,2.5,2.0,2.5,4.0,2.5,1.0,1.5,2.0,2.5,0,Trung bình,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.5,2.0,3.5,1.5,3.0,1.5,2.0,3.5,1.0,1.0,2.5,3.0,2.5,3.8,3.0,3.8,3.0,2.5,3.5,0,Trung bình,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.5,1.5,3.8,1.0,3.0,2.5,2.0,3.8,1.0,1.5,2.5,2.5,2.5,3.8,3.0,3.0,3.0,3.0,3.0,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.5,2.5,3.8,2.0,3.0,2.0,2.5,3.5,2.5,2.5,2.5,3.0,3.5,3.8,3.0,3.8,3.0,2.5,3.8,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+1.5,2.5,3.8,1.5,2.5,3.0,3.5,3.8,1.5,2.5,3.0,3.0,2.0,4.0,3.0,3.8,3.8,2.5,3.5,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.5,2.5,3.5,2.0,3.0,2.5,2.5,3.0,2.5,3.0,3.0,2.0,3.0,4.0,3.0,3.0,3.0,3.0,4.0,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.0,2.0,3.0,3.0,3.0,2.0,1.0,4.0,2.0,1.0,3.0,1.0,2.5,3.8,2.5,3.5,3.0,2.0,3.0,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.5,2.5,3.8,2.5,2.5,2.5,1.5,2.5,2.5,1.5,2.0,3.0,2.0,4.0,1.5,2.0,2.5,3.0,3.5,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+3.0,2.5,3.8,3.0,3.0,2.5,2.0,2.5,1.5,2.5,2.5,3.0,2.5,4.0,2.5,3.8,3.0,3.0,3.0,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+3.5,2.5,2.5,1.5,3.0,2.5,2.0,2.5,1.5,2.5,2.0,2.5,3.0,4.0,3.0,2.5,3.0,3.0,4.0,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+3.8,2.5,2.5,3.0,2.5,2.5,1.0,3.0,1.0,1.5,3.0,2.0,1.0,1.5,3.0,3.0,2.5,2.5,3.0,1,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
+3.0,2.5,2.5,3.0,2.5,1.0,2.5,2.5,1.5,2.0,2.5,2.5,3.0,3.0,2.0,3.0,2.5,2.5,2.5,0,Trung bình,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+3.0,3.0,3.5,3.0,3.0,2.5,2.0,3.0,2.5,2.0,3.0,2.5,3.0,4.0,3.0,3.0,3.5,3.0,3.0,1,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
+2.5,3.0,3.0,1.5,2.5,2.5,1.5,3.5,1.0,2.0,2.5,2.5,1.0,4.0,2.5,2.0,1.0,3.0,2.5,0,Trung bình,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.5,2.0,2.0,1.5,3.0,0.0,2.5,2.5,0.0,1.5,2.5,1.0,2.5,3.8,3.0,1.5,2.0,0.0,0.0,0,Trung bình yếu,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.5,2.5,3.8,2.5,3.0,3.5,3.0,4.0,2.5,1.0,3.0,3.0,3.8,2.5,3.0,2.0,2.5,3.5,3.8,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.5,3.0,4.0,3.0,3.0,3.0,3.0,3.0,2.5,3.0,2.5,3.5,3.0,4.0,2.5,1.0,3.0,3.0,3.0,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+3.0,2.5,2.5,1.5,3.0,2.0,2.5,3.0,2.5,2.5,2.5,2.5,2.5,4.0,3.0,2.0,3.0,3.0,2.0,0,Trung bình,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+3.0,2.5,3.0,1.5,2.5,3.0,2.0,4.0,1.0,1.5,2.5,2.0,2.5,4.0,2.5,2.5,1.5,3.0,3.0,0,Trung bình,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+3.0,1.5,2.5,3.0,3.0,3.0,0.0,3.5,2.0,2.5,0.0,0.0,3.0,0.0,3.0,0.0,3.8,0.0,0.0,0,Trung bình yếu,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+3.0,2.5,3.0,1.5,2.5,1.5,2.5,3.0,2.5,1.0,2.5,3.0,2.5,4.0,2.5,2.5,3.0,2.5,2.5,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+1.5,2.5,3.0,2.5,2.5,2.0,1.5,3.0,1.0,2.0,2.5,2.5,1.5,2.5,2.5,3.0,2.5,3.0,2.5,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+3.5,2.0,3.0,2.0,2.5,3.0,2.0,2.5,2.0,2.5,2.5,3.0,3.0,0.0,3.0,2.0,1.0,3.0,3.5,0,Trung bình,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.5,2.5,1.5,1.5,3.0,2.5,1.0,3.0,1.0,2.5,2.0,2.5,3.0,4.0,2.5,1.5,2.0,2.5,4.0,0,Trung bình,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.5,2.5,3.8,2.0,2.5,3.0,1.0,3.5,1.5,2.5,2.5,2.5,2.5,2.5,2.5,2.0,3.5,2.5,4.0,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+3.0,2.5,4.0,2.0,3.0,3.0,2.5,3.0,2.5,3.0,2.5,3.0,2.5,4.0,2.5,2.0,3.0,2.5,3.0,1,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
+2.5,3.0,3.0,1.5,2.5,3.8,1.5,3.5,1.5,2.5,2.5,3.0,2.5,4.0,1.0,1.0,1.5,2.5,3.0,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+3.0,2.5,3.0,3.0,3.0,3.0,2.5,4.0,1.0,3.0,3.0,3.0,3.5,4.0,3.0,2.5,3.0,3.0,3.0,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+3.0,2.5,2.5,2.0,2.5,3.0,1.5,2.5,3.5,3.0,3.0,2.5,1.0,2.5,3.0,3.5,2.0,2.5,3.5,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+3.0,3.0,4.0,1.5,3.0,3.0,3.0,3.0,2.5,3.0,2.5,3.0,1.5,3.8,3.5,3.0,1.5,3.0,4.0,1,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
+2.5,2.5,3.0,1.0,3.0,2.5,1.5,3.5,0.0,2.0,0.0,3.0,1.5,2.5,2.5,2.5,2.5,0.0,3.5,0,Trung bình yếu,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.0,1.5,2.5,1.0,2.5,2.5,2.5,0.0,1.0,3.0,2.0,1.5,1.5,0.0,2.5,2.5,2.5,0.0,0.0,0,Trung bình yếu,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.5,3.0,2.5,1.5,3.0,3.0,2.0,2.5,2.5,2.5,2.5,2.0,1.0,4.0,1.5,2.5,1.0,3.0,2.5,0,Trung bình,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.5,1.5,3.0,2.5,2.5,2.0,2.5,2.5,1.5,2.0,2.5,3.0,3.0,3.8,3.0,2.0,3.0,3.0,3.0,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+3.8,2.5,3.5,2.5,3.0,3.0,2.0,3.5,3.0,3.0,3.0,3.5,3.0,4.0,3.8,3.0,3.0,3.0,3.5,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.5,2.5,3.8,1.5,3.0,3.0,3.0,4.0,4.0,2.5,2.5,3.0,2.5,3.0,2.0,3.0,3.0,3.8,3.8,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.5,2.5,3.5,3.5,2.5,0.0,3.0,2.5,0.0,1.5,0.0,3.0,3.0,0.0,0.0,3.0,3.0,0.0,0.0,0,Trung bình yếu,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.5,3.0,3.0,2.5,3.0,2.5,2.0,3.0,2.0,3.0,3.0,3.0,2.5,4.0,3.0,3.5,3.5,3.0,3.8,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+1.0,1.5,3.8,2.0,2.5,2.5,3.0,4.0,2.5,2.0,2.5,3.0,2.0,2.5,3.0,3.0,3.0,3.0,4.0,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+3.0,2.5,3.0,3.0,3.0,3.0,1.0,2.5,2.5,2.5,2.5,3.8,3.0,3.8,3.5,3.0,2.0,3.0,3.0,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+1.5,2.5,3.5,2.5,2.5,0.0,1.0,2.5,0.0,1.5,2.5,1.0,2.0,0.0,3.0,3.5,0.0,2.5,0.0,0,Trung bình yếu,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.5,2.5,3.5,2.5,2.5,1.0,1.0,2.5,0.0,2.0,1.0,2.5,2.5,0.0,2.0,2.5,2.5,2.5,0.0,0,Trung bình yếu,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+3.0,2.0,2.5,1.0,3.0,2.5,1.5,3.0,1.5,2.5,2.5,2.5,2.5,3.8,3.0,3.0,3.0,3.0,3.0,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.5,3.0,2.5,1.5,2.5,2.5,0.0,3.0,0.0,1.5,2.5,2.5,2.5,3.5,3.0,3.0,2.5,2.0,3.5,0,Trung bình,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.5,2.5,3.5,1.5,3.0,2.5,2.0,4.0,2.5,2.5,2.5,3.0,1.5,3.0,2.0,3.5,3.0,2.5,0.0,0,Trung bình,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+3.0,2.5,3.5,2.0,3.0,2.5,1.0,3.0,1.0,2.5,1.5,3.0,1.5,0.0,3.0,2.0,2.0,0.0,0.0,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+3.0,3.0,3.8,2.5,3.0,1.5,3.5,3.0,2.5,2.0,3.0,3.0,2.0,3.8,3.0,2.5,4.0,3.0,3.0,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+3.0,2.0,3.5,1.5,3.0,2.5,2.5,2.5,3.0,2.5,2.5,3.0,3.0,2.0,3.0,3.5,2.5,3.0,4.0,1,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
+2.5,2.5,3.0,2.5,2.5,1.0,2.0,1.0,1.5,1.0,2.5,1.5,2.5,1.5,2.5,1.5,2.5,2.0,2.5,0,Trung bình,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+3.5,2.5,2.5,1.5,3.0,2.5,2.5,2.5,2.5,3.0,3.0,3.0,2.0,3.8,3.0,2.5,3.0,2.5,3.0,1,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
+3.0,2.5,2.5,1.5,3.0,2.5,2.0,3.0,1.0,2.0,3.0,2.5,2.0,4.0,3.0,3.0,3.0,3.8,4.0,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.5,3.0,3.5,1.5,3.5,2.5,3.0,4.0,1.0,1.5,2.5,3.5,3.0,3.0,3.8,3.8,2.5,3.0,2.5,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.5,2.5,2.0,1.5,3.0,3.0,3.0,2.5,2.5,2.0,3.0,2.5,3.0,4.0,3.0,3.0,2.5,3.0,3.0,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.5,2.5,2.5,1.0,3.0,3.0,2.5,2.5,2.5,2.5,2.0,3.0,2.0,3.8,3.5,3.0,3.0,3.0,2.5,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+3.0,3.0,3.5,3.5,2.5,2.5,2.5,3.0,2.0,3.0,3.0,3.0,3.0,4.0,3.0,3.0,3.0,3.5,3.5,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+3.0,2.5,3.0,3.0,3.0,3.0,3.0,3.8,3.0,2.5,2.5,3.0,2.5,3.8,3.0,3.0,3.5,2.5,2.5,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.5,2.5,3.0,1.5,3.5,2.5,2.5,3.5,3.0,2.0,2.5,3.0,2.5,4.0,3.8,3.5,3.0,3.0,3.5,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+3.0,3.0,3.0,2.0,3.0,3.0,3.0,3.8,2.5,2.5,2.5,3.5,3.0,3.0,1.0,3.0,3.0,3.0,4.0,1,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,5
+3.0,2.0,2.5,1.5,3.0,2.5,2.5,2.5,2.0,2.0,3.0,3.5,3.0,4.0,2.5,3.0,3.0,3.5,2.5,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.5,3.0,3.5,2.0,3.5,3.0,3.0,4.0,3.0,2.5,2.5,3.0,3.8,3.0,2.5,2.0,3.0,3.0,2.5,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+3.0,2.5,3.8,2.5,3.0,2.5,2.5,3.5,2.0,1.5,2.5,3.0,3.5,3.0,2.5,3.0,3.0,3.0,4.0,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+3.0,3.0,3.0,1.0,3.0,3.0,2.5,3.0,3.0,3.0,3.0,2.5,2.5,3.5,2.5,3.8,3.5,3.0,3.5,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+2.0,2.0,2.0,0.0,2.5,2.5,3.0,2.0,2.5,0.0,1.5,1.5,2.5,3.5,3.0,3.0,1.0,0.0,0.0,0,Trung bình yếu,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4
+3.0,3.5,3.8,2.5,3.0,3.0,1.5,2.5,2.0,3.0,2.5,3.0,2.0,4.0,2.0,3.5,2.5,3.0,3.0,0,Khá,Vượt quá thời hạn tốt nghiệp,Vượt quá thời hạn tốt nghiệp do không đạt toeic,4

@@ -1,0 +1,2379 @@
+================================================================================
+        NHÍ NOTE 3 - GIẢI THÍCH DỄ HIỂU TOÀN BỘ MODEL (predictor.py) + app.py
+        Đề tài: Dự đoán xếp loại tốt nghiệp sinh viên HTTT bằng XGBoost
+        Đối tượng đọc: NHÍ + người chưa hiểu code, chuẩn bị bảo vệ hội đồng.
+        Tất cả thuật ngữ kỹ thuật được giải nghĩa bằng tiếng Việt + ví dụ
+        thực tế. Mỗi tham số đều có: "Ý nghĩa là gì?" + "Tại sao chọn?"
+================================================================================
+
+MỤC LỤC
+--------------------------------------------------------------------------------
+PHẦN 1. NÓI NGẮN GỌN HỆ THỐNG LÀM GÌ?
+PHẦN 2. PREDICTOR.PY - MÔ HÌNH DỰ ĐOÁN
+   2.1. Hình dung tổng quát
+   2.2. Class XGBoostGraduationFramework - một mô hình con
+   2.3. Class XGBoostMultiModelPredictor - bộ 10 mô hình
+   2.4. Hàm train_and_save_xgboost_splits - quy trình huấn luyện
+PHẦN 3. APP.PY - WEB APP
+   3.1. Hình dung tổng quát
+   3.2. Các tham số cấu hình + biến môi trường
+   3.3. Đăng ký / đăng nhập / phân quyền
+   3.4. Module dự đoán đơn (1 SV)
+   3.5. LIME - giải thích kết quả AI
+   3.6. Module dự đoán hàng loạt (batch)
+   3.7. Module quản trị
+   3.8. Lịch sử + dashboard sinh viên
+PHẦN 4. THUẬT NGỮ KỸ THUẬT - GIẢI NGHĨA BÌNH DÂN
+PHẦN 5. CÂU HỎI HỘI ĐỒNG CÓ THỂ HỎI + CÁCH TRẢ LỜI
+   5.1. Câu hỏi MỞ MÀN (dễ - hỏi tổng quát)
+   5.2. Câu hỏi VỀ DỮ LIỆU
+   5.3. Câu hỏi VỀ MÔ HÌNH (XGBoost + bundle 10 model)
+PHẦN 6. GIẢI THÍCH CHI TIẾT TOÀN BỘ THAM SỐ (DEEP DIVE)
+   6.1. Tham số XGBoost đang set trong code
+   6.2. Tham số XGBoost dùng default (comment out)
+   6.3. Tham số XGBoost default khác đáng biết
+   6.4. Tham số train_test_split + SMOTE + sample_weight
+   6.5. Tham số LIME chi tiết
+   6.6. Tham số hệ thống web (Flask + JWT + MySQL)
+   6.7. Tham số nghiệp vụ (ngưỡng risk + delta + ensemble)
+   6.8. Bảng tóm tắt nhanh + câu hỏi hội đồng có thể hỏi sâu
+   5.4. Câu hỏi VỀ THAM SỐ CỤ THỂ
+   5.5. Câu hỏi VỀ KẾT QUẢ + ĐÁNH GIÁ
+   5.6. Câu hỏi VỀ LIME + GIẢI THÍCH AI
+   5.7. Câu hỏi VỀ HỆ THỐNG WEB + BẢO MẬT
+   5.8. Câu hỏi PHẢN BIỆN NẶNG (khó - "đánh sập")
+   5.9. Câu hỏi MỞ RỘNG + HƯỚNG PHÁT TRIỂN
+
+================================================================================
+PHẦN 1. NÓI NGẮN GỌN HỆ THỐNG LÀM GÌ?
+================================================================================
+
+Mục tiêu: Dự đoán XẾP LOẠI TỐT NGHIỆP của 1 sinh viên ngành Hệ thống Thông
+tin DỰA TRÊN ĐIỂM 22 môn học + TOEIC + KLTN.
+
+5 kết quả có thể trả về (gọi là 5 NHÃN / 5 LỚP):
+  1. EXC      = Tốt nghiệp loại GIỎI.
+  2. GOOD     = Tốt nghiệp loại KHÁ.
+  3. AVG      = Tốt nghiệp loại TRUNG BÌNH.
+  4. TOEIC_D  = Trễ tốt nghiệp do TOEIC không đạt.
+  5. COURSE_D = Trễ tốt nghiệp do chưa hoàn thành môn học.
+
+Mô hình lõi: XGBoost Classifier (cây gradient boosting, đa lớp).
+Kiến trúc: 10 mô hình con - mỗi học kỳ 1 mô hình:
+  - ki1 (3 môn năm 1, kỳ 1) → ki10 (22 môn năm 4, kỳ 10).
+  - Khi sinh viên nhập điểm, hệ thống chọn các model phù hợp với số môn
+    đã nhập, rồi GỘP kết quả lại (ensemble) theo trọng số.
+
+Web app (Flask): cho phép sinh viên / giáo viên / admin đăng nhập, nhập
+điểm, xem kết quả dự đoán, gợi ý cải thiện, lịch sử, dự đoán hàng loạt.
+
+================================================================================
+PHẦN 2. PREDICTOR.PY - MÔ HÌNH DỰ ĐOÁN
+================================================================================
+
+------------------------------------------------------------
+2.1. HÌNH DUNG TỔNG QUÁT
+------------------------------------------------------------
+
+File predictor.py có 3 phần chính:
+  (A) Class XGBoostGraduationFramework: ĐÓNG GÓI 1 mô hình XGBoost cho
+      1 học kỳ. Nó biết: train, predict, save, load, kiểm tra điểm hợp lệ.
+  (B) Class XGBoostMultiModelPredictor: KHO CHỨA 10 mô hình con (ki1 →
+      ki10) + logic gộp kết quả khi dự đoán.
+  (C) Các hàm tiện ích: train_and_save_xgboost_splits (train + lưu cả 10
+      model), load_xgboost_splits_models / _bundle (đọc model từ file).
+
+Khi web app khởi động, nó đọc bundle xgb_splits_bundle.pkl - 1 file duy
+nhất chứa CẢ 10 model + thông tin label_encoder + danh sách môn → web
+sẵn sàng phục vụ dự đoán mà KHÔNG cần train lại.
+
+------------------------------------------------------------
+2.2. CLASS XGBoostGraduationFramework (dòng 12-186)
+------------------------------------------------------------
+
+==> __init__ (dòng 13-21): Khởi tạo
+  - self.xgb_model = None       : nơi chứa XGBoost Classifier (chưa train).
+  - self.label_encoder = None   : bộ chuyển ĐỔI tên nhãn ("Giỏi") <→ số (3).
+  - self.subject_columns = None : danh sách MÔN mà model này nhận làm input.
+  - self.X_train_for_lime = None: lưu dữ liệu training để LIME dùng giải
+                                  thích sau này.
+  - self.score_ranges = [0, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 3.8, 4.0]
+        → 9 mức điểm hợp lệ cho môn thường (theo thang 4).
+  - self.subject_score_constraints = {'KLTN': [1.5, ..., 4.0]}
+        → KLTN không có điểm 0 hoặc 1.0 (phải đạt tối thiểu 1.5).
+
+==> load_data(file_path) (dòng 23-31): Đọc CSV
+  - Đọc encoding 'utf-8-sig' (chuẩn cho Excel tiếng Việt có BOM ẩn).
+  - Loại các cột "Xếp loại", "Trạng thái", "Loai_tot_nghiep", "nhan" -
+    vì các cột này là NHÃN hoặc dữ liệu phụ, không phải đặc trưng đầu vào.
+  - subject_columns = các cột còn lại = các môn học.
+
+==> train_xgboost(df, use_smote, use_class_weight, smote_k_neighbors)
+    (dòng 33-99): HUẤN LUYỆN
+
+  THAM SỐ ĐẦU VÀO:
+  - df: DataFrame chứa toàn bộ dữ liệu.
+  - use_smote (bool, mặc định True):
+      → CÓ dùng kỹ thuật SMOTE (sinh thêm mẫu cho lớp ÍT) hay không?
+      → Mục đích: cân bằng số lượng SV mỗi loại tốt nghiệp.
+  - use_class_weight (bool, mặc định True):
+      → Có gán TRỌNG SỐ MẪU cho lớp hiếm hay không?
+      → Trọng số càng cao thì model càng "chú ý" đến lớp đó.
+  - smote_k_neighbors (int, mặc định 3):
+      → Tham số k của SMOTE - số láng giềng dùng để nội suy mẫu mới.
+      → Nếu lớp hiếm có < (k+1) mẫu → tự co k xuống cho phù hợp.
+
+  CÁC BƯỚC BÊN TRONG:
+  1) X = df[subject_columns], y = df['Loai_tot_nghiep'].
+  2) LabelEncoder fit y → đổi nhãn chữ thành số (vì XGBoost chỉ làm việc
+     với số).
+  3) train_test_split(X, y, test_size=0.2, random_state=42, stratify=y).
+     - test_size=0.2 nghĩa là LẤY 20% ra làm tập test, 80% train.
+     - random_state=42 cố định để CHẠY LẠI ra kết quả y hệt (deterministic).
+     - stratify=y giữ TỈ LỆ NHÃN trong train/test giống nhau (rất quan
+       trọng với data mất cân bằng).
+  4) Lưu X_train (chưa SMOTE) vào X_train_for_lime - vì LIME cần thấy
+     phân phối DATA THẬT, không phải SMOTE đã nhân bản.
+  5) Nếu use_smote=True: chạy SMOTE oversampling lớp hiếm.
+  6) Nếu use_class_weight=True: tính sample_weight 'balanced'.
+  7) Tạo XGBClassifier với các siêu tham số:
+       - n_estimators=100: số cây trong rừng gradient boosting.
+                            (càng nhiều → càng học kỹ nhưng dễ overfit).
+       - random_state=42:  cố định để reproducible.
+       - eval_metric='mlogloss': hàm đánh giá đa lớp = multi-class log loss.
+       - use_label_encoder=False: tự lo label encoding bên ngoài, tránh
+                                  warning của XGBoost.
+       (learning_rate, max_depth, subsample, colsample_bytree: dùng
+        default của XGBoost - 0.3, 6, 1.0, 1.0).
+  8) fit(X_train, y_train, sample_weight=...).
+  9) Tính accuracy trên test → in ra.
+
+==> predict(input_scores) (dòng 101-111): DỰ ĐOÁN 1 SV
+  - input_scores: dict {tên_môn: điểm}.
+  - Build input_array shape (1, N) = N môn của model này.
+  - Môn nào sinh viên KHÔNG nhập → fill 0.
+     ⚠️ Đây là điểm yếu - không phân biệt được "chưa học" vs "rớt 0 điểm".
+  - Gọi xgb_model.predict_proba → ra mảng xác suất 5 lớp.
+  - Trả về (prediction, probabilities_dict).
+
+==> save_model(model_path) / load_model(model_path) (dòng 120-158)
+  - Lưu / nạp 1 model con bằng joblib (gói gọn xgb_model, label_encoder,
+    subject_columns, X_train_for_lime trong 1 file .pkl).
+
+==> validate_score(subject, score) (dòng 160-166): KIỂM TRA ĐIỂM HỢP LỆ
+  - TOEIC: chỉ chấp nhận 0 hoặc 1 (không đạt / đạt).
+  - KLTN: chỉ chấp nhận [1.5, 2.0, 2.5, 3.0, 3.5, 3.8, 4.0].
+  - Môn khác: chỉ chấp nhận score_ranges.
+
+==> get_valid_scores(subject), get_score_validation_message(...)
+  - Hàm trả danh sách điểm hợp lệ + chuỗi thông báo lỗi nếu nhập sai.
+
+------------------------------------------------------------
+2.3. CLASS XGBoostMultiModelPredictor (dòng 189-357)
+------------------------------------------------------------
+
+Đây là "BỘ LÃI" gộp 10 model con. Nó được dùng làm `predictor` chính
+trong app.py.
+
+==> __init__ (dòng 196-204):
+  - self.models = {}: dict tên_model → XGBoostGraduationFramework.
+      (ví dụ: {'ki1': fw_ki1, 'ki2': fw_ki2, ..., 'ki10': fw_ki10}).
+  - self.subject_columns = []: HỢP của tất cả môn của 10 model con
+    (sau khi gọi _rebuild_union_subjects).
+  - score_ranges, subject_score_constraints: copy y hệt class trên để
+    web app dùng validate qua predictor.
+
+==> _rebuild_union_subjects (dòng 206-211):
+  - Gộp các subject_columns của 10 model con → 1 danh sách sắp xếp.
+  - Mục đích: UI biết tất cả môn để render form nhập điểm.
+
+==> add_model(name, framework) (dòng 213-215):
+  - Thêm 1 model con vào dict, rồi rebuild union.
+
+==> load_models(models_dir) (dòng 217-242):
+  - Quét thư mục, đọc TỪNG file .pkl, build dict models.
+  - Nếu file thiếu xgb_model / label_encoder / subject_columns → bỏ qua.
+  - Trả True nếu nạp được ≥ 1 model.
+
+==> _pick_best_model(input_scores) (dòng 244-272): (LEGACY)
+  - Chọn 1 model "tốt nhất" cho input → mode SINGLE.
+  - Logic: ưu tiên model có ĐỦ môn, fallback model overlap cao nhất.
+  - HIỆN TẠI app.py KHÔNG dùng hàm này nữa - mà dùng predict() ensemble.
+
+==> predict(input_scores) (dòng 274-328): TRÁI TIM CỦA HỆ THỐNG
+
+  THUẬT TOÁN ENSEMBLE THEO TRỌNG SỐ (Weighted Ensemble):
+
+  Bước 1: Với mỗi model con, tính 2 tỉ lệ:
+    - ratio_req  = (số môn trùng) / (tổng môn YÊU CẦU của model).
+                   → "Model này được cung cấp bao nhiêu % môn nó cần?".
+    - ratio_keys = (số môn trùng) / (tổng môn SV nhập).
+                   → "SV nhập bao nhiêu % môn mà model hiểu được?".
+
+  Bước 2: Tính score = ratio_req × ratio_keys.
+    → Số càng gần 1 = model càng "khớp" với input.
+    → Vd: SV nhập 22 môn, ki10 có 22 môn → ratio_req=1.0, ratio_keys=1.0
+      → score=1.0 (cực kỳ phù hợp).
+    → Vd: SV nhập 22 môn, ki4 chỉ có 10 môn → ratio_req=1.0,
+      ratio_keys=10/22=0.45 → score=0.45.
+
+  Bước 3: Lọc các model có score >= 0.85 × best_score.
+    - Ngưỡng 0.85 = "giữ lại các model GẦN tốt nhất".
+    - Tránh trường hợp 1 model kém pha loãng kết quả.
+
+  Bước 4: Tính weight = score² (BÌNH PHƯƠNG SCORE).
+    - Bình phương nhằm phạt model coverage thấp mạnh hơn.
+    - Vd: score 0.9 → weight 0.81, score 0.5 → weight 0.25.
+
+  Bước 5: Gộp xác suất:
+    weighted_agg[label] = Σ (probability_i × weight_i)
+    probabilities[label] = weighted_agg[label] / total_weight
+    → Đảm bảo tổng xác suất = 1.
+
+  Bước 6: Lấy label có xác suất CAO NHẤT → prediction cuối.
+
+==> validate_score / get_valid_scores / get_score_validation_message
+  (dòng 331-357): copy y hệt class XGBoostGraduationFramework.
+
+------------------------------------------------------------
+2.4. CÁC HÀM TRAIN & LOAD BUNDLE (dòng 360-563)
+------------------------------------------------------------
+
+==> train_and_save_xgboost (dòng 360-364): RAISE ERROR.
+  - Hàm cũ giờ bị deprecate. Hệ thống ÉP dùng splits → train_and_save_
+    xgboost_splits.
+
+==> train_and_save_xgboost_splits(splits_dir, models_dir, save_individual,
+    use_smote, use_class_weight, smote_k_neighbors) (dòng 367-499):
+
+  THAM SỐ:
+  - splits_dir: thư mục chứa 10 file ki*.csv (mặc định: ./splits/).
+  - models_dir: thư mục lưu model (mặc định: ./models/xgb_splits/).
+  - save_individual (bool): nếu True → lưu thêm 10 file .pkl riêng cho
+    từng kỳ. Mặc định False (chỉ lưu bundle gộp).
+  - use_smote, use_class_weight, smote_k_neighbors: chuyển xuống cho
+    từng train_xgboost.
+
+  LUỒNG XỬ LÝ:
+  1) Đọc tất cả file ki*.csv trong splits_dir.
+  2) Sort theo thứ tự số (ki1 → ki10), KHÔNG theo alphabet (tránh
+     ki10 đứng trước ki2).
+  3) Loop từng file:
+       a. fw = XGBoostGraduationFramework()
+       b. df = fw.load_data(csv_path)
+       c. fw.train_xgboost(df, ...) → accuracy.
+       d. Nếu save_individual → fw.save_model("ki<n>.pkl").
+       e. metrics_rows.append({split, csv, n_rows, n_features, accuracy}).
+       f. bundle.add_model(name, fw).
+  4) Lưu metrics_library.json + metrics_library.csv (thư viện kết quả 10
+     run cho báo cáo Bảng 4.X).
+  5) Lưu bundle xgb_splits_bundle.pkl - 1 file chứa CẢ 10 model.
+
+==> load_xgboost_splits_models(models_dir) (dòng 502-522):
+  - Ưu tiên: nếu có xgb_splits_bundle.pkl → nạp bundle.
+  - Fallback: nạp từng .pkl riêng nếu không tìm thấy bundle.
+
+==> load_xgboost_splits_bundle(bundle_path) (dòng 525-563):
+  - joblib.load file bundle → payload dict.
+  - Tách 'models' (dict 10 model) → wrap vào XGBoostMultiModelPredictor.
+  - Trả None nếu file lỗi / không có model nào hợp lệ.
+
+==> __main__: chạy `python predictor.py` → train_and_save_xgboost_splits().
+
+⚠️ DEAD CODE: dòng 569-687 có 2 hàm validate_predictions_sample +
+compare_with_baseline KHÔNG bao giờ chạy (chúng được khai báo NESTED
+trong if __name__ block, không có self → unreachable). Có thể xoá khi
+clean code.
+
+================================================================================
+PHẦN 3. APP.PY - WEB APP
+================================================================================
+
+------------------------------------------------------------
+3.1. HÌNH DUNG TỔNG QUÁT
+------------------------------------------------------------
+
+app.py là FILE LỚN (~6300 dòng) chạy web app Flask. Nó đảm nhiệm:
+
+  - Đăng ký / đăng nhập / phân quyền (student / teacher / admin).
+  - Đa ngôn ngữ vi/en (Flask-Babel).
+  - Dự đoán 1 SV (theo MSSV hoặc theo điểm nhập trên form).
+  - Dự đoán hàng loạt (batch theo CSV hoặc theo lớp).
+  - Lịch sử dự đoán (lưu MySQL prediction_history).
+  - Dashboard sinh viên (xem tiến trình theo thời gian).
+  - Quản trị (admin/scores, admin/users, admin/homeroom).
+  - LIME: giải thích AI - phân tích mỗi feature ảnh hưởng kết quả ra sao.
+  - Gợi ý cải thiện (rule-based fallback nếu LIME rỗng).
+  - Cảnh báo "Nguy cơ trễ tốt nghiệp" + "So với lần trước".
+
+Cấu trúc trên đĩa:
+  app.py / predictor.py  : code Python.
+  templates/             : HTML Jinja2 (index, history, batch_dashboard,
+                           admin_scores, login, etc.).
+  static/                : CSS + JS + ảnh.
+  translations/{vi,en}/  : file .po cho i18n.
+  models/xgb_splits/     : bundle XGBoost.
+  splits/                : 10 file ki*.csv để train.
+  uploads/               : avatar SV + kết quả batch JSON.
+  test/                  : notebook out-of-sample validation.
+
+------------------------------------------------------------
+3.2. CẤU HÌNH + BIẾN MÔI TRƯỜNG (dòng 1-50)
+------------------------------------------------------------
+
+  MAX_CONTENT_LENGTH = 16 * 1024 * 1024 (16MB):
+    → Giới hạn file upload (CSV điểm hàng loạt). Tránh DoS bằng file lớn.
+
+  UPLOAD_FOLDER (env: UPLOAD_FOLDER, default 'uploads'):
+    → Thư mục lưu file người dùng upload (CSV + avatar).
+
+  JWT_SECRET_KEY (env: JWT_SECRET_KEY):
+    → Khoá bí mật ký JWT token đăng nhập. PRODUCTION BẮT BUỘC.
+    → Mặc định dev: 'dev-insecure-change-me' (chỉ dev local).
+
+  FLASK_SECRET_KEY (env: FLASK_SECRET_KEY):
+    → Khoá bí mật ký session cookie. PRODUCTION BẮT BUỘC.
+
+  SESSION_COOKIE_HTTPONLY = True:
+    → Cookie không thể đọc bằng JavaScript (chống XSS đánh cắp session).
+
+  SESSION_COOKIE_SAMESITE = 'Lax':
+    → Chống CSRF cơ bản: cookie không gửi cross-site.
+
+  SESSION_COOKIE_SECURE: bật chỉ khi production có HTTPS thật.
+
+  FLASK_ENV = 'production': nếu bật → fail-fast nếu thiếu các SECRET_KEY.
+
+------------------------------------------------------------
+3.3. I18N - ĐA NGÔN NGỮ (dòng 49-119)
+------------------------------------------------------------
+
+  - SUPPORTED_LANGUAGES = ['vi', 'en'].
+  - BABEL_DEFAULT_LOCALE = 'vi' (tiếng Việt).
+  - select_locale(): lấy ngôn ngữ từ session → header Accept-Language → 'vi'.
+  - URL: ?lang=en để đổi ngôn ngữ.
+  - Sau khi sửa file .po cần `pybabel compile -d translations` + restart
+    Flask để có hiệu lực.
+
+------------------------------------------------------------
+3.4. KẾT NỐI MYSQL (dòng 530-563)
+------------------------------------------------------------
+
+  Biến môi trường (mặc định cho XAMPP local):
+    MYSQL_HOST     = 'localhost'
+    MYSQL_PORT     = 3306
+    MYSQL_USER     = 'root'
+    MYSQL_PASSWORD = '' (rỗng - XAMPP)
+    MYSQL_DATABASE = 'SinhVien' (thử 'SinhVien' rồi 'sinhvien').
+
+  _get_mysql_connection(): tự thử các tên DB phổ biến để dễ chạy trên
+    máy khác (case-insensitive vì MySQL trên Mac vs Linux khác).
+
+  BẢNG QUAN TRỌNG:
+  - users (id, username, password, role): tài khoản đăng nhập.
+  - teacher_profiles (username, ho_dem, ten, email, phone,
+    homeroom_classes): hồ sơ giáo viên + danh sách lớp chủ nhiệm.
+  - sinhvien_scores (MSSV, Ho_dem, Ten, Lop, Nganh, + cột điểm 22 môn +
+    TOEIC + KLTN): điểm sinh viên.
+  - prediction_history (id, mssv, input_data, prediction_result,
+    prediction_with_toeic, analysis_result, analysis_summary, timestamp):
+    lịch sử dự đoán.
+  - classes (id, class_name): danh sách lớp.
+
+------------------------------------------------------------
+3.5. ĐĂNG KÝ / ĐĂNG NHẬP / PHÂN QUYỀN (dòng 566-1900)
+------------------------------------------------------------
+
+  3 ROLE: student / teacher / admin.
+
+  ROUTES:
+  - GET/POST /login          : student đăng nhập (MSSV + mật khẩu).
+  - GET/POST /login_teacher  : teacher/admin đăng nhập.
+  - POST /register           : student tự đăng ký (mặc định role student).
+  - GET/POST /change_password: đổi mật khẩu.
+
+  MẬT KHẨU:
+  - generate_password_hash (PBKDF2 mặc định 600k iterations).
+  - _verify_password (dòng 566-578): CHẤP NHẬN CẢ:
+      (a) plaintext bằng nhau (legacy - data cũ chưa hash).
+      (b) check_password_hash (sau khi user đổi mật khẩu mới hashed).
+    ⚠️ Plaintext branch là LEGACY SUPPORT, production thật cần migration.
+
+  POLICY MẬT KHẨU MỚI (dòng 629-651):
+  - Tối thiểu 8 ký tự.
+  - Có ít nhất 1 chữ thường, 1 chữ HOA, 1 chữ số, 1 ký tự đặc biệt.
+
+  GUARD CHO TEACHER (dòng 1942-1969):
+  - _teacher_guard_json: trả 401/403 nếu không phải teacher/admin.
+  - _teacher_require_allowed_class: teacher chỉ thao tác lớp mình chủ
+    nhiệm (qua homeroom_classes). Admin xem tất cả lớp.
+
+  JWT TOKEN: phát hành khi đăng nhập, dùng song song với session cookie.
+
+------------------------------------------------------------
+3.6. DỰ ĐOÁN 1 SINH VIÊN (dòng 2065-2912)
+------------------------------------------------------------
+
+  ==> _predict_student_by_mssv_core(mssv, additional_scores=...)
+       (dòng 2597 trở đi): Hàm CỐT LÕI.
+
+       LUỒNG XỬ LÝ:
+       1. Lấy thông tin SV + điểm từ MySQL sinhvien_scores.
+       2. Build input_scores qua validate_score (predictor).
+       3. GHI ĐÈ điểm từ additional_scores nếu user nhập thêm.
+       4. Gọi predictor.predict(input_scores) → (label, probs).
+       5. Nếu TOEIC=1 nhưng model trả nhãn "thiếu TOEIC" → OVERRIDE.
+          (vì model bundle có thể trả TOEIC_D do quán tính dữ liệu).
+       6. Tính toeic_comparison: chạy lại model với TOEIC khác nhau
+          để hiện so sánh "nếu đậu TOEIC thì kết quả thế nào".
+          (chỉ với khoá ≤ K21 - năm 4 trở lên).
+       7. Gọi LIME → explain_prediction_with_lime → suggestions.
+       8. Nếu LIME rỗng/lỗi → fallback rule-based
+          _build_future_attention_suggestions.
+       9. Lưu prediction_history (best-effort, lỗi không gãy app).
+
+  ==> /api/predict_student POST (dòng 2851-2868):
+       API public cho student gửi MSSV + điểm bổ sung → trả kết quả +
+       gợi ý.
+
+  ==> /api/teacher/predict_student POST (dòng 2868-2911):
+       Bản cho teacher/admin - có guard lớp chủ nhiệm.
+
+  ==> /predict POST (dòng 4883-5049):
+       Route cũ - SV nhập điểm vào form, không cần MSSV. Trả kết quả +
+       gợi ý LIME + fallback rule-based.
+
+  CÁC HÀM XỬ LÝ NHÃN PHỤ:
+  - _coerce_toeic_pass_value (dòng 2981-3007): chuẩn hoá TOEIC từ nhiều
+    định dạng (1, '1', 'đạt', 'pass', True, 1.0...) → 0/1/None.
+  - _xgb_predict_for_response (dòng 3008-3024): wrapper an toàn quanh
+    predictor.predict, trả 4 giá trị (label, probs, max_label, max_prob).
+  - _is_graduated_label, _is_toeic_missing_label: phân loại nhãn.
+  - _compute_toeic_comparison (dòng 3043-3113): chạy model 2 lần
+    (TOEIC=1 vs bỏ TOEIC) → so sánh.
+  - _pick_target_label (dòng 3141-3158): tìm nhãn ĐÍCH cao hơn 1 bậc
+    (vd Khá → Giỏi) để gợi ý cải thiện.
+  - _build_future_attention_suggestions (dòng 3240-3411): RULE-BASED
+    fallback suggest - simulation: thử +0.5 mỗi môn, max 3 bước, chọn
+    kịch bản ít cost nhất đạt target_level.
+
+------------------------------------------------------------
+3.7. LIME - GIẢI THÍCH AI (dòng 2014-2532)
+------------------------------------------------------------
+
+  LIME (Local Interpretable Model-Agnostic Explanations) là kỹ thuật
+  giải thích DỰ ĐOÁN ĐƠN LẺ của model "hộp đen".
+
+  CƠ CHẾ LIME (1 dòng): "Sinh nhiều mẫu xung quanh input → predict
+  bằng XGBoost → fit model TUYẾN TÍNH (đơn giản, dễ hiểu) khớp với output
+  XGBoost → trọng số tuyến tính = ảnh hưởng feature".
+
+  KIẾN TRÚC SPLIT-AWARE (mới):
+  - 10 explainer riêng cho 10 model con (cache theo split_key).
+  - Khi predict 1 SV: xác định split_key từ MSSV (24→ki2, 23→ki4, 22→ki6,
+    21→ki8, 20-→ki10) hoặc từ overlap môn → lấy đúng explainer của split.
+
+  CÁC HÀM CHÍNH:
+  - _detect_split_key_from_mssv (dòng 2019-2034): map prefix MSSV → split.
+  - _detect_split_key_from_scores (dòng 2036-2062): fallback nếu thiếu MSSV.
+  - _get_predictor_model (dòng 2065-2113): trả XGBClassifier của split.
+  - _get_feature_columns (dòng 2115-2138): trả danh sách môn của split.
+  - _get_class_names (dòng 2140-2184): trả 5 nhãn (label_encoder.classes_).
+  - _prepare_lime_input (dòng 2186-2224): build pd.DataFrame 1 row đúng
+    thứ tự feature_columns; missing/NaN → 0.0.
+  - _get_lime_explainer (dòng 2226-2278): tạo LimeTabularExplainer,
+    cache theo split_key. Tham số:
+      * mode='classification'.
+      * discretize_continuous=True (bin điểm liên tục thành quartile -
+        tốt cho điểm rời rạc 9 bậc).
+      * random_state=42 (deterministic).
+      * feature_names = subject_columns của split.
+      * class_names = label_encoder.classes_.
+  - _predict_proba_for_lime (dòng 2280-2336): wrap predict_proba của
+    XGBoost cho LIME gọi qua _lime_current_split['key'].
+  - explain_prediction_with_lime (dòng 2338-2382): orchestrator chính.
+    Tham số:
+      * top_labels=1: chỉ giải thích lớp ARGMAX (lớp được chọn).
+      * num_features=8: 8 feature ảnh hưởng nhất.
+  - _parse_lime_feature (dòng 2384-2430): regex parse "HTTTQL <= 3.00"
+    → ('HTTTQL', '<=', 3.0).
+  - _suggest_target_score (dòng 2431-2531): tính TARGET cần đạt.
+    * TOEIC → target=1.
+    * Môn khác → điểm hợp lệ nhỏ nhất cao hơn threshold.
+  - build_suggestions_from_lime (dòng 2532-2596): build list gợi ý
+    {subject, current_score, target_score, reason, importance}. Sort
+    theo importance, lấy top 5. Bỏ feature có |weight| < 0.01.
+
+  FALLBACK RULE-BASED: nếu LIME rỗng/lỗi →
+  _build_future_attention_suggestions chạy simulation +0.5 mỗi môn.
+
+------------------------------------------------------------
+3.8. DỰ ĐOÁN HÀNG LOẠT (BATCH) (dòng 5132-5905)
+------------------------------------------------------------
+
+  2 CHẾ ĐỘ:
+  (a) /batch_predict_students (POST):
+        - Input: danh sách MSSV hoặc tên lớp.
+        - Hệ thống đọc điểm từ MySQL → predict từng SV → gộp.
+  (b) /batch_predict (POST):
+        - Input: file CSV/Excel upload (cột MSSV + cột điểm).
+        - Hệ thống parse → predict → gộp.
+
+  LƯU KẾT QUẢ:
+  - Mỗi batch tạo 1 batch_id duy nhất (timestamp + random).
+  - Lưu JSON ở uploads/batch_results/<batch_id>.json.
+
+  ROUTES XEM KẾT QUẢ:
+  - /batch_dashboard/<batch_id>          : trang dashboard chính.
+  - /batch_dashboard/<id>/detail/<sid>   : chi tiết 1 SV trong batch.
+  - /batch_dashboard/<id>/data           : full payload JSON (cho search
+                                            + export).
+  - /batch_dashboard/<id>/download       : tải Excel kết quả.
+
+  CHỨC NĂNG MỚI: TÌM KIẾM MSSV TRONG BATCH (templates/batch_dashboard.html):
+  - Ô search client-side filter MSSV trong toàn bộ payload.
+  - Debounce 300ms.
+  - Top 5 kết quả dạng dropdown, click → trang chi tiết SV.
+
+------------------------------------------------------------
+3.9. QUẢN TRỊ (ADMIN) (dòng 3690-4836)
+------------------------------------------------------------
+
+  - /admin                 : landing page admin.
+  - /admin/users           : CRUD user + import CSV bulk.
+  - /admin/users/<id>/edit : sửa user (đổi role / reset password).
+  - /admin/homeroom        : phân lớp chủ nhiệm cho teacher.
+  - /admin/homeroom/manage : tạo / xoá lớp.
+  - /admin/scores          : admin sửa điểm 1 SV / import điểm hàng loạt
+                              từ CSV (admin_scores.html).
+  - /admin/batch           : admin chạy batch prediction.
+
+  IMPORT CSV: dùng pandas đọc, validate điểm qua predictor.validate_score,
+    rồi upsert vào sinhvien_scores.
+
+------------------------------------------------------------
+3.10. LỊCH SỬ + DASHBOARD SINH VIÊN (dòng 6173-6306)
+------------------------------------------------------------
+
+  - /history          : danh sách dự đoán của SV đang đăng nhập.
+  - /history/<id>     : chi tiết 1 dự đoán cũ.
+  - /history_teacher  : teacher xem lịch sử SV (cùng lớp chủ nhiệm).
+  - /api/student_dashboard (dòng 238-504): dashboard 3 phần:
+      * trend (12 record gần nhất - chart đường).
+      * history (5 record phân trang - bảng).
+      * recent (10 record - summary phải).
+      + delta_pct = current_risk - prev_risk → cảnh báo tiến bộ / sụt.
+
+  TÍNH RỦI RO (RISK):
+  - _compute_delay_risk (dòng 3483-3515): tổng xác suất các nhãn RỦI RO
+    (TOEIC_D + COURSE_D + ...) → giá trị [0, 1].
+  - _risk_level_from_pct (dòng 162-171):
+      * >= 70% → 'Cao'.
+      * >= 40% → 'Trung bình'.
+      * <  40% → 'Thấp'.
+  - _compute_prediction_notice (dòng 3516-3645): so sánh 2 lần dự đoán
+    gần nhất → thông báo:
+      * delta_pct > +0.05 → "Cảnh báo học tập!" (nguy cơ tăng).
+      * delta_pct < -0.05 → "Bạn đã tiến bộ hơn!" (giảm).
+      * Còn lại → "Kết quả ổn định".
+
+================================================================================
+PHẦN 4. THUẬT NGỮ KỸ THUẬT - GIẢI NGHĨA BÌNH DÂN
+================================================================================
+
+XGBoost (eXtreme Gradient Boosting):
+  → Thuật toán "boosting" - xây nhiều cây quyết định, mỗi cây sửa lỗi
+    của cây trước, cộng dồn dự đoán. Nhanh + chính xác trên data dạng
+    bảng.
+  → Trong code: từ thư viện xgboost.XGBClassifier.
+
+Multi-class classification (phân loại đa lớp):
+  → Bài toán có > 2 lớp đầu ra. Ta có 5 lớp (EXC, GOOD, AVG, TOEIC_D,
+    COURSE_D).
+
+Label Encoder:
+  → Bộ chuyển nhãn chữ ("Giỏi") sang số (3) và ngược lại. XGBoost chỉ
+    làm việc với số.
+
+Train / Test split:
+  → Chia dữ liệu thành 2 phần: 80% train (model học), 20% test (đánh
+    giá khách quan). Stratify = giữ tỉ lệ nhãn ở cả 2 phần.
+
+SMOTE (Synthetic Minority Over-sampling Technique):
+  → Kỹ thuật sinh mẫu giả cho lớp ít. Cách: lấy 1 mẫu lớp ít + 1 láng
+    giềng gần nhất cùng lớp → nội suy điểm giữa chúng = mẫu mới.
+  → Giúp model "thấy" nhiều SV Giỏi/AVG hơn, tránh thiên về lớp đông.
+
+Sample weight (trọng số mẫu) + class_weight='balanced':
+  → Thay vì sinh thêm mẫu, ta NHÂN trọng số khi train: lớp ít → trọng
+    số cao → model bị "phạt nặng" nếu dự đoán sai lớp đó.
+
+Ensemble (kết hợp nhiều model):
+  → Nhiều model cùng dự đoán, gộp kết quả → thường tốt hơn 1 model.
+  → Bundle 10 model ki1..ki10 + weighted ensemble theo overlap.
+
+LIME (Local Interpretable Model-Agnostic Explanations):
+  → Giải thích "vì sao MODEL trả kết quả X cho SV NÀY".
+  → Sinh N mẫu xung quanh SV này, fit model tuyến tính → trọng số tuyến
+    tính = ảnh hưởng feature.
+
+Hyperparameter (siêu tham số):
+  → Tham số ta CHỌN TRƯỚC khi train (không phải model học ra). Vd:
+    n_estimators=100, test_size=0.2, random_state=42.
+
+Random state (seed ngẫu nhiên):
+  → Số cố định để CHẠY LẠI ra kết quả y hệt. Trong code dùng 42.
+
+joblib:
+  → Thư viện Python serialize object ra file (.pkl). Dùng lưu model
+    XGBoost + label encoder.
+
+Flask:
+  → Web framework Python nhẹ. Dùng làm backend cho web app.
+
+Jinja2:
+  → Template engine của Flask (HTML có {% if %}, {{ var }}...).
+
+JWT (JSON Web Token):
+  → Token đăng nhập "stateless" - server không lưu session, chỉ verify
+    chữ ký token client gửi lên.
+
+PBKDF2 (Password-Based Key Derivation Function 2):
+  → Thuật toán hash mật khẩu CHẬM (chống brute force). Dùng default
+    của werkzeug.security.
+
+================================================================================
+PHẦN 5. CÂU HỎI HỘI ĐỒNG CÓ THỂ HỎI + CÁCH TRẢ LỜI
+================================================================================
+
+(Mỗi câu Q kèm A ngắn gọn, có dẫn DÒNG code nếu cần. Đọc 2-3 lần để
+thuộc trước bảo vệ.)
+
+------------------------------------------------------------
+5.1. CÂU HỎI MỞ MÀN (DỄ - HỎI TỔNG QUAN)
+------------------------------------------------------------
+
+Q1. "Em giới thiệu ngắn về đề tài?"
+A1. Em xây dựng hệ thống dự đoán XẾP LOẠI TỐT NGHIỆP của sinh viên
+    Hệ thống Thông tin dựa trên điểm 22 môn + TOEIC + KLTN. Mô hình
+    là XGBoost (10 model con theo từng học kỳ). Sản phẩm là web app
+    Flask cho student/teacher/admin, có giải thích AI (LIME) và gợi
+    ý cải thiện.
+
+Q2. "Bài toán em làm là bài toán gì?"
+A2. Bài toán PHÂN LOẠI ĐA LỚP (multi-class classification): từ điểm
+    đầu vào, dự đoán 1 trong 5 nhãn:
+    - EXC (Giỏi), GOOD (Khá), AVG (Trung bình),
+    - TOEIC_D (trễ do TOEIC), COURSE_D (trễ do môn).
+
+Q3. "Em dùng dữ liệu gì?"
+A3. - Train: 787 sinh viên khoá 2013-2019 (file loaitn_vovannhi_787.csv).
+    - Out-of-sample test: 169 SV K15-K17 (sinh_vien_chung_nhan.csv),
+      hoàn toàn độc lập với train.
+    - 22 môn học + TOEIC (0/1) + KLTN, 5 nhãn xếp loại.
+
+Q4. "Em phân chia hệ thống ra mấy module?"
+A4. 2 module chính:
+    - predictor.py: lõi mô hình XGBoost + 10 model con + ensemble.
+    - app.py: web app Flask (auth, predict, batch, LIME, history,
+      admin).
+
+Q5. "Em làm đề tài này bao lâu?"
+A5. (Trả lời theo thực tế của Nhí). Lưu ý: chuẩn bị câu trả lời CHỦ ĐỀ
+    em đầu tư công nhất (ví dụ: LIME, ensemble, batch processing).
+
+------------------------------------------------------------
+5.2. CÂU HỎI VỀ DỮ LIỆU
+------------------------------------------------------------
+
+Q6. "Em chia train/test theo tỉ lệ nào? Có stratify không?"
+A6. 80% train / 20% test, stratify=y.
+    predictor.py:46-52
+    test_size=0.2, random_state=42, stratify=y_encoded.
+
+Q7. "Vì sao stratify?"
+A7. Giữ TỈ LỆ NHÃN trong train/test giống nhau. Quan trọng khi data
+    mất cân bằng - nếu không stratify thì test có thể không có mẫu
+    lớp hiếm → đánh giá sai.
+
+Q8. "Dữ liệu có cân bằng giữa 5 nhãn không?"
+A8. Không cân bằng. Mẫu OOS 169 SV: GOOD 42.6% (72 SV), TOEIC_D 28.4%,
+    EXC 21.3%, COURSE_D 6.5%, AVG chỉ 1.2% (2 SV).
+    → Phải xử lý mất cân bằng (SMOTE + class_weight balanced).
+
+Q9. "TOEIC khác môn khác chỗ nào?"
+A9. TOEIC là cột NHỊ PHÂN 0/1 (không đạt / đạt), không phải thang 4.
+    predictor.py:160-161 validate {0, 1}.
+    Trong app.py: _coerce_toeic_pass_value chuẩn hoá 1/'1'/'đạt'/
+    'pass'/True → 1; còn lại → 0.
+
+Q10. "KLTN có khoảng điểm riêng?"
+A10. predictor.py:19-20:
+     KLTN ∈ [1.5, 2.0, 2.5, 3.0, 3.5, 3.8, 4.0]. Không có 0 hoặc 1.0
+     vì sinh viên đã đến được giai đoạn làm KLTN thì điểm tối thiểu
+     phải ≥ 1.5.
+
+Q11. "Encoding CSV?"
+A11. utf-8-sig (chuẩn Excel VN có BOM ẩn), fallback default.
+     predictor.py:24-28.
+
+Q12. "Có dữ liệu nhiễu / sai sót không? Xử lý sao?"
+A12. - Có vài hàng MSSV trùng / điểm ngoài thang → loại bằng
+       validate_score.
+     - NaN trong điểm → fill 0 (predictor.py:106).
+     ⚠️ Đây là điểm yếu - 0 vừa hợp lệ vừa "không nhập" → mơ hồ.
+
+------------------------------------------------------------
+5.3. CÂU HỎI VỀ MÔ HÌNH (XGBoost + bundle 10 model)
+------------------------------------------------------------
+
+Q13. "Vì sao chọn XGBoost?"
+A13. - Mạnh với data dạng bảng kích thước nhỏ-vừa (787 mẫu).
+     - Hỗ trợ sample_weight (xử lý mất cân bằng).
+     - predict_proba cho xác suất → tính 'Nguy cơ trễ tốt nghiệp'.
+     - Tốc độ inference nhanh, dễ serialize qua joblib.
+     - Tương thích với LIME/SHAP cho phần giải thích AI.
+
+Q14. "Vì sao chia 10 model theo HỌC KỲ?"
+A14. Mỗi kỳ có số môn ổn định. SV cùng kỳ có cùng feature space →
+     model học chính xác hơn so với 1 model tổng dùng padding 0.
+     Theo NĂM: feature thay đổi giữa 2 kỳ trong năm.
+     Theo LỚP: quá ít data.
+
+Q15. "10 model được kết hợp thế nào khi predict?"
+A15. Weighted ensemble theo overlap môn (predictor.py:274-328):
+     - ratio_req = (số môn trùng) / (môn yêu cầu của model).
+     - ratio_keys = (số môn trùng) / (môn SV nhập).
+     - score = ratio_req × ratio_keys.
+     - Giữ model có score ≥ 0.85 × best_score.
+     - weight = score² (bình phương phạt model thấp).
+     - Gộp xác suất × weight, chuẩn hoá tổng = 1.
+
+Q16. "Vì sao bình phương score (weight = score²)?"
+A16. Heuristic cân bằng giữa phạt model overlap thấp và giữ diversity:
+     - Linear (score¹): 0.7 vs 0.9 chênh không rõ.
+     - Cube (score³): quá phạt, gần như mất ensemble.
+     - Square (score²): trung dung, phân biệt rõ.
+     predictor.py:318. THỪA NHẬN: chưa ablation study.
+
+Q17. "Ngưỡng 0.85 dựa vào đâu?"
+A17. Heuristic: 0.85 = 15% tolerance "gần tốt nhất".
+     Quá thấp (0.5): pha loãng kết quả.
+     Quá cao (0.95): mất ensemble.
+     predictor.py:304. Chưa sweep tối ưu - hứa hẹn trong cải tiến.
+
+Q18. "Em huấn luyện bao nhiêu model? Lưu file gì?"
+A18. 10 model XGBoost (predictor.py:367-499 train_and_save_xgboost_
+     splits). Đóng gói thành 1 bundle xgb_splits_bundle.pkl chứa
+     dict 10 model con + label_encoder + subject_columns + X_train_
+     for_lime.
+
+Q19. "Vì sao bundle 1 file mà không 10 file riêng?"
+A19. Để LOAD NHANH + ATOMIC: web khởi động chỉ joblib.load 1 lần thay
+     vì 10 lần. Đảm bảo cả 10 model đều có (không có file lỗi).
+     Mỗi model con cũng có save_individual=True nếu cần debug.
+
+Q20. "ki9 và ki10 cùng 22 môn, cùng accuracy 0.8544. Có trùng?"
+A20. ⚠️ ĐÚNG - đã verify: `diff splits/ki9.csv splits/ki10.csv` exit
+     code 0 (file giống hệt). Lý do biện hộ: kỳ 10 là kỳ DỰ PHÒNG
+     (SV nợ môn) - thiết kế giữ đủ 10 file đại diện 10 kỳ. Có thể
+     loại 1 file để giảm bundle size + inference 1 model thừa.
+     PHẢI thừa nhận thẳng, không lảng tránh.
+
+------------------------------------------------------------
+5.4. CÂU HỎI VỀ THAM SỐ CỤ THỂ
+------------------------------------------------------------
+
+Q21. "n_estimators=100 có ý nghĩa gì? Em chọn vì sao?"
+A21. n_estimators = SỐ CÂY trong rừng gradient boosting (predictor.py:
+     83). Mỗi cây sửa lỗi cây trước. 100 là default phổ biến + đủ
+     cho dataset 787 mẫu (không cần quá nhiều). Tăng lên → dễ
+     overfit; giảm xuống → underfit.
+
+Q22. "Tại sao không tune learning_rate, max_depth, subsample?"
+A22. Trong code chúng comment out (predictor.py:84-87), dùng default
+     XGBoost (learning_rate=0.3, max_depth=6, subsample=1.0). Hứa hẹn
+     Grid Search trong hướng cải tiến.
+
+Q23. "random_state=42 có ý nghĩa?"
+A23. SEED cố định cho thuật toán ngẫu nhiên (chia train/test, sample
+     SMOTE, init cây). Đảm bảo CHẠY LẠI ra kết quả y hệt → reproducible
+     experiment, dễ debug. 42 là số phổ biến (joke "ý nghĩa cuộc sống"
+     trong Hitchhiker's Guide).
+
+Q24. "eval_metric='mlogloss' là gì?"
+A24. Multi-class log loss = -1/N × Σ Σ y × log(p̂). Càng nhỏ càng tốt.
+     XGBoost dùng để theo dõi overfit/underfit trong quá trình train.
+     'mlogloss' là chuẩn cho phân loại đa lớp.
+
+Q25. "use_label_encoder=False vì sao?"
+A25. XGBoost mặc định tự encode label, nhưng deprecate từ v1.6 → tự
+     warning. Đặt False để TỰ ENCODE bằng sklearn.LabelEncoder bên
+     ngoài (predictor.py:43) → kiểm soát tốt hơn + tránh warning.
+
+Q26. "test_size=0.2 → 20% test, tại sao không 0.3?"
+A26. Quy ước phổ biến 80/20. Với 787 mẫu → test set 158 mẫu, đủ tin
+     cậy đánh giá. 30% sẽ giảm train set → model học kém hơn.
+
+Q27. "smote_k_neighbors=3, vì sao?"
+A27. SMOTE tạo mẫu mới bằng nội suy giữa 1 mẫu lớp ít + k láng giềng
+     gần nhất. k=3 là default + cân bằng giữa diversity (k cao =
+     nhiều biến thể) và risk overfitting (k cao = mẫu xa thật).
+     Tự co k xuống nếu lớp hiếm có < k+1 mẫu (predictor.py:65).
+
+Q28. "use_smote=True và use_class_weight=True cùng lúc - có trùng?"
+A28. KHÔNG - 2 chiến lược BỔ SUNG nhau:
+     - SMOTE: tăng SỐ LƯỢNG mẫu lớp ít (data augmentation).
+     - sample_weight: NHÂN TRỌNG SỐ lớp ít trong loss function.
+     Kết hợp 2 cái: vừa có nhiều mẫu vừa được phạt nặng nếu sai.
+
+Q29. "Tham số top_labels=1, num_features=8 trong LIME?"
+A29. - top_labels=1: chỉ giải thích nhãn ARGMAX (nhãn được chọn).
+       User quan tâm "vì sao tôi được X" hơn "vì sao không Y".
+     - num_features=8: 8 feature ảnh hưởng nhất (≈ 1/3 của 22 môn -
+       cover đủ nhưng không quá nhiều).
+
+Q30. "Tham số ngưỡng |weight| < 0.01 trong build_suggestions_from_lime?"
+A30. Heuristic: feature có ảnh hưởng < 1% → không đáng kể, bỏ.
+     Có thể sweep 0.005 / 0.02 trong tương lai.
+
+Q31. "Tham số threshold delta_pct ±0.05 cho thông báo?"
+A31. _compute_prediction_notice (app.py:3516):
+     - +5%: tăng rủi ro đáng kể → "Cảnh báo".
+     - -5%: giảm đáng kể → "Tiến bộ".
+     - Khoảng [-5%, +5%] coi như nhiễu nhỏ → "Ổn định".
+     Tránh thông báo nhiễu khi rủi ro chỉ thay đổi ±1-2%.
+
+Q32. "Tham số risk levels (40%, 70%)?"
+A32. _risk_level_from_pct (app.py:162-171):
+     - >=70%: Cao (đỏ).
+     - >=40%: Trung bình (vàng).
+     - <40%:  Thấp (xanh).
+     Lựa chọn 40/70 dựa trên trải nghiệm UI - cân bằng cảnh báo và
+     tránh "cào sói".
+
+Q33. "Trend limit 12, history page_size 5, recent limit 10?"
+A33. api_student_dashboard (app.py:258-267):
+     - Trend 12 điểm: đủ cho biểu đồ đường mượt (~ 1 học kỳ).
+     - History 5 hàng/trang: gọn UI mobile.
+     - Recent 10: summary phải đủ tóm lược.
+     Toàn config UX, không ảnh hưởng accuracy.
+
+Q34. "MAX_CONTENT_LENGTH = 16MB?"
+A34. Giới hạn file upload (CSV điểm + avatar). Tránh DoS bằng file
+     khổng lồ. CSV điểm thực tế chỉ vài trăm KB.
+
+Q35. "Mật khẩu policy 8 ký tự + chữ HOA/thường/số/đặc biệt?"
+A35. Khuyến cáo OWASP / NIST. Đủ chống brute force cơ bản. Chưa có
+     check password đã rò rỉ (HaveIBeenPwned) - hứa hẹn cải tiến.
+
+------------------------------------------------------------
+5.5. CÂU HỎI VỀ KẾT QUẢ + ĐÁNH GIÁ
+------------------------------------------------------------
+
+Q36. "Accuracy in-sample của 10 model là bao nhiêu?"
+A36. (Từ metrics_library.json):
+     ki1:  3 môn, 0.4177 (41.77%)
+     ki2:  5 môn, 0.4367
+     ki3:  8 môn, 0.5443
+     ki4: 10 môn, 0.5316
+     ki5: 12 môn, 0.6076
+     ki6: 14 môn, 0.6266
+     ki7: 17 môn, 0.8228
+     ki8: 20 môn, 0.8228
+     ki9: 22 môn, 0.8544
+     ki10:22 môn, 0.8544
+     → Càng nhiều môn (gần năm cuối) → accuracy càng cao (vì có
+       TOEIC, KLTN là feature quyết định).
+
+Q37. "Accuracy out-of-sample?"
+A37. 84.02% trên 169 SV K15-K17 độc lập với train.
+     - 142 đúng / 27 sai.
+     - In-sample 85.44% vs OOS 84.02% → chênh < 2% → KHÔNG overfit
+       rõ rệt.
+
+Q38. "Bảng precision/recall/f1 OOS?"
+A38. Bảng 4.20:
+     EXC      P 1.0000 R 0.5556 F1 0.7143 (n=36)
+     GOOD     P 0.8000 R 1.0000 F1 0.8889 (n=72)
+     AVG      P 0      R 0      F1 0      (n=2)
+     TOEIC_D  P 0.8421 R 1.0000 F1 0.9143 (n=48)
+     COURSE_D P 1.0000 R 0.1818 F1 0.3077 (n=11)
+     Macro    P 0.7284 R 0.5475 F1 0.5650
+     Weighted P 0.8581 R 0.8402 F1 0.8106
+
+Q39. "27 dự đoán sai phân bố?"
+A39. - 16/36 EXC → GOOD (mô hình bảo thủ, biên Giỏi/Khá mỏng).
+     - 9/11 COURSE_D → TOEIC_D (tranh chấp nhãn: SV vừa thiếu môn
+       vừa thiếu TOEIC).
+     - 2/2 AVG → GOOD (quá hiếm, chỉ 2 mẫu, không đủ học).
+
+Q40. "COURSE_D recall chỉ 0.18 - là điểm yếu lớn?"
+A40. Vâng - thừa nhận. Tuy nhiên hệ thống BÙ bằng:
+     - _compute_delay_risk gộp tổng xác suất các nhãn RỦI RO
+       (COURSE_D + TOEIC_D + ...) → SV vẫn được cảnh báo dưới dạng
+       "có rủi ro" tổng quát.
+     - Cải tiến đề xuất: focal loss / cost-sensitive learning /
+       oversample COURSE_D mạnh hơn.
+
+Q41. "Macro avg vs Weighted avg khác nhau gì?"
+A41. - Macro: trung bình số học 5 lớp (mỗi lớp weight bằng nhau).
+     - Weighted: trung bình theo support (lớp đông weight cao).
+     AVG support=2 quá nhỏ → macro bị kéo xuống 0.55; weighted vẫn
+     0.84 vì lớp đông dự đoán tốt.
+
+Q42. "Em so sánh XGBoost với model khác chưa?"
+A42. Có - Bảng 3.7 (no SMOTE, accuracy ± std, 10 runs):
+     CatBoost            0.8519 ± 0.0262 (best)
+     Logistic Regression 0.8494 ± 0.0233
+     XGBoost             0.8487 ± 0.0282
+     Random Forest       0.8373 ± 0.0253
+     SVM                 0.8354 ± 0.0316
+     Decision Tree       0.7323 ± 0.0241
+
+Q43. "XGBoost không vượt trội thống kê (Wilcoxon p > 0.05 với 4/5).
+      Vì sao vẫn chọn?"
+A43. - Tương đương về accuracy nhưng vượt về ENGINEERING:
+       * Hỗ trợ sample_weight tốt.
+       * predict_proba cho cảnh báo rủi ro.
+       * Tương thích LIME/SHAP.
+       * Tốc độ inference nhanh.
+       * Serialize gọn qua joblib.
+     - Sẽ tinh chỉnh câu chữ trong báo cáo: "ngang ngửa SOTA +
+       lợi thế engineering".
+
+------------------------------------------------------------
+5.6. CÂU HỎI VỀ LIME + GIẢI THÍCH AI
+------------------------------------------------------------
+
+Q44. "LIME là gì?"
+A44. Local Interpretable Model-Agnostic Explanations (Ribeiro 2016).
+     - Sinh nhiều mẫu xung quanh INPUT cần giải thích.
+     - Cho XGBoost predict_proba.
+     - Fit model TUYẾN TÍNH Lasso khớp với output XGBoost.
+     - Trọng số tuyến tính = mức ảnh hưởng feature.
+     Trong code: app.py:2338 explain_prediction_with_lime.
+
+Q45. "Vì sao chọn LIME thay SHAP?"
+A45. - LIME đơn giản, dễ giải thích cho người không chuyên ML.
+     - LIME nhanh hơn KernelSHAP.
+     - Output 'feature_rule' (HTTTQL <= 3.0) human-readable hơn
+       SHAP value abstract.
+     - Hạn chế: LIME không deterministic mặc định (đã fix bằng
+       random_state=42); SHAP có nền tảng Shapley value vững hơn.
+
+Q46. "LIME có hỗ trợ bundle 10 model không?"
+A46. CÓ - phiên bản hiện tại SPLIT-AWARE:
+     - 10 explainer riêng cho ki1..ki10, cache theo split_key.
+     - Predict 1 SV → xác định split_key từ MSSV (24=ki2, 23=ki4,
+       22=ki6, 21=ki8, 20-=ki10) → lấy đúng explainer.
+     - app.py:2019 _detect_split_key_from_mssv.
+
+Q47. "LIME có deterministic không?"
+A47. CÓ - đã set random_state=42 trong LimeTabularExplainer
+     (app.py:2226). Cùng SV cùng điểm → cùng explanation.
+
+Q48. "LIME chậm ~5s/request, xử lý sao?"
+A48. - Cache explainer per split → chỉ build LẦN ĐẦU mỗi kỳ.
+     - try/except quanh LIME → không gãy chính nếu lỗi.
+     - Fallback rule-based khi LIME rỗng/lỗi.
+     - Hứa hẹn: giảm num_samples (5000→1000), async LIME, cache
+       theo input hash.
+
+Q49. "Background data cho LIME lấy từ đâu?"
+A49. predictor.models[split_key].X_train_for_lime (nếu bundle có)
+     hoặc đọc lại splits/<key>.csv khi build explainer.
+     KHÔNG dùng MySQL DB vì DB có thể không cùng phân phối train.
+
+Q50. "discretize_continuous=True có hợp lý với điểm rời rạc?"
+A50. Điểm rời rạc 9 bậc [0..4.0] + TOEIC ∈ {0,1}. LIME mặc định
+     quartile có thể tạo bin "kỳ lạ" nhưng VẪN dùng được.
+     Cải tiến: categorical_features=range(22) sẽ chính xác hơn.
+
+Q51. "LIME trả [] khi nào? Hệ thống xử lý sao?"
+A51. - Khi mọi feature weight < 0.01 → bị filter ra.
+     - Hoặc explainer crash do thiếu training_data.
+     Fallback rule-based: _build_future_attention_suggestions chạy
+     simulation thử +0.5 mỗi môn, max 3 bước.
+
+Q52. "Gợi ý cải thiện sinh ra thế nào?"
+A52. 2 nguồn:
+     (a) LIME (chính): parse feature_rule "HTTTQL <= 3.00" →
+         (subject='HTTTQL', op='<=', threshold=3.0) → suggest
+         target_score = điểm hợp lệ nhỏ nhất cao hơn 3.0 = 3.5.
+         Reason: "Theo LIME, điểm HTTTQL hiện tại ảnh hưởng đáng kể.
+         Nên cải thiện từ 3.0 lên 3.5 để tăng cơ hội tốt nghiệp đúng
+         hạn".
+     (b) Rule-based fallback (simulation): thử +0.5 mỗi môn, predict
+         lại, tìm kịch bản ít cost nhất đạt target_level.
+
+------------------------------------------------------------
+5.7. CÂU HỎI VỀ HỆ THỐNG WEB + BẢO MẬT
+------------------------------------------------------------
+
+Q53. "Có những loại tài khoản gì?"
+A53. 3 role: student / teacher / admin.
+     Routes: /login (student), /login_teacher (teacher/admin).
+
+Q54. "Teacher xem được toàn bộ SV không?"
+A54. KHÔNG - cơ chế HOMEROOM:
+     - _teacher_allowed_classes: lấy danh sách lớp chủ nhiệm.
+     - _teacher_require_allowed_class: guard từng request.
+     Teacher chỉ thao tác lớp mình chủ nhiệm. Admin xem tất cả.
+
+Q55. "Mật khẩu lưu thế nào?"
+A55. Hash bằng werkzeug.security.generate_password_hash (PBKDF2):
+     - Tạo: generate_password_hash khi register/create user.
+     - Verify: _verify_password (app.py:566-578) chấp nhận CẢ plaintext
+       (legacy) lẫn hash check_password_hash.
+     ⚠️ Plaintext branch là LEGACY SUPPORT. Production thật cần
+        migration hash hết → remove nhánh plaintext.
+
+Q56. "Có chống XSS / CSRF / SQL injection không?"
+A56. - SQL: prepared statement (mysql.connector với %s).
+     - Cookie HTTPONLY=True, SameSite=Lax (chống CSRF cơ bản).
+     - secure_filename khi upload (chống path traversal).
+     - Production fail-fast nếu thiếu JWT/FLASK secret key.
+     - ⚠️ CSRF token middleware (Flask-WTF) CHƯA tích hợp - hứa hẹn.
+
+Q57. "Khi dự đoán xong hệ thống lưu gì?"
+A57. Bảng prediction_history (MySQL):
+     - mssv, input_data (JSON), prediction_result (JSON),
+       prediction_with_toeic, analysis_result (chứa LIME +
+       suggestions), analysis_summary, timestamp.
+     save_prediction_history (app.py:1645).
+
+Q58. "Tính 'Nguy cơ trễ tốt nghiệp' thế nào?"
+A58. _compute_delay_risk (app.py:3483-3515):
+     Cộng tổng xác suất các nhãn rủi ro (TOEIC_D + COURSE_D + ...) →
+     [0, 1].
+     Phân ngưỡng: ≥70% Cao, ≥40% Trung bình, <40% Thấp.
+
+Q59. "Có dịch tiếng Anh không?"
+A59. CÓ - Flask-Babel.
+     translations/{vi,en}/LC_MESSAGES/messages.po → .mo.
+     URL: ?lang=en.
+     Sửa .po phải `pybabel compile -d translations` + restart Flask.
+
+Q60. "Triển khai trên Linux server thế nào?"
+A60. - Gunicorn + systemd service.
+     - venv Python isolation.
+     - wsgi.py: from app import app.
+     - Lệnh: gunicorn -w 2 -b 127.0.0.1:8000 wsgi:app.
+     - Nginx reverse proxy → 127.0.0.1:8000.
+     - Production cần JWT_SECRET_KEY, FLASK_SECRET_KEY env var.
+
+Q61. "Hệ thống chịu được bao nhiêu user đồng thời?"
+A61. Chưa load test chính thức. Ước lượng: Gunicorn 2 worker, mỗi
+     predict ~50-200ms (không LIME) hoặc ~5s (có LIME) → 1-2 RPS
+     ổn với LIME, 10-40 RPS không LIME. Khoá luận scale tới hàng
+     trăm SV/lớp đủ.
+
+Q62. "Em có chống XSS trong template không?"
+A62. Jinja2 mặc định auto-escape biến {{ var }} → render <script>
+     thành text → không inject JS. Trừ khi dùng {{ var | safe }}
+     thì mới bypass - em CHECK trong code không có |safe trên user
+     input.
+
+------------------------------------------------------------
+5.8. CÂU HỎI PHẢN BIỆN NẶNG (KHÓ - "ĐÁNH SẬP")
+------------------------------------------------------------
+
+(Mục tiêu hỏi: bóc ra điểm yếu, thử coi sinh viên có TRUNG THỰC nhận
+biết hạn chế của mình không. Trả lời: nhận thẳng, đề xuất hướng fix,
+KHÔNG biện hộ lảng tránh.)
+
+Q63. "Mỗi file ki<n>.csv chứa NHỮNG SV NÀO? (a) toàn bộ 787 SV cắt
+     feature theo kỳ, (b) chỉ SV năm n, hay (c) khác?"
+A63. (a) - cả 10 file đều có 788 dòng (787 SV + header), cùng tập
+     SV, CHỈ KHÁC số cột feature theo kỳ.
+     Bằng chứng: `wc -l splits/ki*.csv`.
+     ⚠️ Hệ quả: model học pattern "điểm 3 môn năm 1 → kết quả 4 năm
+        sau" - giả định behavioral stability theo thời gian.
+
+Q64. "Em dùng LABEL tốt nghiệp (cuối khoá) làm Y cho model ki1 (kỳ 1).
+     Đây có phải LABEL LEAKAGE hay SURVIVOR BIAS không?"
+A64. KHÔNG phải label leakage kỹ thuật (model không thấy y trong X).
+     NHƯNG có:
+     (1) SURVIVOR BIAS: 787 SV train ĐỀU đã có nhãn cuối → đều "sống
+         sót đến hết khoá". SV bỏ học giữa chừng KHÔNG có trong train.
+         → Model không học được tín hiệu "sắp bỏ học".
+     (2) TEMPORAL ASSUMPTION: pattern điểm cũ → kết quả 4 năm sau
+         chỉ đúng nếu chương trình + độ khó môn giữ nguyên.
+     Giải pháp: thêm nhãn "Đã bỏ học" / "Bảo lưu", thu thập cohort
+     mới (K20-K22), time-aware validation.
+
+Q65. "Công thức weight = score² có ablation study không?"
+A65. THỪA NHẬN: chưa làm ablation cho weight (score¹, score², score³,
+     exp, softmax). Chỉ có 1 cấu hình → không đủ bằng chứng nó tốt
+     hơn alternatives.
+     Hứa hẹn rerun trên OOS 169 SV với 5 cấu hình → bảng so sánh.
+
+Q66. "OOS 169 SV đều có đủ 22 môn → ki10 luôn dominate. Vậy 84.02%
+     là accuracy của ki10 ĐƠN LẺ, không phải lợi ích ensemble?"
+A66. ĐÚNG - thừa nhận. Trên OOS hiện tại ki10 dominate vì SV đủ môn.
+     Em CHƯA có benchmark ensemble vs single trên CASE TRUNG GIAN
+     (SV năm 2-3 nhập 10-14 môn).
+     Đề xuất thí nghiệm: cắt input 169 SV còn 10 môn → predict bằng
+     (a) ensemble (b) ki4 đơn (c) ki10 với padding 0 → so sánh.
+
+Q67. "predict() fill 0 cho môn thiếu - em không phân biệt 'chưa học'
+     vs 'rớt 0 điểm'?"
+A67. ĐÚNG - đây là HẠN CHẾ. predictor.py:106:
+     input_array[0, i] = input_scores.get(subject, 0).
+     SV năm 1 chưa học môn năm 4 → fill 0.
+     SV năm 4 đã rớt môn → cũng fill 0.
+     → Model HỌC cùng pattern cho 2 case khác nhau → bias.
+     Giải pháp:
+     (i) Dùng sentinel -1 (XGBoost native NaN support qua DMatrix).
+     (ii) Thay 0 trong score_ranges bằng giá trị khác.
+
+Q68. "SMOTE tạo điểm liên tục (2.34) trong khi điểm thật chỉ rời rạc
+     {0, 1.0, 1.5, ..., 4.0}. Model học pattern không tồn tại?"
+A68. ĐÚNG - SMOTE interpolation tuyến tính ra điểm liên tục.
+     Mục đích KHÔNG phải tạo SV thật mà mở rộng VÙNG BIÊN QUYẾT ĐỊNH
+     của model về phía lớp ít. SMOTE nâng recall lớp thiểu số.
+     Production: model nhận điểm rời rạc, dự đoán vẫn ổn (vì biên
+     đã được mở rộng).
+     Hạn chế: chưa thử SMOTE-NC (categorical NN) phù hợp hơn cho
+     điểm rời rạc.
+
+Q69. "Cột 'So với lần trước' trong /history có hiển thị sai semantic?"
+A69. THỪA NHẬN: code đang tính delta = current_row - prev_row,
+     prev_row = dòng phía trên trong bảng = dòng MỚI HƠN về thời gian.
+     Trực giác người Việt: "lần trước" = lần cũ hơn.
+     Code KHÔNG SAI toán học nhưng SEMANTIC gây nhầm.
+     Fix: đảo chiều duyệt từ cũ → mới, hoặc đổi nhãn cột thành
+     "So với lần kế sau".
+
+Q70. "Admin scores hiển thị '(giữ nguyên)' dù DB có TOEIC=1?"
+A70. Lỗi so sánh kiểu trong template admin_scores.html:
+     - DB lưu TOEIC=1 (int).
+     - Template so `(current|string) == opt_str` → "1.0" != "1" →
+       không option selected → fallback "(giữ nguyên)".
+     Fix: so sánh `(current|float) == (opt|float)`.
+     Code KHÔNG mất data - nếu user chọn "(giữ nguyên)" backend bỏ
+     qua không update.
+
+Q71. "Tổng phần trăm 5 nhãn dự đoán hiển thị 99.9% (thiếu 0.1%)?"
+A71. Rounding error tự nhiên do toFixed(1). Không phải bug logic -
+     có thể chấp nhận hoặc dùng Largest Remainder Method để cộng
+     chính xác 100%.
+
+Q72. "_verify_password chấp nhận plaintext - đây là lỗ hổng bảo mật?"
+A72. ĐÚNG - đây là LEGACY SUPPORT cho data cũ. Migration plan:
+     - Loop qua users, hash các record còn plaintext.
+     - Remove nhánh `str(stored) == str(provided)` trong code.
+     Hứa hẹn xử lý trước production thật.
+
+Q73. "CSRF chưa tích hợp Flask-WTF?"
+A73. ĐÚNG - chỉ có SameSite=Lax cookie cấp 1. Production cần Flask-WTF
+     CSRFProtect cho form POST quan trọng (change password, admin).
+     Hứa hẹn sprint kế tiếp.
+
+Q74. "app.py monolithic ~6300 dòng - khó maintain?"
+A74. ĐÚNG - cần refactor sang Flask Blueprint:
+     - blueprints/auth.py
+     - blueprints/predict.py
+     - blueprints/admin.py
+     - blueprints/batch.py
+     - blueprints/dashboard.py
+     Hứa hẹn refactor trong cải tiến.
+
+Q75. "requirements.txt không pin version?"
+A75. ĐÚNG - cần pin xgboost==2.X, scikit-learn==1.X, ... trước nộp
+     để đảm bảo môi trường reproducible.
+
+Q76. "Notebook không seed numpy/random?"
+A76. Predict deterministic (sklearn + XGBoost đã seed) nhưng nên thêm
+     np.random.seed(42) + random.seed(42) cho chuẩn.
+
+Q77. "Lớp AVG chỉ 2 mẫu OOS - đánh giá vô nghĩa?"
+A77. ĐÚNG - P 0, R 0, F1 0 không có ý nghĩa thống kê với n=2.
+     Giải pháp: thu thập thêm SV AVG, hoặc loại khỏi báo cáo, hoặc
+     gộp với GOOD/COURSE_D.
+
+Q78. "LIME giả định local linearity với XGBoost step-function - có
+     phù hợp?"
+A78. LIME approximation không hoàn hảo với model phi tuyến step.
+     Acceptable trong scope khoá luận. Hứa hẹn so sánh với SHAP
+     TreeExplainer (chính xác hơn cho tree-based).
+
+Q79. "LIME có thể bị TRICK bởi adversarial input không?"
+A79. - Lý thuyết: CÓ (Slack et al. 2020 'Fooling LIME and SHAP').
+     - Scope khoá luận: LIME là công cụ XAI basic, không phải
+       security focus.
+     - Khắc phục: sanitize input, limit role nhập điểm (admin/teacher).
+     - Hướng mở rộng: Stable LIME, Anchor.
+
+------------------------------------------------------------
+5.9. CÂU HỎI MỞ RỘNG + HƯỚNG PHÁT TRIỂN
+------------------------------------------------------------
+
+Q80. "Em đề xuất gì để cải thiện accuracy?"
+A80. - Thu thập thêm data cho lớp AVG, COURSE_D.
+     - Grid Search hyperparameter (learning_rate, max_depth,
+       min_child_weight, gamma).
+     - StratifiedKFold CV thay vì split 80/20.
+     - Feature engineering: GPA tổng, số môn rớt, số môn học vượt,
+       tốc độ tiến triển kỳ-kỳ.
+     - Ensemble cứng XGBoost + LightGBM + CatBoost.
+     - Focal loss / cost-sensitive learning cho COURSE_D.
+
+Q81. "Em đảm bảo không overfit thế nào?"
+A81. - random_state cố định.
+     - Test set 20% stratify (predictor.py:46-52).
+     - Out-of-sample 169 SV K15-17 độc lập.
+     - n_estimators=100 + class_weight balanced.
+     - In-sample 85.44% (ki9/ki10) vs OOS 84.02% - chênh < 2% →
+       không overfit rõ rệt.
+
+Q82. "Gradient Boosting hoạt động ra sao?"
+A82. Ensemble TUẦN TỰ:
+     - Cây 1 dự đoán y → residual_1.
+     - Cây 2 dự đoán residual_1 → residual_2.
+     - ...
+     - Tổng dự đoán = Σ predict_i × learning_rate.
+     XGBoost cải tiến:
+     - Taylor expansion bậc 2 (gradient + hessian).
+     - L1+L2 regularization.
+     - Tree pruning (max_depth + gamma).
+     - Parallel column blocks.
+     Multi-class: softmax với loss = mlogloss (predictor.py:90).
+
+Q83. "Privacy / GDPR?"
+A83. - DB nội bộ, hash password.
+     - Phân quyền role tránh truy cập chéo.
+     - HTTPONLY cookies, production ép HTTPS.
+     - Khi public source: KHÔNG bao gồm CSV chứa thông tin SV
+       (.gitignore).
+     - Production thực tế cần: chính sách lưu trữ, quyền yêu cầu
+       xoá data, anonymize MSSV.
+
+Q84. "Em hứa hẹn gì trong chương Hướng phát triển?"
+A84. - Refactor sang Flask Blueprint.
+     - Tích hợp CSRF Flask-WTF.
+     - Migration mật khẩu plaintext.
+     - Pin requirements version.
+     - Grid Search + K-Fold CV.
+     - Thêm nhãn "Đã bỏ học" để giải survivor bias.
+     - Cohort mới K20-K22 retrain.
+     - SHAP TreeExplainer cho XAI chính xác hơn.
+     - Ablation study cho weight formula + 0.85 threshold.
+     - Benchmark ensemble vs single model trên case trung gian.
+
+Q85. "Có thể áp dụng vào trường khác không?"
+A85. - Cần data tương đương: 22 môn + TOEIC + KLTN + nhãn xếp loại.
+     - Retrain với data của trường mới.
+     - Sửa _detect_split_key_from_mssv theo quy ước MSSV của trường.
+     - Sửa score_ranges nếu trường khác thang điểm.
+     - i18n đã có vi/en → mở rộng dễ.
+
+Q86. "Em có dự định public source / paper?"
+A86. - Source code: GitHub khi tốt nghiệp (sau khi remove dữ liệu SV).
+     - Paper: nếu có hội nghị phù hợp (vd EduSym, VLSP) sẽ submit.
+     - Hứa hẹn so sánh với baseline LightGBM, CatBoost ở các nghiên
+       cứu khác.
+
+================================================================================
+PHẦN 6. GIẢI THÍCH CHI TIẾT TOÀN BỘ THAM SỐ (DEEP DIVE)
+================================================================================
+
+Phần này giải nghĩa SÂU từng tham số mà hệ thống đang dùng. Mỗi tham số
+có 4 mục:
+  - Ý nghĩa: tham số đó làm gì?
+  - Cách hoạt động: bên trong thuật toán xử lý ra sao?
+  - Ví dụ trực quan: minh hoạ dễ hiểu.
+  - Tại sao chọn giá trị này: lý do + trade-off.
+
+------------------------------------------------------------
+6.1. THAM SỐ XGBOOST ĐANG SET TRONG CODE (predictor.py:82-91)
+------------------------------------------------------------
+
+============================================================
+[1] n_estimators = 100
+============================================================
+
+Ý NGHĨA:
+  SỐ CÂY (number of trees) trong "rừng" gradient boosting.
+
+CÁCH HOẠT ĐỘNG:
+  XGBoost xây 100 cây quyết định TUẦN TỰ:
+    - Cây 1 dự đoán → có sai số (residual).
+    - Cây 2 học SỬA sai số của cây 1.
+    - Cây 3 học SỬA sai số của (cây 1 + cây 2).
+    - ... cho đến cây 100.
+  Kết quả cuối = TỔNG dự đoán của 100 cây × learning_rate.
+
+VÍ DỤ TRỰC QUAN:
+  Bắn cung 100 mũi tên.
+    - Mũi tên 1 lệch trái 10cm.
+    - Mũi tên 2 ngắm lệch phải 10cm để bù.
+    - Mũi tên 3 ngắm bù tiếp cho mũi tên 1+2.
+    - ...
+  Cộng dồn 100 mũi → điểm bắn cuối cùng RẤT chính xác.
+
+TẠI SAO CHỌN 100?
+  - Default phổ biến của XGBoost + sklearn.
+  - Đủ học kỹ với dataset 787 mẫu (không cần > 500).
+  - Quá ít (vd 10) → underfit (model học chưa đủ).
+  - Quá nhiều (vd 1000) → overfit + chạy chậm.
+
+============================================================
+[2] random_state = 42
+============================================================
+
+Ý NGHĨA:
+  SEED cho mọi thuật toán ngẫu nhiên trong XGBoost.
+
+XGBOOST DÙNG RANDOM Ở ĐÂU?
+  - Khởi tạo trọng số cây.
+  - Lấy mẫu hàng (subsample) nếu < 1.0.
+  - Lấy mẫu cột (colsample_bytree) nếu < 1.0.
+  - Shuffle data khi train.
+
+TẠI SAO QUAN TRỌNG?
+  - Cố định seed → CHẠY LẠI ra kết quả Y HỆT.
+  - Nếu KHÔNG fix → mỗi lần train ra accuracy khác nhau (vd 0.85,
+    0.83, 0.86...) → khó báo cáo, khó debug.
+
+TẠI SAO CHỌN 42?
+  - Joke nổi tiếng từ "Hitchhiker's Guide to the Galaxy" - "câu
+    trả lời cho ý nghĩa cuộc sống, vũ trụ và mọi thứ".
+  - Quy ước phổ biến trong ML community, KHÔNG có ý nghĩa toán học.
+  - Có thể đổi bất kỳ số nào (0, 1, 123) - miễn cố định là được.
+
+============================================================
+[3] eval_metric = 'mlogloss'
+============================================================
+
+Ý NGHĨA:
+  HÀM ĐÁNH GIÁ trong quá trình train = Multi-class Logarithmic Loss.
+
+CÔNG THỨC:
+  mlogloss = -1/N × Σᵢ Σⱼ yᵢⱼ × log(p̂ᵢⱼ)
+
+  Trong đó:
+    - N = số mẫu.
+    - yᵢⱼ = 1 nếu mẫu i thuộc lớp j, ngược lại 0.
+    - p̂ᵢⱼ = xác suất model dự đoán mẫu i thuộc lớp j.
+
+TRỰC QUAN:
+  - Model dự đoán ĐÚNG với XÁC SUẤT CAO → log gần 0 → loss thấp ✅
+  - Model dự đoán ĐÚNG với XÁC SUẤT THẤP → log âm rất lớn → loss CAO
+  - Model dự đoán SAI → loss RẤT CAO ❌
+
+VÍ DỤ:
+  SV thực tế là "Giỏi".
+    - Model A đoán "Giỏi" 99% → loss ≈ 0.01.
+    - Model B đoán "Giỏi" 51% → loss ≈ 0.67 (cao hơn dù vẫn đoán đúng).
+    - Model C đoán "Khá" 80% → loss ≈ 1.6 (rất cao - sai hoàn toàn).
+
+TẠI SAO CHỌN 'mlogloss'?
+  - Chuẩn cho bài toán PHÂN LOẠI ĐA LỚP (multi-class).
+  - Phạt NẶNG các dự đoán sai với độ tự tin cao → model học cẩn
+    thận hơn.
+  - Tương đương với cross-entropy loss.
+  - Alternatives:
+      * 'merror': chỉ đếm sai/đúng, không quan tâm xác suất → THÔ.
+      * 'auc': cho 2 lớp, không dùng cho multi-class.
+
+============================================================
+[4] use_label_encoder = False
+============================================================
+
+Ý NGHĨA:
+  TẮT auto label encoding bên trong XGBoost.
+
+VẤN ĐỀ:
+  - XGBoost ≥ v1.6 deprecate auto-encode label.
+  - Nếu để True → in WARNING ra console mỗi lần train.
+  - Nếu để False → user TỰ encode label bằng sklearn.LabelEncoder.
+
+TRONG CODE (predictor.py:42-43):
+    self.label_encoder = LabelEncoder()
+    y_encoded = self.label_encoder.fit_transform(y)
+  → Đã TỰ encode, nên set False để tắt warning.
+
+TẠI SAO CHỌN False?
+  - Sạch console (không warning).
+  - Kiểm soát mapping nhãn (có thể inverse_transform khi predict
+    → đổi số 3 thành "Giỏi" để hiển thị UI).
+  - Tương lai XGBoost sẽ XOÁ option này → tốt nhất tự encode.
+
+------------------------------------------------------------
+6.2. THAM SỐ XGBOOST DÙNG DEFAULT (COMMENT OUT TRONG CODE)
+------------------------------------------------------------
+
+(predictor.py:84-87 - có comment ghi sẵn nhưng đang tắt)
+
+============================================================
+[5] learning_rate = 0.3 (default - không set)
+============================================================
+
+Ý NGHĨA:
+  TỐC ĐỘ HỌC = TRỌNG SỐ NHÂN cho mỗi cây mới.
+  Còn gọi là: eta, shrinkage.
+
+CÔNG THỨC:
+  prediction = Σ (learning_rate × tree_i.predict(x))
+             = 0.3 × tree_1 + 0.3 × tree_2 + ... + 0.3 × tree_100
+
+TRỰC QUAN:
+  - learning_rate CAO (1.0): mỗi cây "đóng góp" toàn bộ → học NHANH
+    nhưng dễ vượt qua điểm tối ưu (overshoot) → kém ổn định.
+  - learning_rate THẤP (0.01): mỗi cây "đóng góp" ít → học CHẬM
+    nhưng ổn định, hội tụ tốt hơn.
+
+VÍ DỤ:
+  Đi xuống đồi tìm đáy thung lũng (minimum loss):
+    - lr=1.0: bước dài 1m → có thể nhảy vọt qua đáy, dao động.
+    - lr=0.1: bước ngắn 10cm → chậm nhưng đến đúng đáy.
+
+TRADE-OFF VỚI n_estimators:
+  - lr thấp → cần NHIỀU cây hơn (vd 0.01 + 1000 cây).
+  - lr cao → cần ÍT cây (vd 0.3 + 100 cây).
+  - Quy tắc kinh nghiệm: lr × n_estimators ≈ 30-100.
+
+TẠI SAO DÙNG DEFAULT 0.3?
+  - Cân bằng giữa tốc độ và độ ổn định cho dataset vừa (787 mẫu).
+  - Em CHƯA tune - hứa hẹn Grid Search trong cải tiến.
+
+============================================================
+[6] max_depth = 6 (default)
+============================================================
+
+Ý NGHĨA:
+  ĐỘ SÂU TỐI ĐA của mỗi cây quyết định.
+
+TRỰC QUAN:
+  Cây sâu 1 (1 câu hỏi):
+      "Điểm CSDL > 3?" → 2 lá (Có/Không).
+  Cây sâu 3:
+      8 lá → học được pattern phức tạp hơn.
+  Cây sâu 6:
+      64 lá → rất chi tiết.
+  Cây sâu 10:
+      1024 lá → có thể OVERFIT (học thuộc data).
+
+CÔNG THỨC:
+  số_lá_tối_đa = 2^max_depth
+
+TRADE-OFF:
+  - max_depth cao → model PHỨC TẠP hơn, capture pattern phi tuyến.
+  - max_depth thấp → model ĐƠN GIẢN, generalize tốt nhưng bỏ sót.
+
+VÍ DỤ TRONG ĐỒ ÁN:
+  max_depth=6 đủ học mối quan hệ:
+    "Điểm CSDL cao + TOEIC đạt + KLTN ≥ 3.5 → Giỏi"
+    "Điểm CSDL thấp + KLTN < 2 → Trung bình"
+  Nếu tăng lên 10 có thể overfit (in-sample tăng nhưng OOS giảm).
+
+TẠI SAO DÙNG DEFAULT 6?
+  - Default Kaggle benchmark cho tabular data.
+  - Phù hợp dataset 787 mẫu (đủ phức tạp, đủ generalize).
+
+============================================================
+[7] subsample = 1.0 (default)
+============================================================
+
+Ý NGHĨA:
+  TỈ LỆ MẪU (HÀNG) lấy NGẪU NHIÊN để train mỗi cây.
+
+CÁCH HOẠT ĐỘNG:
+  - subsample=1.0: mỗi cây dùng TẤT CẢ 787 mẫu.
+  - subsample=0.8: mỗi cây CHỌN NGẪU NHIÊN 80% (≈ 630 mẫu) →
+    cây khác nhau thấy DATA KHÁC NHAU.
+  - subsample=0.5: mỗi cây chỉ thấy 50% data.
+
+VÌ SAO CÓ THAM SỐ NÀY?
+  - Tránh overfit (giống Bootstrap trong Random Forest).
+  - Mỗi cây học "góc nhìn khác" → ensemble đa dạng hơn.
+  - Giảm correlation giữa các cây → cộng dồn mạnh hơn.
+
+VÍ DỤ TRỰC QUAN:
+  Lớp có 100 SV làm bài thi.
+    - subsample=1.0: chấm hết 100 bài → mọi cây thấy cùng pattern.
+    - subsample=0.8: mỗi giáo viên chỉ chấm 80 bài ngẫu nhiên →
+      kết quả tổng hợp ROBUST hơn.
+
+TẠI SAO DÙNG DEFAULT 1.0?
+  - Dataset 787 mẫu không quá lớn → giữ hết để học mạnh.
+  - Khuyến nghị TINH CHỈNH: 0.7-0.9 thường tốt hơn trên dataset nhỏ.
+  - Hứa hẹn sweep trong cải tiến.
+
+============================================================
+[8] colsample_bytree = 1.0 (default)
+============================================================
+
+Ý NGHĨA:
+  TỈ LỆ FEATURE (CỘT) lấy NGẪU NHIÊN cho mỗi cây.
+
+CÁCH HOẠT ĐỘNG:
+  - colsample_bytree=1.0: mỗi cây dùng TẤT CẢ 22 môn.
+  - colsample_bytree=0.8: mỗi cây CHỈ thấy 80% môn (≈ 17 môn
+    ngẫu nhiên).
+  - colsample_bytree=0.5: chỉ 11 môn.
+
+VÌ SAO CÓ THAM SỐ NÀY?
+  - Đa dạng hoá cây → giảm correlation giữa các cây.
+  - Giống ý tưởng Random Forest (Random Subspace Method).
+  - Giảm chi phối của vài feature quá mạnh (vd TOEIC, KLTN luôn
+    dominate trong dataset của em).
+
+VÍ DỤ TRỰC QUAN:
+  Hội đồng chấm tốt nghiệp 5 giáo viên:
+    - Mỗi giáo viên chỉ XEM 17/22 môn ngẫu nhiên.
+    - 5 ý kiến gộp lại → quyết định KHÁCH QUAN hơn so với
+      mọi người nhìn cùng 22 môn.
+
+TẠI SAO DÙNG DEFAULT 1.0?
+  - Em chưa tune. Khuyến nghị 0.7-0.9 thường cải thiện accuracy.
+
+------------------------------------------------------------
+6.3. THAM SỐ XGBOOST DEFAULT KHÁC ĐÁNG BIẾT
+------------------------------------------------------------
+
+============================================================
+[9] gamma = 0 (default) - "min_split_loss"
+============================================================
+
+Ý NGHĨA:
+  Ngưỡng GIẢM LOSS TỐI THIỂU để TÁCH NODE.
+
+CÁCH HOẠT ĐỘNG:
+  - Khi cây xét tách 1 node thành 2:
+      gain = loss_trước_tách - loss_sau_tách.
+  - Nếu gain < gamma → KHÔNG tách → giữ node làm lá.
+  - gamma=0: tách bất cứ khi nào có gain > 0 (default).
+  - gamma=1: chỉ tách khi gain > 1 → cây ÍT phức tạp hơn.
+
+TRỰC QUAN:
+  - gamma cao → cây pruning mạnh → ít overfit hơn.
+  - gamma thấp → cây phát triển tự do → có thể overfit.
+
+============================================================
+[10] min_child_weight = 1 (default)
+============================================================
+
+Ý NGHĨA:
+  Tổng TRỌNG SỐ TỐI THIỂU trong 1 node con sau khi tách.
+
+CÁCH HOẠT ĐỘNG:
+  - Sau khi tách, node con phải có Σ weight >= min_child_weight.
+  - Nếu không đủ → KHÔNG tách.
+  - min_child_weight cao → cây ít chia → đơn giản hơn → tránh
+    overfit.
+
+VÍ DỤ:
+  - min_child_weight=1: cho phép node chỉ có 1 mẫu → có thể
+    overfit.
+  - min_child_weight=10: yêu cầu node có ≥ 10 mẫu → cây
+    "khái quát" hơn.
+
+TRONG ĐỒ ÁN:
+  Dataset 787 mẫu, lớp AVG chỉ có 2 mẫu → min_child_weight=1
+  cho phép cây học pattern lớp hiếm → CẦN giữ default 1.
+
+============================================================
+[11] reg_alpha = 0 (L1 regularization)
+============================================================
+
+Ý NGHĨA:
+  Penalty L1 trên trọng số các lá → khuyến khích trọng số = 0.
+
+CÁCH HOẠT ĐỘNG:
+  loss_with_L1 = loss + reg_alpha × Σ |weight_leaf|
+
+  - reg_alpha cao → nhiều lá có trọng số = 0 → cây SPARSE → đơn
+    giản hơn.
+  - reg_alpha = 0 (default): không phạt → cây học tự do.
+
+KHI NÀO DÙNG:
+  - Dataset có nhiều feature không quan trọng → L1 chọn lọc.
+  - Trong đồ án 22 môn em đều dùng → giữ default 0.
+
+============================================================
+[12] reg_lambda = 1 (L2 regularization)
+============================================================
+
+Ý NGHĨA:
+  Penalty L2 trên trọng số các lá → khuyến khích trọng số nhỏ.
+
+CÔNG THỨC:
+  loss_with_L2 = loss + reg_lambda × Σ weight_leaf²
+
+  - reg_lambda cao → trọng số lá nhỏ → model ÍT overfit.
+  - reg_lambda = 1 (default): có phạt nhẹ → cân bằng.
+
+KHÁC L1 LẪN L2:
+  - L1: trọng số → 0 (sparsity).
+  - L2: trọng số → nhỏ nhưng KHÔNG = 0 (smoothness).
+
+============================================================
+[13] objective = 'multi:softprob' (auto)
+============================================================
+
+Ý NGHĨA:
+  HÀM MỤC TIÊU của bài toán.
+
+XGBOOST TỰ CHỌN KHI:
+  - y có 2 lớp → 'binary:logistic'.
+  - y có > 2 lớp → 'multi:softprob' (TRƯỜNG HỢP của em).
+  - y liên tục → 'reg:squarederror'.
+
+'multi:softprob' LÀ GÌ?
+  - Output: matrix [N × num_class] xác suất.
+  - Mỗi hàng sum = 1.0 (softmax chuẩn).
+  - Khác 'multi:softmax' (chỉ trả LABEL, không có xác suất).
+
+TẠI SAO 'softprob' QUAN TRỌNG?
+  - Cần predict_proba để tính 'Nguy cơ trễ tốt nghiệp'
+    (_compute_delay_risk app.py:3483).
+  - Cần xác suất để LIME giải thích.
+
+============================================================
+[14] n_jobs = -1 (default)
+============================================================
+
+Ý NGHĨA:
+  Số CPU CORE dùng để train song song.
+  - -1: tất cả core của máy.
+  - 1: chạy đơn luồng (debug).
+  - 4: dùng 4 core.
+
+TRONG ĐỒ ÁN:
+  Mac của Nhí có 4-8 core → train nhanh hơn so với n_jobs=1.
+
+============================================================
+[15] tree_method = 'auto' (default)
+============================================================
+
+Ý NGHĨA:
+  Thuật toán xây cây.
+  - 'auto': XGBoost tự chọn (thường = 'hist' cho data > 10k mẫu).
+  - 'exact': tìm split chính xác (chậm, dataset nhỏ).
+  - 'hist': histogram-based (nhanh, dataset lớn).
+  - 'gpu_hist': dùng GPU (cần CUDA).
+
+TRONG ĐỒ ÁN:
+  787 mẫu → 'auto' = 'exact' → chính xác tối đa, đủ nhanh.
+
+------------------------------------------------------------
+6.4. THAM SỐ TRAIN_TEST_SPLIT + SMOTE + SAMPLE_WEIGHT
+------------------------------------------------------------
+
+============================================================
+[16] test_size = 0.2 (train_test_split, predictor.py:49)
+============================================================
+
+Ý NGHĨA:
+  Tỉ lệ data dành ra làm TEST SET (không cho model thấy khi train).
+
+CÁCH CHIA:
+  - Train: 80% × 787 ≈ 630 mẫu.
+  - Test:  20% × 787 ≈ 157 mẫu.
+
+TẠI SAO 0.2?
+  - Quy ước 80/20 phổ biến nhất.
+  - 30% sẽ giảm train set → model học kém hơn (787 mẫu là nhỏ).
+  - 10% test set quá nhỏ → đánh giá không tin cậy.
+
+============================================================
+[17] stratify = y_encoded (predictor.py:51)
+============================================================
+
+Ý NGHĨA:
+  Giữ TỈ LỆ NHÃN giống nhau giữa train và test.
+
+VÍ DỤ:
+  Toàn dataset có:
+    - GOOD: 42.6% (336 SV).
+    - TOEIC_D: 28.4%.
+    - EXC: 21.3%.
+    - COURSE_D: 6.5%.
+    - AVG: 1.2% (9 SV).
+
+  KHÔNG stratify:
+    - Có thể test set 157 mẫu KHÔNG CÓ AVG nào → đánh giá sai.
+
+  CÓ stratify:
+    - Test set có TỈ LỆ giống y hệt (vd 67 GOOD, 45 TOEIC_D,
+      33 EXC, 10 COURSE_D, 2 AVG).
+
+TẠI SAO QUAN TRỌNG?
+  - Khi data MẤT CÂN BẰNG (như đồ án) → BẮT BUỘC stratify.
+  - Đảm bảo accuracy/recall/f1 trên test SET có ý nghĩa.
+
+============================================================
+[18] smote_k_neighbors = 3 (predictor.py:38, 65)
+============================================================
+
+Ý NGHĨA:
+  SMOTE tạo mẫu mới bằng cách:
+    1. Lấy 1 mẫu lớp ít (gọi là A).
+    2. Tìm k láng giềng gần nhất CÙNG LỚP với A.
+    3. Lấy ngẫu nhiên 1 trong k láng giềng (gọi là B).
+    4. Nội suy giữa A và B: mẫu mới = A + λ × (B - A), λ ∈ [0, 1].
+
+  k_neighbors = SỐ LÁNG GIỀNG xét trong bước 2.
+
+VÍ DỤ:
+  Lớp AVG có 9 mẫu, k=3 → mỗi mẫu xét 3 láng giềng gần nhất:
+    - SV "AVG 1": láng giềng = SV "AVG 5", "AVG 7", "AVG 9".
+    - Random chọn 1 trong 3 → nội suy → mẫu AVG MỚI.
+
+TRADE-OFF:
+  - k cao (vd 5): mẫu mới đa dạng nhưng có thể XA cluster gốc
+    → noise.
+  - k thấp (vd 1): mẫu mới gần bản gốc → ít đa dạng → overfit
+    SMOTE.
+  - k=3: cân bằng phổ biến.
+
+TỰ ĐIỀU CHỈNH:
+  Code (predictor.py:64-66): nếu lớp hiếm có < (k+1) mẫu → tự
+  co k = min_class_count - 1.
+  Vd: lớp AVG có 3 mẫu → k tự đổi thành 2.
+
+============================================================
+[19] random_state = 42 (SMOTE, predictor.py:67)
+============================================================
+
+Ý NGHĨA:
+  Seed cho phép SMOTE chọn láng giềng + λ NHẤT QUÁN qua các lần
+  chạy. Cùng input → cùng mẫu mới tạo ra.
+
+============================================================
+[20] class_weight = 'balanced' (predictor.py:78)
+============================================================
+
+Ý NGHĨA:
+  Tự động tính TRỌNG SỐ cho mỗi lớp dựa trên số lượng mẫu.
+
+CÔNG THỨC:
+  weight_class_i = n_samples / (n_classes × n_samples_class_i)
+
+VÍ DỤ:
+  - GOOD có 336 mẫu → weight = 787/(5×336) = 0.47 (thấp).
+  - AVG có 9 mẫu → weight = 787/(5×9) = 17.5 (cao).
+
+TÁC DỤNG:
+  - Model "phạt nặng" hơn 36 lần khi DỰ ĐOÁN SAI lớp AVG so với
+    lớp GOOD.
+  - Lớp ít được "chú ý" hơn → tăng recall.
+
+KẾT HỢP SMOTE + class_weight:
+  - SMOTE: tăng SỐ LƯỢNG mẫu lớp ít (data-level).
+  - class_weight: NHÂN trọng số mỗi mẫu (algorithm-level).
+  → 2 chiến lược BỔ SUNG nhau, không trùng.
+
+------------------------------------------------------------
+6.5. THAM SỐ LIME CHI TIẾT
+------------------------------------------------------------
+
+============================================================
+[21] mode = 'classification' (app.py:2226)
+============================================================
+
+Ý NGHĨA:
+  LIME biết bài toán là CLASSIFICATION (phân loại) chứ không phải
+  REGRESSION (hồi quy).
+
+ẢNH HƯỞNG:
+  - Output: list (feature, weight) cho mỗi lớp.
+  - LIME fit logistic regression Lasso (cho classification) thay vì
+    linear regression (cho regression).
+
+============================================================
+[22] discretize_continuous = True (app.py:2226)
+============================================================
+
+Ý NGHĨA:
+  Biến đổi feature liên tục thành BIN trước khi explain.
+
+CÁCH HOẠT ĐỘNG:
+  - LIME chia mỗi feature thành 4 quartile (Q1, Q2, Q3, Q4).
+  - Output dạng: "HTTTQL <= 3.00" thay vì "HTTTQL = 2.7".
+  - Human-readable hơn cho user.
+
+ƯU ĐIỂM TRONG ĐỒ ÁN:
+  - Điểm rời rạc 9 bậc → bin tự nhiên.
+  - Hiển thị "HTTTQL <= 3.00 ảnh hưởng -0.23" dễ hiểu hơn
+    "HTTTQL = 2.7 ảnh hưởng -0.23".
+
+HẠN CHẾ:
+  - Quartile có thể tạo bin "kỳ lạ" (vd "2.50 < HTTTQL <= 3.00")
+    do điểm rời rạc.
+  - Cải tiến: categorical_features=range(22) sẽ chính xác hơn.
+
+============================================================
+[23] random_state = 42 (LIME, app.py:2226)
+============================================================
+
+Ý NGHĨA:
+  Seed cho LIME deterministic.
+
+LIME DÙNG RANDOM Ở ĐÂU?
+  - Sinh N mẫu perturbation xung quanh instance cần giải thích.
+  - Fit Lasso linear model.
+
+KẾT QUẢ:
+  Cùng SV + cùng input → cùng explanation. Quan trọng cho:
+  - Lưu vào prediction_history → đọc lại NHẤT QUÁN.
+  - User chạy lại → kết quả ổn định, không "nháy" UI.
+
+============================================================
+[24] num_samples = 5000 (default LIME, không set explicit)
+============================================================
+
+Ý NGHĨA:
+  Số mẫu PERTURBATION xung quanh instance cần giải thích.
+
+CÁCH HOẠT ĐỘNG:
+  1. Lấy SV X.
+  2. Sinh 5000 mẫu "gần" X bằng cách nhiễu nhẹ các feature.
+  3. Cho XGBoost predict_proba cho cả 5000 mẫu.
+  4. Fit Lasso khớp với output XGBoost.
+  5. Trọng số Lasso = ảnh hưởng từng feature.
+
+TRADE-OFF:
+  - num_samples CAO (5000): giải thích chính xác nhưng CHẬM
+    (5000 lần predict mỗi request → ~ 5s).
+  - num_samples THẤP (500): nhanh nhưng có thể không hội tụ.
+
+TẠI SAO DÙNG DEFAULT?
+  - Đồ án ưu tiên ĐỘ CHÍNH XÁC của explanation.
+  - Cải tiến hứa hẹn: giảm 5000 → 1000 nếu user phản hồi chậm.
+
+============================================================
+[25] top_labels = 1 (explain_prediction_with_lime, app.py:2338)
+============================================================
+
+Ý NGHĨA:
+  Chỉ giải thích cho LỚP ARGMAX (lớp có xác suất cao nhất).
+
+VÍ DỤ:
+  Model dự đoán: GOOD 60%, EXC 25%, TOEIC_D 10%, COURSE_D 4%,
+  AVG 1%.
+  - top_labels=1: chỉ giải thích VÌ SAO GOOD (60%).
+  - top_labels=2: giải thích VÌ SAO GOOD + VÌ SAO EXC.
+  - top_labels=5: giải thích cả 5 lớp.
+
+TẠI SAO CHỌN 1?
+  - User quan tâm "vì sao TÔI ĐƯỢC X", không "vì sao không Y".
+  - Tiết kiệm tính toán (LIME đã chậm 5s).
+  - UI gọn gàng hơn.
+
+============================================================
+[26] num_features = 8 (explain_prediction_with_lime, app.py:2338)
+============================================================
+
+Ý NGHĨA:
+  Số feature ẢNH HƯỞNG NHẤT được trả về trong explanation.
+
+TRỰC QUAN:
+  - Hệ thống có 22 môn.
+  - num_features=8: chỉ giữ 8 môn ảnh hưởng mạnh nhất (cao hơn
+    về |weight|).
+  - 14 môn còn lại có ảnh hưởng nhỏ → bỏ.
+
+TẠI SAO CHỌN 8?
+  - ≈ 1/3 của 22 môn → cover đủ.
+  - Vừa đủ để user đọc + UI hiển thị gọn.
+  - Quá ít (3) → thiếu thông tin.
+  - Quá nhiều (15) → user choáng ngợp + UI rối.
+
+============================================================
+[27] |weight| < 0.01 threshold (build_suggestions_from_lime,
+                                app.py:2532)
+============================================================
+
+Ý NGHĨA:
+  Bỏ qua feature có ảnh hưởng tuyệt đối < 1% trong gợi ý.
+
+TẠI SAO CHỌN 0.01?
+  - Heuristic: 1% ảnh hưởng là không đáng kể.
+  - Trên trang web hiển thị "Môn X tăng cơ hội tốt nghiệp 0.3%"
+    → user không quan tâm.
+  - Sweep 0.005 / 0.02 cho ablation - hứa hẹn cải tiến.
+
+------------------------------------------------------------
+6.6. THAM SỐ HỆ THỐNG WEB (FLASK + JWT + MYSQL)
+------------------------------------------------------------
+
+============================================================
+[28] MAX_CONTENT_LENGTH = 16 * 1024 * 1024 = 16MB (app.py:25)
+============================================================
+
+Ý NGHĨA:
+  Giới hạn KÍCH THƯỚC FILE upload (CSV điểm hàng loạt + avatar).
+
+VÌ SAO 16MB?
+  - CSV điểm thực tế chỉ vài trăm KB.
+  - Avatar JPG/PNG vài MB.
+  - 16MB = giới hạn an toàn, đủ rộng cho mọi use case bình thường.
+
+TÁC DỤNG:
+  - Chống DoS bằng file khổng lồ (vd upload 1GB → server crash RAM).
+  - Flask trả 413 Request Entity Too Large nếu vượt.
+
+============================================================
+[29] SESSION_COOKIE_HTTPONLY = True (app.py:33)
+============================================================
+
+Ý NGHĨA:
+  Cookie session KHÔNG đọc được bằng JavaScript phía client.
+
+VÌ SAO QUAN TRỌNG?
+  - Chống XSS đánh cắp session.
+  - Nếu attacker inject `<script>alert(document.cookie)</script>`
+    vào trang → không lấy được session cookie.
+
+============================================================
+[30] SESSION_COOKIE_SAMESITE = 'Lax' (app.py:34)
+============================================================
+
+Ý NGHĨA:
+  Cookie chỉ gửi cho request CÙNG SITE.
+
+3 GIÁ TRỊ:
+  - 'Strict': hoàn toàn không gửi cross-site → quá ngặt.
+  - 'Lax':   gửi cho navigate top-level (link click) nhưng không
+             gửi cho POST cross-site → CHỐNG CSRF cơ bản.
+  - 'None':  gửi tất cả → KHÔNG an toàn.
+
+TẠI SAO CHỌN 'Lax'?
+  - Cân bằng UX + bảo mật.
+  - Default Flask khuyến nghị.
+
+============================================================
+[31] SESSION_COOKIE_SECURE = từ env (app.py:41)
+============================================================
+
+Ý NGHĨA:
+  Cookie CHỈ gửi qua HTTPS (không gửi qua HTTP).
+
+LOGIC:
+  - Local dev (HTTP): False → cookie vẫn hoạt động.
+  - Production HTTPS: bật True → cookie an toàn không bị sniff.
+
+⚠️ LƯU Ý:
+  - Bật True khi server còn HTTP → cookie KHÔNG gửi → user logout
+    "vô lý".
+
+============================================================
+[32] JWT_SECRET_KEY (app.py:29)
+============================================================
+
+Ý NGHĨA:
+  Khoá BÍ MẬT để KÝ JWT token đăng nhập.
+
+CÁCH HOẠT ĐỘNG:
+  - Server tạo JWT = base64(header).base64(payload).signature.
+  - signature = HMAC-SHA256(header.payload, JWT_SECRET_KEY).
+  - Client gửi token lên → server verify chữ ký bằng cùng SECRET_KEY.
+  - Nếu attacker đoán được SECRET_KEY → giả mạo JWT của bất kỳ ai.
+
+YÊU CẦU:
+  - PRODUCTION BẮT BUỘC set qua env var.
+  - Dài tối thiểu 32 ký tự ngẫu nhiên.
+  - KHÔNG commit vào git.
+
+============================================================
+[33] FLASK_SECRET_KEY (app.py:30)
+============================================================
+
+Ý NGHĨA:
+  Khoá ký cookie session (Flask).
+
+KHÁC JWT_SECRET_KEY:
+  - JWT_SECRET_KEY: cho JWT token (mobile / API).
+  - FLASK_SECRET_KEY: cho session cookie (web browser).
+  - Trong đồ án dùng SONG SONG cả 2.
+
+============================================================
+[34] MYSQL_DATABASE_CANDIDATES = ['SinhVien', 'sinhvien']
+     (app.py:537-541)
+============================================================
+
+Ý NGHĨA:
+  Thử lần lượt các tên DB phổ biến nếu env không set.
+
+VÌ SAO PHẢI THỬ?
+  - MySQL Mac case-sensitive vs Linux case-insensitive khác nhau.
+  - SinhVien (Mac) ≠ sinhvien (Linux) → tự fallback.
+
+============================================================
+[35] Password policy (app.py:629-651)
+============================================================
+
+CÁC QUY TẮC:
+  - len(password) >= 8.
+  - ít nhất 1 chữ thường (a-z).
+  - ít nhất 1 chữ HOA (A-Z).
+  - ít nhất 1 chữ số (0-9).
+  - ít nhất 1 ký tự đặc biệt (không phải A-Z, a-z, 0-9).
+
+TẠI SAO?
+  - Khuyến cáo OWASP / NIST.
+  - Chống brute force cơ bản:
+      * 8 ký tự với 4 kiểu → 95^8 ≈ 7 × 10^15 tổ hợp.
+      * Brute force 1M attempts/s → 220 năm.
+  - Chưa check leaked password (HaveIBeenPwned API) - hứa hẹn.
+
+============================================================
+[36] Werkzeug PBKDF2 default
+     (generate_password_hash, app.py:605, 619)
+============================================================
+
+PBKDF2 default Werkzeug:
+  - 600,000 iterations (Werkzeug 3.x).
+  - SHA-256 hash.
+  - 16 byte salt ngẫu nhiên.
+
+VÌ SAO PBKDF2?
+  - CHẬM intentional → chống brute force.
+  - Mỗi password verify mất ~ 0.1s → 1M attempts/s khó.
+  - Có salt → tránh rainbow table.
+
+ALTERNATIVES KHÔNG DÙNG:
+  - bcrypt: tốt hơn nhưng cần thư viện ngoài.
+  - argon2: BEST nhưng cần argon2-cffi.
+  - PBKDF2 default đủ tốt cho khoá luận.
+
+------------------------------------------------------------
+6.7. THAM SỐ NGHIỆP VỤ (NGƯỠNG RISK + DELTA + ENSEMBLE)
+------------------------------------------------------------
+
+============================================================
+[37] Risk thresholds: 70%, 40% (app.py:167-171)
+============================================================
+
+Ý NGHĨA:
+  Phân loại 'Nguy cơ trễ tốt nghiệp' thành 3 mức.
+
+CÔNG THỨC:
+  - risk_pct >= 70 → 'Cao' (đỏ).
+  - risk_pct >= 40 → 'Trung bình' (vàng).
+  - risk_pct <  40 → 'Thấp' (xanh).
+
+TẠI SAO 40/70?
+  - Heuristic dựa trên trải nghiệm UI.
+  - Cân bằng cảnh báo (cao quá → SV hoảng) và "cào sói" (thấp quá
+    → SV bỏ qua).
+  - 70% là ngưỡng "nguy hiểm rõ rệt" theo phân phối xác suất 5 lớp.
+
+============================================================
+[38] Notice delta thresholds: ±0.05 (app.py:3516)
+============================================================
+
+Ý NGHĨA:
+  Phân loại thông báo cảnh báo so với lần dự đoán trước.
+
+LOGIC:
+  - delta_pct > +0.05 → "Cảnh báo học tập!" (rủi ro tăng > 5%).
+  - delta_pct < -0.05 → "Bạn đã tiến bộ hơn!" (giảm > 5%).
+  - Khoảng [-5%, +5%] → "Kết quả ổn định".
+
+TẠI SAO ±5%?
+  - Tránh thông báo nhiễu khi rủi ro chỉ thay đổi ±1-2%.
+  - 5% = ngưỡng "ý nghĩa thực tế" cho user.
+
+============================================================
+[39] Ensemble: weight = score² (predictor.py:318)
+============================================================
+
+Ý NGHĨA:
+  Trọng số mỗi model = score BÌNH PHƯƠNG.
+
+CÔNG THỨC:
+  score = ratio_req × ratio_keys
+  weight = score²
+
+VÍ DỤ:
+  - Model A: score=0.9 → weight=0.81.
+  - Model B: score=0.7 → weight=0.49.
+  - Model C: score=0.5 → weight=0.25.
+  → Model A "có tiếng nói" gấp 3.24 lần Model C.
+
+TẠI SAO BÌNH PHƯƠNG?
+  - score¹ (linear): không phân biệt rõ 0.7 vs 0.9.
+  - score² (quadratic): phân biệt rõ + giữ diversity.
+  - score³ (cube): quá phạt → 1 model dominate, mất ensemble.
+  - exp(score): cực phạt → tương tự score³.
+  - Heuristic chọn score² - chưa ablation study.
+
+============================================================
+[40] Ensemble: keep models with score >= 0.85 × best
+     (predictor.py:304)
+============================================================
+
+Ý NGHĨA:
+  Chỉ giữ các model có score >= 85% của model tốt nhất.
+
+VÍ DỤ:
+  - best_score = 1.0.
+  - Threshold = 0.85.
+  - Model A (score=1.0): GIỮ.
+  - Model B (score=0.9): GIỮ.
+  - Model C (score=0.8): LOẠI (< 0.85).
+
+TẠI SAO 0.85?
+  - Heuristic: "gần tốt nhất" = trong khoảng 15% top.
+  - Quá thấp (0.5): pha loãng kết quả với model kém.
+  - Quá cao (0.95): gần như chỉ 1 model dominate → mất ensemble.
+  - Chưa sweep tối ưu - hứa hẹn cải tiến.
+
+============================================================
+[41] toFixed(1) hiển thị xác suất (templates UI)
+============================================================
+
+Ý NGHĨA:
+  Làm tròn 1 chữ số thập phân khi hiển thị %.
+
+VẤN ĐỀ:
+  - 5 lớp xác suất: 23.4 + 45.7 + 18.2 + 8.6 + 4.0 = 99.9 (thiếu 0.1%).
+  - Rounding error tự nhiên.
+
+GIẢI PHÁP TIẾM NĂNG:
+  - Largest Remainder Method: phân bố lại 0.1% còn lại vào lớp có
+    phần dư lớn nhất → tổng = 100.0%.
+  - Đồ án CHẤP NHẬN sai số 0.1% - hứa hẹn cải tiến nếu hội đồng yêu cầu.
+
+============================================================
+[42] page_size = 5 (api_student_dashboard, app.py:263)
+============================================================
+
+Ý NGHĨA:
+  Số hàng/trang trong bảng lịch sử dashboard SV.
+
+TẠI SAO 5?
+  - Gọn UI mobile.
+  - Đủ thông tin so sánh trend.
+  - Quá nhiều (10+) → cuộn dài.
+
+============================================================
+[43] trend_limit = 12, recent_limit = 10
+     (app.py:258-259)
+============================================================
+
+trend_limit = 12:
+  - 12 điểm chart đường → đủ cho 1 học kỳ (12 tuần).
+
+recent_limit = 10:
+  - 10 record summary phải.
+
+============================================================
+[44] _detect_split_key_from_mssv mapping (app.py:2019)
+============================================================
+
+Ý NGHĨA:
+  Map prefix MSSV (2 ký tự đầu) → split key.
+
+MAPPING:
+  - '24' → 'ki2'  (SV khoá 2024, năm 1, kỳ 2).
+  - '23' → 'ki4'.
+  - '22' → 'ki6'.
+  - '21' → 'ki8'.
+  - '20' → 'ki10'.
+  - '19'/'18' → 'ki10'.
+  - Khác → 'ki10' (default).
+
+CÁCH TÍNH:
+  Năm hiện tại 2026, SV khoá 24 đã học 2 năm = 4 kỳ?? KHÔNG, theo
+  quy ước trường: 24 = đang trong kỳ 2 (giữa năm 1).
+  → Tới Q1 2026, khoá 24 đã hoàn thành kỳ 2 → predict bằng ki2.
+
+⚠️ TODO:
+  Khi sang Q3 2026, mapping cần cập nhật:
+    '24' → 'ki4', '23' → 'ki6', ...
+
+------------------------------------------------------------
+6.8. BẢNG TÓM TẮT NHANH (HỌC THUỘC TRƯỚC BẢO VỆ)
+------------------------------------------------------------
+
+╔════════════════════════════════════════════════════════════════════╗
+║ NHÓM XGBOOST                                                       ║
+╠════════════════════════════════════════════════════════════════════╣
+║ n_estimators=100        │ 100 cây boosting tuần tự                 ║
+║ random_state=42         │ Seed cố định để reproducible             ║
+║ eval_metric='mlogloss'  │ Hàm đánh giá đa lớp                      ║
+║ use_label_encoder=False │ Tự encode bằng sklearn                   ║
+║ learning_rate=0.3       │ Tốc độ học (default)                     ║
+║ max_depth=6             │ Độ sâu cây tối đa (default)              ║
+║ subsample=1.0           │ Tỉ lệ mẫu/cây (default)                  ║
+║ colsample_bytree=1.0    │ Tỉ lệ feature/cây (default)              ║
+║ gamma=0                 │ Ngưỡng giảm loss để tách (default)       ║
+║ min_child_weight=1      │ Min weight node con (default)            ║
+║ reg_alpha=0             │ L1 regularization (default)              ║
+║ reg_lambda=1            │ L2 regularization (default)              ║
+║ objective='softprob'    │ Multi-class softmax probability (auto)   ║
+║ n_jobs=-1               │ Đa luồng tất cả core                     ║
+║ tree_method='auto'      │ Thuật toán xây cây (= 'exact' với 787)   ║
+╚════════════════════════════════════════════════════════════════════╝
+
+╔════════════════════════════════════════════════════════════════════╗
+║ NHÓM PREPROCESSING                                                 ║
+╠════════════════════════════════════════════════════════════════════╣
+║ test_size=0.2           │ 20% test set, 80% train                  ║
+║ stratify=y              │ Giữ tỉ lệ nhãn ở train/test              ║
+║ smote_k_neighbors=3     │ Số láng giềng SMOTE                      ║
+║ class_weight='balanced' │ Trọng số tự động theo tỉ lệ              ║
+╚════════════════════════════════════════════════════════════════════╝
+
+╔════════════════════════════════════════════════════════════════════╗
+║ NHÓM LIME                                                          ║
+╠════════════════════════════════════════════════════════════════════╣
+║ mode='classification'   │ Bài toán phân loại                       ║
+║ discretize_continuous=T │ Bin feature liên tục thành quartile      ║
+║ random_state=42         │ Deterministic                            ║
+║ num_samples=5000        │ Số mẫu perturbation (default)            ║
+║ top_labels=1            │ Chỉ giải thích lớp argmax                ║
+║ num_features=8          │ 8 feature ảnh hưởng nhất                 ║
+║ |weight| >= 0.01        │ Threshold lọc feature                    ║
+╚════════════════════════════════════════════════════════════════════╝
+
+╔════════════════════════════════════════════════════════════════════╗
+║ NHÓM WEB / BẢO MẬT                                                 ║
+╠════════════════════════════════════════════════════════════════════╣
+║ MAX_CONTENT_LENGTH=16MB │ Chống DoS file khổng lồ                  ║
+║ HTTPONLY=True           │ Chống XSS đánh cắp session               ║
+║ SAMESITE='Lax'          │ Chống CSRF cơ bản                        ║
+║ SECURE=production       │ Cookie chỉ HTTPS                         ║
+║ JWT_SECRET_KEY          │ Khoá ký JWT token                        ║
+║ FLASK_SECRET_KEY        │ Khoá ký session cookie                   ║
+║ Password ≥8 + 4 nhóm    │ Policy OWASP/NIST                        ║
+║ PBKDF2 600k iter        │ Hash chậm chống brute force              ║
+╚════════════════════════════════════════════════════════════════════╝
+
+╔════════════════════════════════════════════════════════════════════╗
+║ NHÓM NGHIỆP VỤ                                                     ║
+╠════════════════════════════════════════════════════════════════════╣
+║ Risk ≥70% Cao, ≥40% TB  │ Phân loại nguy cơ trễ                    ║
+║ Notice delta ±0.05      │ Cảnh báo so với lần trước                ║
+║ weight = score²         │ Trọng số ensemble (bình phương)          ║
+║ Keep score ≥0.85×best   │ Lọc model trong ensemble                 ║
+║ page_size=5             │ History dashboard pagination             ║
+║ trend_limit=12          │ Chart đường dashboard                    ║
+║ recent_limit=10         │ Summary phải dashboard                   ║
+╚════════════════════════════════════════════════════════════════════╝
+
+------------------------------------------------------------
+6.9. CÂU HỎI HỘI ĐỒNG CÓ THỂ HỎI SÂU VỀ THAM SỐ
+------------------------------------------------------------
+
+QQ1. "n_estimators=100, learning_rate=0.3 có tương xứng?"
+A.   Quy tắc kinh nghiệm lr × n_est ≈ 30-100. 0.3 × 100 = 30 → ở MỨC
+     THẤP của khoảng → có thể tăng n_estimators lên 200 hoặc giảm lr
+     xuống 0.1 sẽ cho kết quả ổn định hơn. Hứa hẹn tune Grid Search.
+
+QQ2. "Em biết XGBoost khác Gradient Boosting cổ điển ở chỗ nào?"
+A.   4 điểm cải tiến chính:
+     1. Taylor expansion bậc 2 (dùng cả gradient + hessian) → tối ưu
+        nhanh hơn.
+     2. L1 + L2 regularization → tránh overfit.
+     3. Tree pruning với gamma + max_depth.
+     4. Parallel column blocks → train nhanh hơn nhờ tận dụng đa luồng.
+
+QQ3. "Vì sao em không tune các hyperparameter bằng Grid Search?"
+A.   Trong scope khoá luận, em ưu tiên dùng default (đã proven trên
+     Kaggle benchmark) để tập trung vào KIẾN TRÚC 10 model ensemble +
+     LIME XAI. Grid Search là hứa hẹn cải tiến: sweep
+       learning_rate ∈ {0.01, 0.1, 0.3},
+       max_depth ∈ {3, 6, 10},
+       subsample ∈ {0.7, 0.8, 1.0},
+       colsample_bytree ∈ {0.7, 0.8, 1.0}
+     → chọn cấu hình có CV accuracy cao nhất.
+
+QQ4. "min_child_weight=1 với dataset có lớp AVG chỉ 2 mẫu - có rủi ro?"
+A.   Đúng - min_child_weight=1 cho phép cây có lá chỉ 1 mẫu → có thể
+     overfit lớp hiếm. Tuy nhiên với 2 mẫu AVG, NẾU tăng
+     min_child_weight=5 thì model KHÔNG học được lớp AVG (vì không đủ
+     mẫu để tách). Trade-off: chấp nhận risk overfit lớp hiếm để model
+     "biết" có lớp AVG.
+
+QQ5. "Vì sao discretize_continuous=True trong LIME khi điểm rời rạc?"
+A.   Điểm rời rạc 9 bậc nhưng LIME chia quartile (4 nhóm) → tạo bin
+     "kỳ lạ" (vd "2.50 < HTTTQL <= 3.00"). VẪN dùng được vì:
+     - Output human-readable "HTTTQL <= 3.00" dễ hiểu.
+     - Phù hợp với _parse_lime_feature regex (app.py:2384).
+     Cải tiến hứa hẹn: categorical_features=range(22) để LIME hiểu
+     điểm là CATEGORICAL, không phải continuous.
+
+QQ6. "num_samples=5000 mặc định LIME có quá lớn?"
+A.   5000 mẫu × 22 feature → 5000 lần predict_proba mỗi request →
+     ~ 5s. Quá chậm cho production thật. Cải tiến:
+     - Giảm num_samples=1000 (đánh đổi precision).
+     - Async LIME (chạy nền, trả kết quả sau).
+     - Cache theo input hash (nếu user predict lại cùng SV → trả
+       cache).
+
+QQ7. "Ngưỡng 0.85 ensemble - có cross-validate?"
+A.   THỪA NHẬN: 0.85 là HEURISTIC, không sweep CV. Em CHƯA có
+     benchmark cho ngưỡng [0.5, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95].
+     Trên OOS 169 SV (đủ 22 môn), ki10 dominate với score=1.0, các
+     model khác score < 0.85 → ngưỡng KHÔNG ảnh hưởng accuracy
+     hiện tại. Chỉ matter trên SV năm 2-3 - hứa hẹn benchmark.
+
+QQ8. "Weight = score² - đã thử score¹, score³, exp(score)?"
+A.   THỪA NHẬN: chưa làm ablation study. Hứa hẹn rerun trên OOS 169
+     SV với 5 cấu hình:
+       | weight     | accuracy OOS | macro F1 |
+       | score¹     | ?            | ?        |
+       | score²     | ?            | ?        |
+       | score³     | ?            | ?        |
+       | exp(score) | ?            | ?        |
+       | softmax    | ?            | ?        |
+     Chọn cấu hình tốt nhất hoặc giữ score² nếu khác biệt
+     không ý nghĩa thống kê.
+
+QQ9. "test_size=0.2 nhưng dataset 787 mẫu là nhỏ - có nên K-Fold CV?"
+A.   ĐÚNG - 80/20 split với 787 mẫu thì test set chỉ 157 → đánh giá
+     có thể bias theo cách chia. K-Fold CV (k=5 hoặc k=10) sẽ trung
+     bình hoá - mỗi mẫu được làm test 1 lần. Hứa hẹn rerun với
+     StratifiedKFold(n_splits=5, shuffle=True, random_state=42) trong
+     cải tiến.
+
+QQ10. "PBKDF2 600k iterations - có đủ cho 2026?"
+A.    OWASP khuyến cáo 2023: PBKDF2-HMAC-SHA256 với ≥ 600k iterations
+      → đủ chống brute force 2026. Tuy nhiên Argon2id (memory-hard)
+      là chuẩn hiện đại tốt hơn - hứa hẹn migrate sang argon2-cffi
+      trong production thật.
+
+
+
+1. ĐỌC LẠI file này 2-3 lần trước bảo vệ. Nắm CHẮC:
+   - Số liệu: 787 train + 169 OOS, accuracy 84.02%.
+   - Cấu trúc 10 model + ensemble weighted score² × 0.85 threshold.
+   - LIME split-aware + fallback rule-based.
+   - Phân quyền 3 role + homeroom guard.
+
+2. THỪA NHẬN ĐIỂM YẾU thẳng thắn:
+   - ki9 = ki10 (data trùng).
+   - Survivor bias (chưa có SV bỏ học).
+   - Fill 0 cho missing (chưa phân biệt 'chưa học' vs 'rớt').
+   - LIME ~5s/request.
+   - app.py monolithic.
+   - CSRF chưa tích hợp Flask-WTF.
+   - Plaintext password support (legacy).
+
+3. ĐỪNG LẢNG TRÁNH khi hội đồng đào sâu - hãy:
+   - Thừa nhận nhanh.
+   - Đề xuất giải pháp cụ thể.
+   - Dẫn DÒNG code khi có thể.
+
+4. NHỚ DẪN CHỨNG dòng code khi trả lời:
+   - "predictor.py:46" hơn là "trong file predictor".
+   - "app.py:2338 explain_prediction_with_lime" hơn là "hàm LIME".
+
+5. CHUẨN BỊ tinh thần cho câu hỏi MỞ:
+   - "Em đề xuất gì để cải thiện?"
+   - "Hướng phát triển?"
+   - "Có thể áp dụng trường khác không?"
+   → Trả lời CỤ THỂ, có dẫn chứng.
+
+CHÚC NHÍ BẢO VỆ THÀNH CÔNG! 🌸
+
+================================================================================
+HẾT NHÍ NOTE 3
+================================================================================

@@ -49,8 +49,8 @@ body { font-family: Arial, sans-serif; background: #f6f6fa; min-height: 100vh; }
 }
 
 .sidebar-link i { font-size: 0.95em; }
-.sidebar-link:hover { background: #f1f5ff; color: #0000FF; }
-.sidebar-link.active { background: #e8f0ff; color: #0000FF; }
+.sidebar-link:hover { background: #f1f5ff; color: #1d4ed8; }
+.sidebar-link.active { background: #e8f0ff; color: #1d4ed8; }
 
 .app-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .app-topbar { background: #fff; border-bottom: 1px solid #e9ecef; }
@@ -82,10 +82,10 @@ body.sidebar-collapsed .sidebar-text { display: none; }
     top: 8px;
     bottom: 8px;
     width: 3px;
-    background: #0000FF;
+    background: #1d4ed8;
     border-radius: 4px;
 }
-.sidebar-link:focus-visible { outline: 2px solid rgba(0, 0, 255, 0.35); outline-offset: 2px; }
+.sidebar-link:focus-visible { outline: 2px solid rgba(29, 78, 216, 0.35); outline-offset: 2px; }
 body.sidebar-collapsed .sidebar-link { justify-content: center; padding: 10px 8px; }
 body.sidebar-collapsed .sidebar-link i { width: auto; }
 body.sidebar-collapsed .sidebar-link.active::before { top: 10px; bottom: 10px; }

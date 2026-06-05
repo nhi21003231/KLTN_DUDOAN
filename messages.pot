@@ -125,14 +125,14 @@ msgstr ""
 
 #: app.py:2368
 msgid ""
-"Nguy cơ trễ tốt nghiệp của bạn đã tăng so với lần dự đoán trước. Bạn nên "
+"Nguy cơ không tốt nghiệp của bạn đã tăng so với lần dự đoán trước. Bạn nên "
 "xem chi tiết để có kế hoạch điều chỉnh phù hợp."
 msgstr ""
 
 #: app.py:2370
 #, python-brace-format
 msgid ""
-"Nguy cơ trễ tốt nghiệp của bạn đã tăng so với lần dự đoán trước (thêm "
+"Nguy cơ không tốt nghiệp của bạn đã tăng so với lần dự đoán trước (thêm "
 "môn: {added_list}). Bạn nên xem chi tiết để có kế hoạch điều chỉnh phù "
 "hợp."
 msgstr ""
@@ -143,14 +143,14 @@ msgstr ""
 
 #: app.py:2384
 msgid ""
-"Nguy cơ trễ tốt nghiệp của bạn đã giảm so với lần dự đoán trước. Bạn nên "
+"Nguy cơ không tốt nghiệp của bạn đã giảm so với lần dự đoán trước. Bạn nên "
 "xem chi tiết để có kế hoạch điều chỉnh phù hợp."
 msgstr ""
 
 #: app.py:2386
 #, python-brace-format
 msgid ""
-"Nguy cơ trễ tốt nghiệp của bạn đã giảm so với lần dự đoán trước (thêm "
+"Nguy cơ không tốt nghiệp của bạn đã giảm so với lần dự đoán trước (thêm "
 "môn: {added_list}). Bạn nên xem chi tiết để có kế hoạch điều chỉnh phù "
 "hợp."
 msgstr ""
@@ -162,14 +162,14 @@ msgstr ""
 
 #: app.py:2400
 msgid ""
-"Nguy cơ trễ tốt nghiệp của bạn không thay đổi so với lần dự đoán trước. "
+"Nguy cơ không tốt nghiệp của bạn không thay đổi so với lần dự đoán trước. "
 "Bạn nên xem chi tiết để có kế hoạch điều chỉnh phù hợp."
 msgstr ""
 
 #: app.py:2402
 #, python-brace-format
 msgid ""
-"Nguy cơ trễ tốt nghiệp của bạn không thay đổi so với lần dự đoán trước "
+"Nguy cơ không tốt nghiệp của bạn không thay đổi so với lần dự đoán trước "
 "(thêm môn: {added_list}). Bạn nên xem chi tiết để có kế hoạch điều chỉnh "
 "phù hợp."
 msgstr ""
@@ -938,7 +938,7 @@ msgid "Kết quả hàng loạt:"
 msgstr ""
 
 #: templates/batch_dashboard.html:93
-msgid "sinh viên có nguy cơ trễ tốt nghiệp, cần can thiệp sớm."
+msgid "sinh viên có nguy cơ không tốt nghiệp, cần can thiệp sớm."
 msgstr ""
 
 #: templates/batch_dashboard.html:96 templates/batch_detail.html:87
@@ -1056,7 +1056,7 @@ msgstr ""
 
 #: templates/batch_dashboard.html:349
 #, python-format
-msgid "Nguy cơ trễ (%%)"
+msgid "Nguy cơ không tốt nghiệp (%%)"
 msgstr ""
 
 #: templates/batch_dashboard.html:350
@@ -1090,7 +1090,7 @@ msgid "Đủ điều kiện tốt nghiệp:"
 msgstr ""
 
 #: templates/batch_dashboard.html:357 templates/index.html:556
-msgid "Nguy cơ trễ hạn:"
+msgid "Nguy cơ không tốt nghiệp:"
 msgstr ""
 
 #: templates/batch_dashboard.html:358 templates/index.html:557
@@ -1277,7 +1277,7 @@ msgid "Ngày dự đoán"
 msgstr ""
 
 #: templates/dashboard.html:121
-msgid "Nguy cơ trễ"
+msgid "Nguy cơ không tốt nghiệp"
 msgstr ""
 
 #: templates/dashboard.html:122
@@ -1297,7 +1297,7 @@ msgid "Lịch sử dự đoán (tóm tắt)"
 msgstr ""
 
 #: templates/dashboard.html:175 templates/history.html:413
-msgid "Nguy cơ trễ tốt nghiệp hiện tại của bạn."
+msgid "Nguy cơ không tốt nghiệp hiện tại của bạn."
 msgstr ""
 
 #: templates/dashboard.html:176 templates/history.html:414
@@ -1342,11 +1342,11 @@ msgid "Ngày"
 msgstr ""
 
 #: templates/dashboard.html:192 templates/history.html:429
-msgid "Nguy cơ trễ tốt nghiệp"
+msgid "Nguy cơ không tốt nghiệp"
 msgstr ""
 
 #: templates/dashboard.html:193 templates/history.html:430
-msgid "Nguy cơ trễ: "
+msgid "Nguy cơ không tốt nghiệp: "
 msgstr ""
 
 #: templates/dashboard.html:195 templates/history.html:431
@@ -1808,7 +1808,7 @@ msgid "Dự đoán kết quả"
 msgstr ""
 
 #: templates/index.html:566 templates/index.html:2884
-msgid "So sánh nguy cơ trễ tốt nghiệp"
+msgid "So sánh nguy cơ không tốt nghiệp"
 msgstr ""
 
 #: templates/index.html:568 templates/index.html:2895

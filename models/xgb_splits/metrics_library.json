@@ -1,77 +1,77 @@
 {
-  "created_at": "2026-01-11T06:27:28.044262+00:00",
-  "splits_dir": "/Users/mac/Downloads/test/XGBoot_5_11012026_chaykitangdan/XGBoot_5_11012026_chaykitangdan/splits",
-  "models_dir": "/Users/mac/Downloads/test/XGBoot_5_11012026_chaykitangdan/XGBoot_5_11012026_chaykitangdan/models/xgb_splits",
+  "created_at": "2026-05-22T01:40:23.766779+00:00",
+  "splits_dir": "/Users/mac/Desktop/XGBoot_5_16042026_chaykitangdan_5x_copy_copy_copy/XGBoot_5_16042026_chaykitangdan_5x/splits",
+  "models_dir": "/Users/mac/Desktop/XGBoot_5_16042026_chaykitangdan_5x_copy_copy_copy/XGBoot_5_16042026_chaykitangdan_5x/models/xgb_splits",
   "results": [
     {
       "split": "ki1",
       "csv": "ki1.csv",
-      "n_rows": 701,
-      "n_features": 4,
-      "accuracy": 0.6879432624113475
+      "n_rows": 787,
+      "n_features": 3,
+      "accuracy": 0.4177215189873418
     },
     {
       "split": "ki2",
       "csv": "ki2.csv",
-      "n_rows": 701,
-      "n_features": 6,
-      "accuracy": 0.6524822695035462
+      "n_rows": 787,
+      "n_features": 5,
+      "accuracy": 0.43670886075949367
     },
     {
       "split": "ki3",
       "csv": "ki3.csv",
-      "n_rows": 701,
-      "n_features": 9,
-      "accuracy": 0.6879432624113475
+      "n_rows": 787,
+      "n_features": 8,
+      "accuracy": 0.5443037974683544
     },
     {
       "split": "ki4",
       "csv": "ki4.csv",
-      "n_rows": 701,
-      "n_features": 11,
-      "accuracy": 0.7446808510638298
+      "n_rows": 787,
+      "n_features": 10,
+      "accuracy": 0.5316455696202531
     },
     {
       "split": "ki5",
       "csv": "ki5.csv",
-      "n_rows": 701,
-      "n_features": 13,
-      "accuracy": 0.7375886524822695
+      "n_rows": 787,
+      "n_features": 12,
+      "accuracy": 0.6075949367088608
     },
     {
       "split": "ki6",
       "csv": "ki6.csv",
-      "n_rows": 701,
-      "n_features": 15,
-      "accuracy": 0.7588652482269503
+      "n_rows": 787,
+      "n_features": 14,
+      "accuracy": 0.6265822784810127
     },
     {
       "split": "ki7",
       "csv": "ki7.csv",
-      "n_rows": 701,
+      "n_rows": 787,
       "n_features": 17,
-      "accuracy": 0.7801418439716312
+      "accuracy": 0.8227848101265823
     },
     {
       "split": "ki8",
       "csv": "ki8.csv",
-      "n_rows": 701,
+      "n_rows": 787,
       "n_features": 20,
-      "accuracy": 0.8085106382978723
+      "accuracy": 0.8227848101265823
     },
     {
       "split": "ki9",
       "csv": "ki9.csv",
-      "n_rows": 701,
+      "n_rows": 787,
       "n_features": 22,
-      "accuracy": 0.8439716312056738
+      "accuracy": 0.8544303797468354
     },
     {
       "split": "ki10",
       "csv": "ki10.csv",
-      "n_rows": 701,
+      "n_rows": 787,
       "n_features": 22,
-      "accuracy": 0.8439716312056738
+      "accuracy": 0.8544303797468354
     }
   ]
 }

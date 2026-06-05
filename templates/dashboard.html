@@ -24,22 +24,7 @@
 
 <body>
     <div class="app-shell">
-        <aside class="app-sidebar" id="appSidebar">
-            <div class="sidebar-header">
-                <div class="sidebar-title">{{ _('CHỨC NĂNG') }}</div>
-                <button class="sidebar-toggle" type="button" id="sidebarToggle" aria-label="{{ _('Thu gọn/Mở rộng menu') }}">
-                    <i class="fas fa-th"></i>
-                </button>
-            </div>
-            <a class="sidebar-link" href="/">
-                <i class="fas fa-home"></i>
-                <span class="sidebar-text">{{ _('Trang chủ') }}</span>
-            </a>
-            <a class="sidebar-link d-none" id="sidebarHistoryLink" href="/history">
-                <i class="fas fa-history"></i>
-                <span class="sidebar-text">{{ _('Lịch sử dự đoán') }}</span>
-            </a>
-        </aside>
+        {% with active='home' %}{% include '_sidebar.html' %}{% endwith %}
 
         <div class="app-main">
             <nav class="navbar navbar-expand-lg navbar-light app-topbar">
@@ -159,7 +144,7 @@
                 progressTitle: {{ _('Bạn đã tiến bộ hơn!')|tojson }},
                 stableTitle: {{ _('Kết quả ổn định')|tojson }},
                 studyWarningTitle: {{ _('Cảnh báo học tập!')|tojson }},
-                currentRiskDesc: {{ _('Nguy cơ trễ tốt nghiệp hiện tại của bạn.')|tojson }},
+                currentRiskDesc: {{ _('Nguy cơ không tốt nghiệp hiện tại của bạn.')|tojson }},
                 reasonPrefix: {{ _('Nguyên nhân: ')|tojson }},
                 abilityGraduationLevel: {{ _('Bạn có khả năng tốt nghiệp loại {level}')|tojson }},
                 levelExcellent: {{ _('Xuất sắc')|tojson }},
@@ -176,8 +161,8 @@
                 riskLow: {{ _('Thấp')|tojson }},
                 dayLabel: {{ _('Ngày')|tojson }},
                 details: {{ _('Chi tiết')|tojson }},
-                riskDelayGraduation: {{ _('Nguy cơ trễ tốt nghiệp')|tojson }},
-                riskDelayPrefix: {{ _('Nguy cơ trễ: ')|tojson }},
+                riskDelayGraduation: {{ _('Nguy cơ không tốt nghiệp')|tojson }},
+                riskDelayPrefix: {{ _('Nguy cơ không tốt nghiệp: ')|tojson }},
                 noData: {{ _('Chưa có dữ liệu.')|tojson }},
                 loadDashboardFailed: {{ _('Không tải được dữ liệu dashboard.')|tojson }},
                 loadDataFailed: {{ _('Không tải được dữ liệu.')|tojson }}

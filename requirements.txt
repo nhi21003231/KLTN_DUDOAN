@@ -8,4 +8,5 @@ scikit-learn
 scipy
 xgboost
 joblib
+imbalanced-learn
 gunicorn

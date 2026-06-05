@@ -1,0 +1,1905 @@
+================================================================================
+        NHÍ NOTE 2 - HƯỚNG DẪN ĐỌC TOÀN BỘ DỰ ÁN (PHIÊN BẢN CẬP NHẬT)
+        Đề tài: Dự đoán xếp loại tốt nghiệp sinh viên HTTT bằng XGBoost
+        Tổng hợp + cập nhật từ nhinote.txt và nhinote1.txt
+        Phản ánh code sau các sửa đổi: LIME split-aware, fallback rule-based,
+        tìm kiếm MSSV trong batch dashboard, security plaintext check…
+================================================================================
+
+MỤC LỤC
+--------------------------------------------------------------------------------
+PHẦN A. TỔNG QUAN HỆ THỐNG
+PHẦN B. PREDICTOR.PY (model + bundle 10 split)
+PHẦN C. APP.PY (Flask web - các module chính)
+PHẦN D. LIME XAI (PHIÊN BẢN MỚI - SPLIT-AWARE)
+PHẦN E. CƠ CHẾ FALLBACK GỢI Ý (LIME → rule-based)
+PHẦN F. TEMPLATE: TÌM KIẾM MSSV TRONG BATCH DASHBOARD (TÍNH NĂNG MỚI)
+PHẦN G. NOTEBOOK out_of_sample_validation.ipynb + KẾT QUẢ
+PHẦN H. CÂU HỎI HỘI ĐỒNG + TRẢ LỜI (chỉ rõ DÒNG code)
+PHẦN I. ĐIỂM YẾU TỰ NHẬN + GIẢI PHÁP
+PHẦN J. NHỮNG CON SỐ CẦN THUỘC LÒNG
+
+================================================================================
+PHẦN A. TỔNG QUAN HỆ THỐNG
+================================================================================
+
+- Bài toán: dự đoán "Loai_tot_nghiep" (xếp loại tốt nghiệp) cho SV ngành
+  Hệ thống Thông tin, dựa trên điểm 22 môn + TOEIC (0/1) + KLTN.
+- Mô hình: XGBoost Classifier đa lớp (multi-class).
+- Chiến lược: 10 mô hình con (ki1..ki10) - mỗi học kỳ 1 model với số
+  feature tăng dần. Tất cả đóng gói thành 1 file bundle
+  xgb_splits_bundle.pkl.
+- Khi dự đoán: hệ thống Weighted Ensemble các model có overlap môn phù
+  hợp với input người dùng (predictor.py).
+- 5 nhãn (lớp) đầu ra:
+    EXC      = Đã tốt nghiệp - Giỏi
+    GOOD     = Đã tốt nghiệp - Khá
+    AVG      = Đã tốt nghiệp - Trung bình
+    TOEIC_D  = Vượt quá thời hạn tốt nghiệp do không đạt TOEIC
+    COURSE_D = Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học
+- Triển khai:
+    + predictor.py    : mô hình + logic train/predict.
+    + app.py          : Flask web app (auth, dashboard, dự đoán đơn/
+                        hàng loạt, lịch sử, LIME XAI, gợi ý cải thiện,
+                        admin scores).
+    + templates/      : Jinja2 templates (index, batch_dashboard,
+                        history, admin_scores…).
+    + translations/   : i18n (vi/en) qua Flask-Babel.
+    + test/*.ipynb    : kiểm thử out-of-sample.
+- Dữ liệu:
+    + Train: 787 SV khoá 2013-2019 (loaitn_vovannhi_787.csv).
+    + Test OOS: 169 SV khoá K15-17 (sinh_vien_chung_nhan.csv).
+
+================================================================================
+PHẦN B. PREDICTOR.PY
+================================================================================
+
+------------------------------------------------------------
+B.1. CLASS XGBoostGraduationFramework (predictor.py:12-175)
+------------------------------------------------------------
+
+=== __init__ (dòng 13-20) ===
+- self.xgb_model = None              : XGBClassifier.
+- self.label_encoder = None          : LabelEncoder.
+- self.subject_columns = None        : danh sách môn của model này.
+- self.score_ranges = [0, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 3.8, 4.0]
+- self.subject_score_constraints = {'KLTN': [1.5, 2.0, 2.5, 3.0, 3.5,
+                                              3.8, 4.0]}
+
+=== load_data (dòng 22-30) ===
+- Đọc CSV với encoding utf-8-sig (fallback default).
+- exclude_cols = ['Xếp loại','Trạng thái','Loai_tot_nghiep','nhan'].
+- self.subject_columns = tất cả cột còn lại.
+
+=== train_xgboost (dòng 32-95) ===
+- train_test_split: test_size=0.2, random_state=42, stratify=y.
+- SMOTE: chỉ khi class hiếm có ≥ 2 mẫu; k_neighbors co theo
+  min_class_count.
+- sample_weight = compute_sample_weight('balanced').
+- XGBClassifier: n_estimators=100, random_state=42,
+  eval_metric='mlogloss', use_label_encoder=False.
+- accuracy = score(X_test, y_test).
+
+=== predict (dòng 97-107) ===
+- Tạo mảng 1×N khởi tạo 0 → fill input_scores.get(subject, 0).
+- predict + predict_proba → trả (prediction_name, probabilities_dict).
+
+=== save_model / load_model (dòng 116-147) ===
+- joblib.dump dict {xgb_model, label_encoder, subject_columns}.
+- load: nạp ngược lại; trả True/False.
+- LƯU Ý: trong nhinote cũ có gợi ý lưu thêm X_train_for_lime cho
+  LIME. PHIÊN BẢN HIỆN TẠI vẫn LƯU TỐI GIẢN - LIME explainer build
+  từ CSV gốc trong splits/, KHÔNG cần X_train_for_lime trong bundle.
+
+=== validate_score / get_valid_scores / get_score_validation_message
+    (dòng 149-175) ===
+- TOEIC ∈ {0, 1}.
+- KLTN ∈ [1.5, 2.0, 2.5, 3.0, 3.5, 3.8, 4.0].
+- Môn khác ∈ score_ranges.
+
+------------------------------------------------------------
+B.2. CLASS XGBoostMultiModelPredictor (predictor.py:178-345)
+------------------------------------------------------------
+
+=== __init__ (dòng 185-193) ===
+- self.models = {} (dict: ki1..ki10 → XGBoostGraduationFramework).
+- self.subject_columns = [] (UNION 22 môn).
+
+=== _rebuild_union_subjects (dòng 195-200) ===
+- Hợp nhất subject_columns của TẤT CẢ model con thành 1 danh sách
+  sắp xếp.
+
+=== add_model / load_models (dòng 202-230) ===
+- add_model: thêm 1 model con + rebuild union.
+- load_models: quét thư mục models_dir, đọc tất cả *.pkl.
+
+=== _pick_best_model (dòng 232-260) ===
+- Ưu tiên model có ĐỦ môn (all required subjects present).
+- Nếu nhiều: chọn model nhiều môn nhất.
+- Fallback: chọn model overlap cao nhất.
+
+=== predict (dòng 262-316) - WEIGHTED ENSEMBLE ===
+- ratio_req  = overlap / |required_subjects_of_model|
+- ratio_keys = overlap / |user_input_keys|
+- score      = ratio_req × ratio_keys
+- Giữ model có score ≥ 0.85 × best_score.
+- weight = score² (bình phương để PHẠT model coverage thấp).
+- Tổng hợp xác suất × weight, chuẩn hoá tổng = 1, chọn label cao
+  nhất.
+
+------------------------------------------------------------
+B.3. HÀM TRAIN & LOAD BUNDLE (predictor.py:348-532)
+------------------------------------------------------------
+
+=== train_and_save_xgboost_splits (dòng 355-479) ===
+- Train MỘT model cho MỖI file CSV trong splits/.
+- _split_sort_key: sort ki1..ki10 theo thứ tự SỐ.
+- Lưu metrics_library.json + .csv.
+- Lưu bundle xgb_splits_bundle.pkl chứa 10 model con.
+
+=== load_xgboost_splits_models (dòng 482-502) ===
+1. Nếu file .pkl cụ thể → load bundle.
+2. Nếu dir có xgb_splits_bundle.pkl → load bundle.
+3. Fallback: load từng .pkl riêng.
+
+=== load_xgboost_splits_bundle (dòng 505-532) ===
+- joblib.load payload → tách dict models → bọc vào
+  XGBoostMultiModelPredictor.
+
+------------------------------------------------------------
+B.4. ENTRYPOINT (predictor.py:534-657)
+------------------------------------------------------------
+
+- `if __name__ == "__main__"`: gọi train_and_save_xgboost_splits().
+- Dòng 538-657: 2 hàm "dead code" (validate_predictions_sample,
+  compare_with_baseline) - không được dùng trong production.
+
+================================================================================
+PHẦN C. APP.PY (các module chính)
+================================================================================
+
+------------------------------------------------------------
+C.1. IMPORTS & APP CONFIG (app.py:1-50)
+------------------------------------------------------------
+- from flask import Flask, ...
+- from flask_babel import Babel, gettext as _
+- from werkzeug.security import generate_password_hash, check_password_hash
+- from predictor import XGBoostGraduationFramework
+- app = Flask(__name__); MAX_CONTENT_LENGTH = 16MB.
+- Production: HTTPS + JWT_SECRET_KEY + FLASK_SECRET_KEY (fail-fast).
+- Cookie: HTTPONLY=True, SameSite=Lax.
+
+------------------------------------------------------------
+C.2. I18N (app.py:46-117)
+------------------------------------------------------------
+- Babel: locale từ session → Accept-Language → 'vi'.
+- /?lang=en để đổi ngôn ngữ.
+- Inject current_lang, supported_langs, user info vào template.
+
+------------------------------------------------------------
+C.3. BATCH UTILITY (app.py:120-156)
+------------------------------------------------------------
+- _batch_results_dir() → ./uploads/batch_results/
+- _new_batch_id: timestamp + random hex.
+- Lưu/nạp payload JSON cho batch dashboard.
+
+------------------------------------------------------------
+C.4. RISK & REASON (app.py:159-208)
+------------------------------------------------------------
+- _risk_level_from_pct:
+    ≥ 70 % → 'Cao'
+    ≥ 40 % → 'Trung bình'
+    < 40 % → 'Thấp'
+- _reason_breakdown_from_probs: gộp xác suất rủi ro thành
+  'Thiếu môn bắt buộc' / 'Chưa đạt TOEIC' (đã bỏ 'GPA thấp').
+
+------------------------------------------------------------
+C.5. TOEIC THEO KHOÁ (app.py:211-223)
+------------------------------------------------------------
+- _allow_toeic_comparison_for_mssv: chỉ bật so sánh "có TOEIC" vs
+  "không TOEIC" cho khoá ≤ 21 (năm 4+).
+
+------------------------------------------------------------
+C.6. /api/student_dashboard (app.py:235-501)
+------------------------------------------------------------
+- Trả trend (12 record), table (5 record + 1 newer để delta),
+  recent (10 record).
+- Build trend / history / recent từ MySQL prediction_history.
+- delta_pct = current_risk_pct − prev_risk (prev_risk = dòng phía
+  trên trong bảng).
+- ⚠️ Phải lưu ý semantic: "So với lần trước" trong code hiện tại
+  có nghĩa "so với dòng kế NEWER" - có thể gây nhầm so với trực
+  giác "so với dòng OLDER". (Xem PHẦN H Q-Delta.)
+
+------------------------------------------------------------
+C.7. MYSQL HELPERS (app.py:526-1300)
+------------------------------------------------------------
+- Cấu hình kết nối: host/port/user/password/database (thử
+  'SinhVien' / 'sinhvien').
+- _verify_password (dòng 563-575):
+    CHẤP NHẬN CẢ plaintext (legacy) và hash check_password_hash.
+    ⚠️ Đây là điểm yếu security - giữ để tương thích tài khoản cũ.
+- CRUD users, teacher_profiles, sinhvien_scores, classes.
+- _mysql_validate_password_policy: ≥8 ký tự, có chữ hoa/thường/
+  số/đặc biệt.
+
+------------------------------------------------------------
+C.8. AUTH (app.py:1695-1900)
+------------------------------------------------------------
+- /register, /login, /login_teacher, /change_password.
+- Hash mật khẩu bằng werkzeug.security.generate_password_hash
+  (PBKDF2 mặc định).
+- Phát hành JWT token + set session.
+
+------------------------------------------------------------
+C.9. CORE PREDICTION (app.py:1968-2253)
+------------------------------------------------------------
+- _teacher_guard_json: 401/403 nếu không phải teacher/admin.
+- _teacher_require_allowed_class: teacher chỉ thao tác lớp chủ
+  nhiệm; admin xem tất cả.
+
+=== _predict_student_by_mssv_core (app.py:2267 trở đi) ===
+Core dự đoán 1 SV:
+1. Lấy student_data + personal_info từ MySQL.
+2. ĐỌC ĐIỂM từ DB qua sinhvien_scores - validate qua
+   predictor.validate_score.
+3. GHI ĐÈ với additional_scores do user nhập.
+4. Gọi _xgb_predict_for_response → label, probs, max_label,
+   max_prob.
+5. Nếu TOEIC=1 nhưng model trả nhãn "thiếu TOEIC" → OVERRIDE
+   sang nhãn tốt nhất không-thiếu-TOEIC.
+6. Tính toeic_comparison (chỉ với khoá ≤ 21).
+7. GỌI explain_prediction_with_lime → lime_explanation +
+   build_suggestions_from_lime → suggestions.
+8. NẾU LIME trả rỗng/lỗi → FALLBACK
+   _build_future_attention_suggestions (rule-based).
+9. Lưu prediction_history (best-effort).
+
+=== /api/predict_student POST (app.py ~2493) ===
+Endpoint public dự đoán 1 SV theo MSSV.
+
+=== /api/teacher/predict_student POST (app.py:2510) ===
+Bản cho teacher/admin - có guard lớp chủ nhiệm.
+
+------------------------------------------------------------
+C.10. KHỞI TẠO PREDICTOR (app.py ~2557-2575)
+------------------------------------------------------------
+- predictor = XGBoostMultiModelPredictor()
+- Nạp xgb_splits_bundle.pkl từ ./models/xgb_splits/.
+- Nếu thất bại → tự train từ ./splits/.
+
+------------------------------------------------------------
+C.11. HÀM XỬ LÝ NHÃN & GỢI Ý CŨ (app.py ~2330-2811)
+------------------------------------------------------------
+- _coerce_toeic_pass_value: chuẩn hoá TOEIC từ nhiều định dạng
+  (1/0, 'đạt'/'dat'/'pass'/True/...) → 0/1/None.
+- _xgb_predict_for_response: wrapper an toàn quanh predictor.predict.
+- _is_graduated_label / _is_toeic_missing_label.
+- _compute_toeic_comparison: chạy model 2 lần (TOEIC=1 vs bỏ TOEIC).
+- _label_rank / _pick_target_label.
+- _build_future_attention_suggestions (~2882): rule-based suggest
+  bằng simulation - thử +0.5 mỗi môn, max 3 bước, tìm kịch bản
+  ít cost nhất đạt target_level kế tiếp.
+
+------------------------------------------------------------
+C.12. RISK & NOTICE (app.py ~3140-3360)
+------------------------------------------------------------
+- _compute_delay_risk (~3140): cộng xác suất nhãn rủi ro → ra [0,1].
+- _compute_prediction_notice (~3158):
+    delta_pct > 0.05  → "Cảnh báo học tập!" (tăng).
+    delta_pct < -0.05 → "Bạn đã tiến bộ hơn!" (giảm).
+    Còn lại          → "Kết quả ổn định".
+- _get_latest_prediction_notice_for_student: lấy 2 record gần nhất.
+
+------------------------------------------------------------
+C.13. ROUTES CHÍNH (app.py:3040 trở đi)
+------------------------------------------------------------
+- /                : trang chủ (form dự đoán).
+- /dashboard       : redirect /history.
+- /admin           : admin landing.
+- /admin/users     : CRUD user + import CSV bulk.
+- /admin/homeroom  : phân lớp chủ nhiệm.
+- /admin/scores    : admin sửa điểm 1 SV / import điểm hàng loạt.
+  (app.py:4102) - render template admin_scores.html.
+- /predict POST    : dự đoán 1 SV (form điểm).
+- /api/teacher/predict_student POST: teacher predict.
+- /batch_predict_students / /batch_predict: dự đoán hàng loạt.
+- /batch_dashboard/<batch_id>: dashboard kết quả batch.
+- /batch_dashboard/<id>/detail/<sid>: chi tiết 1 SV trong batch.
+- /batch_dashboard/<id>/data: full payload JSON (dùng cho search +
+  export).
+- /history, /history/<id>: dashboard sinh viên.
+
+================================================================================
+PHẦN D. LIME XAI - PHIÊN BẢN MỚI (SPLIT-AWARE)
+================================================================================
+
+⚠️ Khác hẳn với phiên bản trong nhinote1.txt cũ:
+   - LIME phiên bản cũ: hardcode 1 explainer cố định, build từ MySQL,
+     KHÔNG hỗ trợ bundle 10 model → luôn fail trên production.
+   - LIME phiên bản MỚI (hiện tại): SPLIT-AWARE, cache 10 explainer
+     riêng theo kỳ, build từ predictor.models[ki_k] với
+     X_train_for_lime (NẾU bundle đã được retrain) hoặc fallback
+     từ splits/ki_k.csv.
+
+------------------------------------------------------------
+D.1. KIẾN TRÚC TỔNG QUAN
+------------------------------------------------------------
+
+         User nhập điểm 1 SV (web/api)
+              │
+              ▼
+         _predict_student_by_mssv_core
+              │
+              ▼  (try/except)
+         explain_prediction_with_lime(input_scores, mssv=...)
+              │
+              ├── _detect_split_key_from_mssv(mssv)
+              │     (24=ki2, 23=ki4, 22=ki6, 21=ki8, 20-=ki10)
+              ▼
+         split_key = "ki6" (ví dụ)
+              │
+              ▼
+         _get_predictor_model(split_key)        ← trả XGBClassifier ki6
+         _get_feature_columns(split_key)        ← trả subject_columns ki6
+         _get_class_names(split_key)            ← trả label_encoder.classes_
+              │
+              ▼
+         _get_lime_explainer(split_key)         ← cache theo split_key
+              │
+              ▼
+         _prepare_lime_input(input_scores, feature_columns)
+              │
+              ▼
+         explainer.explain_instance(
+             data_row,
+             predict_fn=_predict_proba_for_lime,  ← dùng split_key qua
+                                                    _lime_current_split
+             top_labels=1, num_features=8
+         )
+              │
+              ▼
+         exp.as_list(label=predicted_index)
+         → [('HTTTQL <= 3.00', 0.23), ...]
+              │
+              ▼
+         build_suggestions_from_lime(lime_explanation, input_scores=input_scores)
+         → [{ subject, current_score, target_score, reason, importance }]
+
+------------------------------------------------------------
+D.2. CÁC HÀM CHÍNH (app.py)
+------------------------------------------------------------
+
+=== Module-level cache (app.py:2014-2015) ===
+- _lime_explainer_cache = {}     : dict split_key → LimeTabularExplainer
+- _lime_current_split = {'key': 'ki10'}  : mutable, set trước explain
+  để _predict_proba_for_lime đọc.
+
+=== _detect_split_key_from_mssv (app.py:2018) ===
+- Map 2 ký tự đầu MSSV → split key:
+    '24' → 'ki2'  (SV năm 1, kỳ 2)
+    '23' → 'ki4'
+    '22' → 'ki6'
+    '21' → 'ki8'
+    '20' → 'ki10'
+    '19'/'18' → 'ki10'
+- Fallback 'ki10' nếu không match.
+
+=== _detect_split_key_from_scores (app.py:2035) ===
+- Fallback nếu không có MSSV: chọn split có overlap môn nhiều
+  nhất với input_scores.
+
+=== _get_predictor_model(split_key=None) (app.py:2064) ===
+- Trả XGBClassifier của split kỳ tương ứng:
+    predictor.models[split_key].xgb_model
+- Fallback ki10 nếu split_key không có.
+- Fallback model đầu tiên hoặc tên attribute (model/xgb_model/...).
+
+=== _get_feature_columns(split_key=None) (app.py:2114) ===
+- predictor.models[split_key].subject_columns
+- Fallback ki10 → predictor.subject_columns (union).
+
+=== _get_class_names(split_key=None) (app.py:2139) ===
+- predictor.models[split_key].label_encoder.classes_
+- ⚠️ Đổi signature: hàm cũ nhận `model`, hàm mới nhận `split_key`.
+  Đã sync hết caller.
+
+=== _prepare_lime_input(input_scores, feature_columns) (app.py:2185) ===
+- Build pd.DataFrame 1 row, đúng thứ tự feature_columns.
+- Missing/NaN/parse-fail → 0.0.
+
+=== _get_lime_explainer(split_key='ki10') (app.py:2225) ===
+- Cache theo split_key.
+- Lấy training_data từ predictor.models[split_key] (X_train_for_lime
+  nếu retrain bundle theo Lựa chọn 2) HOẶC đọc lại splits/<key>.csv.
+- LimeTabularExplainer:
+    feature_names = subject_columns của split
+    class_names   = label_encoder.classes_
+    mode='classification', discretize_continuous=True, random_state=42.
+
+=== _predict_proba_for_lime(data) (app.py:2279) ===
+- Đọc split_key từ _lime_current_split.
+- df = DataFrame(data, columns=feature_columns_of_split).
+- model.predict_proba(df).
+
+=== explain_prediction_with_lime(input_scores, top_labels=1,
+    num_features=8, mssv=None) (app.py:2337) ===
+- Xác định split_key (từ MSSV hoặc input_scores).
+- Set _lime_current_split['key'] = split_key.
+- Lấy model + features + class_names + explainer của split.
+- explain_instance → top 8 features.
+- Trả dict:
+    features: [ { feature, weight, impact }, ... ]
+    predicted_class
+    split_used        ← MỚI: tên split đã dùng (debug/UI)
+
+=== build_suggestions_from_lime(lime_explanation,
+    input_scores=None) (app.py:2384, đã refactor) ===
+- Parse từng feature_text bằng _parse_lime_feature (regex):
+    "HTTTQL <= 3.00"           → ('HTTTQL', '<=', 3.0)
+    "2.50 < HTTTQL <= 3.00"    → ('HTTTQL', '<=', 3.0)  (lấy ngưỡng trên)
+    "TOEIC = 0"                → ('TOEIC', '=', 0.0)
+- Tra current_score từ input_scores (case-insensitive).
+- Tính target_score qua _suggest_target_score:
+    + TOEIC → target=1.
+    + Khác → tìm điểm hợp lệ nhỏ nhất CAO HƠN threshold.
+- Reason có dạng:
+    "Theo LIME, điểm HTTTQL hiện tại ảnh hưởng đáng kể.
+     Nên cải thiện từ 3.0 lên 3.5 để tăng cơ hội tốt nghiệp đúng hạn."
+- Sort theo importance giảm dần, lấy top 5.
+
+------------------------------------------------------------
+D.3. CHỖ GỌI EXPLAIN_PREDICTION_WITH_LIME
+------------------------------------------------------------
+- Trong _predict_student_by_mssv_core (app.py ~2642):
+    lime_explanation = explain_prediction_with_lime(input_scores,
+                                                    mssv=mssv)
+- Trong /predict route (app.py ~4837):
+    lime_explanation = explain_prediction_with_lime(input_scores,
+                                                    mssv=mssv_candidate)
+  Lưu ý: dùng `mssv_candidate` (lấy từ data.get('mssv') hoặc
+  session.get('mssv')), KHÔNG phải `mssv` (vì route /predict
+  không có biến `mssv`).
+
+------------------------------------------------------------
+D.4. CẢNH BÁO XGBOOST PHIÊN BẢN PICKLE
+------------------------------------------------------------
+- Khi server load bundle có thể in UserWarning về phiên bản
+  XGBoost khác giữa lúc train (local) và lúc load (server).
+- KHÔNG phải error - service vẫn active (running).
+- Khắc phục: re-save bundle bằng XGBoost trên server, hoặc đồng
+  bộ version qua pip.
+
+================================================================================
+PHẦN E. FALLBACK GỢI Ý (LIME → rule-based)
+================================================================================
+
+------------------------------------------------------------
+E.1. LÝ DO TỒN TẠI FALLBACK
+------------------------------------------------------------
+- LIME đôi khi trả [] (mọi feature weight < 0.01 → bị filter) hoặc
+  bị crash do nguyên nhân nào đó (RuntimeError, training_data
+  thiếu...).
+- Trước khi sửa: response['future_attention_suggestions'] = [] →
+  UI ẩn block "Gợi ý" → user thấy thiếu UI.
+- Sau khi sửa: fallback sang _build_future_attention_suggestions
+  (rule-based) → đảm bảo LUÔN có gợi ý.
+
+------------------------------------------------------------
+E.2. CODE CHUẨN ĐÃ ÁP DỤNG (app.py)
+------------------------------------------------------------
+
+Trong _predict_student_by_mssv_core (~2640):
+
+    suggestions = []
+    target_level = None
+    try:
+        lime_explanation = explain_prediction_with_lime(input_scores,
+                                                        mssv=mssv)
+        suggestions = build_suggestions_from_lime(lime_explanation,
+                                                  input_scores=input_scores)
+        response['xai_method'] = 'LIME'
+        response['lime_explanation'] = lime_explanation
+    except Exception as e:
+        app.logger.exception('LIME explanation failed')
+        response['xai_method'] = 'LIME'
+        response['lime_explanation'] = None
+        response['lime_error'] = str(e)
+
+    # Fallback rule-based nếu LIME rỗng/lỗi
+    if not suggestions:
+        try:
+            target_level, suggestions = _build_future_attention_suggestions(
+                input_scores, graduation_status, xgb_probs)
+        except Exception:
+            target_level, suggestions = None, []
+
+    response['target_level'] = target_level
+    response['future_attention_suggestions'] = suggestions
+
+→ Tương tự áp dụng trong route /predict (app.py ~4830).
+
+------------------------------------------------------------
+E.3. SO SÁNH 2 NGUỒN GỢI Ý
+------------------------------------------------------------
+| Tiêu chí        | _build_future_attention_suggestions | LIME suggestions   |
+|-----------------|--------------------------------------|--------------------|
+| Phương pháp     | SIMULATION (sửa điểm → predict lại)  | Local linear LIME  |
+| Output          | "tăng TCC2 từ 2.0 → 2.5 đạt Khá"     | feature ảnh hưởng  |
+| Tốc độ          | ~50 predict (nhanh)                  | ~5000 predict (chậm)|
+| Hỗ trợ bundle   | Có (gọi predictor.predict ensemble)  | Có (split-aware)   |
+| Mức cụ thể      | Rất cụ thể (current → target)        | Cao (sau refactor) |
+
+→ HIỆN TẠI hệ thống ƯU TIÊN LIME (có giải thích XAI), chỉ fallback
+   rule-based khi LIME rỗng/lỗi.
+
+================================================================================
+PHẦN F. TÍNH NĂNG MỚI: TÌM KIẾM MSSV TRONG BATCH DASHBOARD
+================================================================================
+
+------------------------------------------------------------
+F.1. MỤC ĐÍCH
+------------------------------------------------------------
+- Batch dashboard hiển thị danh sách SV cần can thiệp sớm, mỗi
+  trang 5 SV (phân trang server-side).
+- Nếu cần tìm 1 MSSV cụ thể nằm ở trang khác → bất tiện.
+- Giải pháp: thêm ô search trong header card "Danh sách...",
+  filter MSSV trong TOÀN BỘ batch (qua endpoint
+  /batch_dashboard/<id>/data đã có sẵn).
+
+------------------------------------------------------------
+F.2. VỊ TRÍ CODE
+------------------------------------------------------------
+- templates/batch_dashboard.html (~111-130): HTML
+    <input id="batchSearchInput" ...>
+    <div id="batchSearchResult" ...>
+  Đặt trong dashboard-card__header với d-flex justify-content-between.
+- templates/batch_dashboard.html (~690-745): JavaScript
+    + fetchFullBatchPayload() (đã có sẵn cho export).
+    + getFullResults() cache _fullResultsCache.
+    + doSearch(query) filter sid.includes(q).
+    + Hiển thị top 5 kết quả dạng dropdown, link sang
+      /batch_dashboard/<id>/detail/<sid>.
+    + Debounce 300ms.
+    + Đóng dropdown khi click ra ngoài.
+- Backend: KHÔNG cần sửa - endpoint
+  /batch_dashboard/<id>/data (app.py ~5506) đã trả full payload.
+
+------------------------------------------------------------
+F.3. LƯU Ý KHI PASTE CODE
+------------------------------------------------------------
+- Đoạn JS mới phải nằm GIỮA `tbody.appendChild(tr); });` và
+  comment `// Export buttons`.
+- KHÔNG được paste lặp 2 dòng `tbody.appendChild(tr); });` → sẽ
+  gây SyntaxError JS, làm bảng kẹt "Đang tải dữ liệu…".
+
+================================================================================
+PHẦN G. NOTEBOOK out_of_sample_validation.ipynb + KẾT QUẢ
+================================================================================
+
+Mục đích: kiểm thử bundle trên 169 SV K15-17, hoàn toàn độc lập với
+787 SV train.
+
+------------------------------------------------------------
+G.1. WORKFLOW NOTEBOOK
+------------------------------------------------------------
+Cell 0-1: Import + cấu hình đường dẫn:
+    BUNDLE_PATH = ../models/xgb_splits/xgb_splits_bundle.pkl
+    TEST_CSV    = ../sinh_vien_chung_nhan.csv
+    OUT_DIR     = ../test/results_out_of_sample/
+Cell 2-3: Load bundle (10 model ki1..ki10, union 22 môn).
+Cell 4-5: Mapping nhãn:
+    Đã tốt nghiệp - Giỏi   → EXC
+    Đã tốt nghiệp - Khá    → GOOD
+    Đã tốt nghiệp - Trung bình → AVG
+    Vượt quá ... TOEIC     → TOEIC_D
+    Vượt quá ... môn       → COURSE_D
+Cell 6-7: Vòng lặp predict cho 169 SV, lưu detailed_predictions.csv.
+Cell 8-15: tính accuracy, precision/recall/f1 (Bảng 4.20),
+    confusion matrix, classification_report.
+Cell 16-17: lưu output (.csv, .png, .txt).
+
+------------------------------------------------------------
+G.2. KẾT QUẢ (169 SV, dataset cập nhật 18/05/2026)
+------------------------------------------------------------
+- Accuracy: 84.02 %  (142 đúng / 27 sai)
+- Phân phối nhãn thực tế:
+    GOOD (Khá)        72  (42.6 %)
+    TOEIC_D           48  (28.4 %)
+    EXC (Giỏi)        36  (21.3 %)
+    COURSE_D          11  ( 6.5 %)
+    AVG (Trung bình)   2  ( 1.2 %)
+
+- Bảng 4.20:
+    Lớp        Precision  Recall  F1     Support
+    EXC        1.0000     0.5556  0.7143    36
+    GOOD       0.8000     1.0000  0.8889    72
+    AVG        0.0000     0.0000  0.0000     2
+    TOEIC_D    0.8421     1.0000  0.9143    48
+    COURSE_D   1.0000     0.1818  0.3077    11
+    Macro avg  0.7284     0.5475  0.5650   169
+    Weighted   0.8581     0.8402  0.8106   169
+
+- Phân tích lỗi:
+    + 16/36 EXC bị nhầm thành GOOD (recall mất 44 %).
+    + 9/11 COURSE_D bị nhầm thành TOEIC_D.
+    + 2/2 AVG đều dự đoán sai (quá hiếm để học).
+    + GOOD và TOEIC_D đều recall = 100 %.
+
+⚠️ Ghi chú số liệu:
+- Notebook lần trước báo 82.49 % trên 177 SV (dataset cũ).
+- Phiên bản mới: 84.02 % trên 169 SV (cập nhật).
+- Trong báo cáo phải DÙNG MỘT con số duy nhất và rerun đồng bộ.
+
+================================================================================
+PHẦN H. CÂU HỎI HỘI ĐỒNG + TRẢ LỜI
+================================================================================
+
+(Mỗi câu trả lời có dẫn DÒNG code để chứng minh.)
+
+--------------------------------------------------------------------------------
+H.1. DỮ LIỆU & TIỀN XỬ LÝ
+--------------------------------------------------------------------------------
+
+Q1. "Em chia train/test theo tỉ lệ nào? Có stratify không?"
+A1. 80/20 stratify theo nhãn:
+    predictor.py:45-51
+    test_size=0.2, random_state=42, stratify=y_encoded.
+
+Q2. "Em xử lý mất cân bằng lớp như thế nào?"
+A2. Kết hợp 2 chiến lược:
+    (a) SMOTE oversampling (predictor.py:53-67) - tự co k_neighbors
+        nếu lớp hiếm có < (k+1) mẫu, bỏ qua nếu < 2 mẫu.
+    (b) sample_weight = compute_sample_weight('balanced')
+        (predictor.py:69-76, fit ở dòng 89).
+
+Q3. "TOEIC khác môn khác chỗ nào?"
+A3. TOEIC là cột nhị phân 0/1 (đạt/không đạt), không phải thang 4:
+    predictor.py:150-151 validate {0, 1}.
+    app.py (_coerce_toeic_pass_value): chuẩn hoá từ
+    1/'1'/'đạt'/'pass'/True/1.0 → 1; phần còn lại → 0.
+
+Q4. "KLTN có constraint riêng?"
+A4. predictor.py:18-20:
+    KLTN ∈ [1.5, 2.0, 2.5, 3.0, 3.5, 3.8, 4.0] - không có 0.
+
+Q5. "Tập 169 SV này thuộc khoá nào? Có chồng lấp với 787 train không?"
+A5. 169 SV thuộc K15, K16, K17. Tập train là khoá 2013-2019, do
+    giảng viên cấp riêng. Có thể verify bằng MSSV (so prefix mã).
+
+Q6. "Encoding gì khi đọc CSV?"
+A6. utf-8-sig (chuẩn cho file Excel VN có BOM), fallback default
+    encoding (predictor.py:23-27, app.py các route đọc CSV).
+
+--------------------------------------------------------------------------------
+H.2. MÔ HÌNH XGBoost
+--------------------------------------------------------------------------------
+
+Q7. "Hyperparameter XGBoost?"
+A7. predictor.py:78-87
+    n_estimators=100, random_state=42, eval_metric='mlogloss',
+    use_label_encoder=False. Các tham số khác (learning_rate,
+    max_depth, subsample, colsample_bytree) dùng default.
+
+Q8. "Vì sao chọn XGBoost?"
+A8. - XGBoost mạnh với tabular nhỏ-vừa (787 mẫu).
+    - Hỗ trợ sample_weight (predictor.py:89).
+    - Predict_proba phục vụ tính 'Nguy cơ trễ tốt nghiệp'
+      (app.py ~3140 _compute_delay_risk).
+    - Tốc độ inference nhanh, dễ serialize qua joblib.
+    - Tương thích với LIME/SHAP tốt.
+
+Q9. "Bảng 3.9 cho thấy XGBoost không vượt trội thống kê so với
+     CatBoost/RF/LR/SVM. Vì sao vẫn chọn?"
+A9. - 4/5 cặp p > 0.05 → tương đương về accuracy.
+    - Chọn vì engineering (tốc độ, tích hợp, sample_weight),
+      không phải accuracy thuần tuý.
+    - Sẽ chỉnh câu chữ trong báo cáo: "ngang ngửa các mô hình
+      hiện đại + lợi thế engineering".
+
+Q10. "Em huấn luyện bao nhiêu model?"
+A10. 10 model XGBoost (mỗi học kỳ 1 model):
+    predictor.py:355-479 (train_and_save_xgboost_splits).
+    Đóng gói thành 1 bundle xgb_splits_bundle.pkl.
+
+Q11. "10 model được kết hợp thế nào khi predict?"
+A11. Weighted ensemble theo overlap (predictor.py:262-316):
+    score = ratio_req × ratio_keys
+    weight = score² (phạt model coverage thấp)
+    Giữ model score ≥ 0.85 × best.
+
+Q12. "Vì sao bình phương score?"
+A12. Cân bằng giữa phạt model overlap thấp và giữ diversity:
+    - Tuyến tính → không phân biệt rõ 0.7 vs 0.9.
+    - Lập phương → quá phạt, mất tính ensemble.
+    - Bình phương là HEURISTIC trải nghiệm.
+    Predictor.py:306.
+
+Q13. "Ngưỡng 0.85?"
+A13. predictor.py:292 - giữ model "gần tốt nhất". Cân bằng giữa
+    diversity và precision. Chưa sweep tìm tối ưu.
+
+Q14. "Khi SV nhập đủ 22 môn, ensemble = ki10. Có khác gì 1 model?"
+A14. Đúng - ki10 dominate khi SV năm cuối nhập đủ. Giá trị
+    ensemble nằm ở case TRUNG GIAN (SV năm 2-3 nhập 10-14 môn).
+
+Q15. "ki9 và ki10 cùng 22 features, cùng accuracy 0.8544. Tại sao
+     tạo 2 model giống nhau?"
+A15. Chương trình HTTT có 10 học kỳ chính thức. Kỳ 10 là kỳ DỰ
+    PHÒNG (SV nợ môn). Giữ 2 file riêng để model_dir đủ 10 file
+    đại diện 10 kỳ. Có thể merge khi tối ưu, hiện chưa bottleneck.
+
+--------------------------------------------------------------------------------
+H.3. SMOTE & CÂN BẰNG LỚP
+--------------------------------------------------------------------------------
+
+Q16. "SMOTE giảm accuracy XGBoost 1%, vì sao vẫn dùng?"
+A16. SMOTE TĂNG recall lớp thiểu số (Giỏi, COURSE_D). Trong domain
+    giáo dục, không bỏ sót SV nguy cơ trễ tốt nghiệp QUAN TRỌNG
+    hơn 1% accuracy weighted. Trade-off chấp nhận.
+
+Q17. "SMOTE tạo mẫu tổng hợp - có ý nghĩa thực tế?"
+A17. SMOTE interpolation tuyến tính giữa 2 mẫu cùng lớp
+    (k_neighbors=3) → giúp BIÊN QUYẾT ĐỊNH model NỚI RỘNG sang
+    vùng lớp thiểu số. Mẫu tổng hợp không đại diện SV thật nhưng
+    cải thiện generalization.
+
+Q18. "Có SMOTE trên test set không?"
+A18. KHÔNG - chỉ SMOTE trên train. SMOTE test = data leakage. Đây
+    là quy chuẩn theo imbalanced-learn docs.
+
+--------------------------------------------------------------------------------
+H.4. OUT-OF-SAMPLE VALIDATION
+--------------------------------------------------------------------------------
+
+Q19. "Em đánh giá ngoài tập train thế nào?"
+A19. Out-of-sample validation: 169 SV K15-17 hoàn toàn độc lập.
+    Notebook test/out_of_sample_validation.ipynb. Accuracy 84.02%.
+
+Q20. "27 dự đoán sai phân bố ra sao?"
+A20. - 16/36 EXC → GOOD (mô hình bảo thủ, biên Giỏi/Khá mỏng).
+    - 9/11 COURSE_D → TOEIC_D (TRANH CHẤP NHÃN: SV vừa rớt môn
+      vừa thiếu TOEIC, giảng viên gán lý do chính, model dự đoán
+      lý do mạnh hơn).
+    - 2/2 AVG → GOOD (quá hiếm: chỉ 2 mẫu).
+
+Q21. "COURSE_D recall chỉ 0.18 - lớp QUAN TRỌNG nhất bị bỏ sót?"
+A21. - Thừa nhận: hạn chế CHỦ YẾU của mô hình.
+    - Hệ thống bù: tính 'Nguy cơ trễ tốt nghiệp' GỘP tổng xác
+      suất các nhãn rủi ro (COURSE_D + TOEIC_D + Đình chỉ +
+      Không hoàn thành) - SV vẫn được cảnh báo dưới dạng "có
+      rủi ro" tổng quát (app.py:_compute_delay_risk).
+    - Cải tiến: focal loss / cost-sensitive learning / oversample
+      COURSE_D mạnh hơn.
+
+Q22. "Macro avg vs Weighted avg khác nhau gì?"
+A22. - Macro: trung bình số học 5 lớp (mỗi lớp weight bằng nhau).
+    - Weighted: trung bình theo support (lớp nhiều mẫu weight cao).
+    - AVG support=2 nhỏ → macro bị kéo xuống 0.55; weighted vẫn
+      0.84 vì lớp đông dự đoán tốt.
+
+--------------------------------------------------------------------------------
+H.5. HỆ THỐNG WEB & BẢO MẬT
+--------------------------------------------------------------------------------
+
+Q23. "Có những loại tài khoản gì?"
+A23. 3 role: student / teacher / admin. Bảng users (cột role).
+    Routes: /login (student), /login_teacher (teacher/admin).
+
+Q24. "Teacher xem được toàn bộ SV không?"
+A24. KHÔNG - cơ chế HOMEROOM:
+    - _teacher_allowed_classes: lấy danh sách lớp chủ nhiệm.
+    - _teacher_require_allowed_class: guard từng request.
+    Teacher chỉ thao tác lớp mình chủ nhiệm. Admin xem tất cả.
+
+Q25. "Mật khẩu lưu thế nào?"
+A25. Hash bằng werkzeug.security.generate_password_hash (PBKDF2):
+    - Tạo: generate_password_hash khi register/create user.
+    - Verify: _verify_password (app.py:563-575) - CHẤP NHẬN CẢ
+      plaintext (legacy) lẫn hash check_password_hash.
+    ⚠️ Plaintext branch là LEGACY SUPPORT. Production thật sẽ
+    cần migration script hash hết, rồi remove nhánh plaintext.
+    - Password policy: ≥8 ký tự, có chữ hoa/thường/số/đặc biệt.
+
+Q26. "Có chống XSS / CSRF / SQL injection không?"
+A26. - SQL: prepared statement (mysql.connector với %s) - chống
+       SQL injection.
+    - Cookie HTTPONLY=True, SameSite=Lax (chống CSRF cơ bản).
+    - secure_filename khi upload file (chống path traversal).
+    - Production fail-fast nếu thiếu JWT/FLASK secret key.
+    - CSRF token middleware (vd Flask-WTF) CHƯA tích hợp - hứa
+      hẹn bổ sung.
+
+Q27. "Khi dự đoán xong hệ thống lưu gì?"
+A27. Bảng prediction_history (MySQL):
+    - mssv, input_data (JSON), prediction_result (JSON),
+      prediction_with_toeic, analysis_result (chứa LIME +
+      suggestions), analysis_summary, timestamp.
+    save_prediction_history (app.py ~1645).
+
+Q28. "Tính 'Nguy cơ trễ tốt nghiệp' thế nào?"
+A28. _compute_delay_risk (app.py ~3140):
+    Cộng tổng xác suất các nhãn rủi ro (vượt quá / đình chỉ /
+    không hoàn thành / thiếu TOEIC) → [0, 1].
+    Phân ngưỡng: ≥70% Cao, ≥40% Trung bình, <40% Thấp
+    (_risk_level_from_pct, app.py:159-168).
+
+Q29. "Cảnh báo so với lần dự đoán trước được tính thế nào?"
+A29. _compute_prediction_notice (app.py:3158):
+    - delta_pct > +0.05 → "Cảnh báo học tập!" (nguy cơ tăng).
+    - delta_pct < -0.05 → "Bạn đã tiến bộ hơn!" (giảm).
+    - Còn lại → "Kết quả ổn định".
+    Notice trả kèm delta numerical cho UI.
+
+Q30-DELTA. "Cột 'So với lần trước' trong /history hiển thị +67.4%
+            ở dòng 87.6%, có ghi sai dòng không?"
+ADELTA. Code đang tính delta = current_row − prev_row (prev = dòng
+       phía trên = mới hơn về thời gian).
+       Ý nghĩa: "lần dự đoán này cao hơn lần KẾ TIẾP về sau bao
+       nhiêu". Trong khi trực giác người Việt hiểu "so với lần
+       trước" = so với lần CŨ HƠN.
+       → Code KHÔNG SAI về toán học, nhưng SEMANTIC gây nhầm.
+       Fix nếu muốn (PHẦN I, weak point):
+       - Đảo chiều duyệt rows từ dưới lên (cũ → mới) khi tính delta.
+       - Hoặc đổi nhãn cột thành "So với lần kế sau".
+
+Q31. "Gợi ý cải thiện sinh ra thế nào? Có khoa học không?"
+A31. HAI nguồn (xem PHẦN E):
+    (a) LIME (chính): explain_prediction_with_lime →
+        build_suggestions_from_lime (app.py:2384). Phân tích
+        từng feature LIME (HTTTQL <= 3.00), parse subject + op +
+        threshold, suy ra current_score (từ input) + target_score
+        (điểm hợp lệ cao hơn threshold). Sort theo importance.
+    (b) Rule-based fallback (_build_future_attention_suggestions,
+        app.py ~2882): simulation - thử +0.5 mỗi môn, max 3
+        bước, tìm kịch bản ít cost nhất đạt target_level.
+    Hệ thống ƯU TIÊN LIME, fallback rule-based khi LIME rỗng/lỗi.
+
+Q32. "Khi TOEIC=1 nhưng model dự đoán 'thiếu TOEIC', xử lý sao?"
+A32. Override sang nhãn tốt nhất KHÔNG-thiếu-TOEIC:
+    - _predict_student_by_mssv_core (app.py ~2112).
+    - batch_predict_students.
+    - batch_predict.
+
+Q33. "Có dịch tiếng Anh không?"
+A33. Có - Flask-Babel:
+    translations/{vi,en}/LC_MESSAGES/messages.po → .mo.
+    URL ?lang=en để đổi.
+    File chính cần dịch: messages.po + compile bằng
+    `pybabel compile -d translations`.
+
+Q34. "Sửa msgstr trong .po có cần restart Flask không?"
+A34. CÓ - vì Flask-Babel đọc file .mo nhị phân vào RAM khi
+    khởi động. Quy trình:
+    1. Sửa msgstr trong translations/vi/LC_MESSAGES/messages.po.
+    2. pybabel compile -d translations.
+    3. Restart Flask.
+    4. Hard-refresh browser.
+
+Q35. "Có dự đoán hàng loạt không?"
+A35. CÓ - 2 chế độ:
+    (a) /batch_predict_students: theo danh sách MSSV hoặc lớp.
+    (b) /batch_predict: upload file CSV/Excel.
+    Kết quả lưu uploads/batch_results/<batch_id>.json. Xem qua
+    /batch_dashboard/<batch_id>.
+
+Q36. "Batch dashboard có tìm SV theo MSSV không?"
+A36. CÓ (PHẦN F): ô search nhỏ ở header card 'Danh sách SV cần
+    can thiệp sớm'. Gọi /batch_dashboard/<id>/data lấy full
+    payload, filter MSSV client-side. Dropdown hiện top 5 kết
+    quả, link sang trang chi tiết SV.
+
+Q37. "Trang admin scores hiển thị '(giữ nguyên)' dù DB có điểm.
+     Tại sao?"
+A37. Lỗi so sánh kiểu dữ liệu trong template admin_scores.html:
+    - DB lưu TOEIC=1 (int).
+    - Template hiện tại so `(current|string) == opt_str` →
+      `"1.0" != "1"` → không option nào được selected → fallback
+      "(giữ nguyên)".
+    Fix: so sánh `(current|float) == (opt|float)`.
+    Code KHÔNG mất dữ liệu - nếu user chọn "(giữ nguyên)" thì
+    backend bỏ qua không update, DB giữ điểm cũ
+    (app.py:4442-4450, /admin/scores POST).
+
+Q38. "Triển khai trên Linux server thế nào?"
+A38. - Gunicorn + systemd service.
+    - .venv Python isolation.
+    - wsgi.py export `app`:
+        from app import app
+    - Lệnh: gunicorn -w 2 -b 127.0.0.1:8000 wsgi:app
+    - Nginx reverse proxy → 127.0.0.1:8000.
+    - Production cần JWT_SECRET_KEY, FLASK_SECRET_KEY env var.
+
+--------------------------------------------------------------------------------
+H.6. LIME XAI
+--------------------------------------------------------------------------------
+
+Q39. "LIME là gì?"
+A39. Local Interpretable Model-Agnostic Explanations (Ribeiro 2016):
+    - Sinh N perturbation quanh instance cần giải thích.
+    - Cho XGBoost predict_proba cho từng mẫu perturbed.
+    - Học model tuyến tính Lasso match output XGBoost.
+    - Trọng số tuyến tính = mức ảnh hưởng feature.
+    Trong code: app.py:2337 explain_prediction_with_lime.
+
+Q40. "Vì sao chọn LIME thay SHAP?"
+A40. - LIME đơn giản, dễ giải thích cho người không chuyên ML.
+    - LIME nhanh hơn KernelSHAP.
+    - Output 'feature_rule' (HTTTQL <= 3.0) human-readable hơn
+      SHAP value abstract.
+    - Hạn chế: LIME KHÔNG deterministic; SHAP có lý thuyết
+      Shapley vững hơn. Hứa hẹn tích hợp SHAP để so sánh.
+
+Q41. "LIME có hỗ trợ bundle 10 model không?"
+A41. CÓ - phiên bản hiện tại SPLIT-AWARE (xem PHẦN D):
+    - 10 explainer riêng cho ki1..ki10, cache theo split_key.
+    - Khi predict: xác định split_key từ MSSV (24=ki2, ..., 20=ki10)
+      hoặc từ overlap môn.
+    - Lấy đúng predictor.models[split_key].xgb_model làm model
+      explain.
+    Phiên bản LIME cũ KHÔNG hỗ trợ bundle - đã được sửa.
+
+Q42. "LIME có deterministic không?"
+A42. CÓ - đã set random_state=42 trong LimeTabularExplainer
+    (app.py:2225). Cùng SV cùng điểm → cùng explanation. Lưu
+    vào prediction_history cũng đồng nhất.
+
+Q43. "LIME chậm ~5s/request, xử lý sao?"
+A43. - Cache explainer per split_key → chỉ build LẦN ĐẦU mỗi kỳ.
+    - try/except quanh LIME → không gãy chính nếu lỗi.
+    - Fallback rule-based khi LIME rỗng/lỗi.
+    - Hứa hẹn: giảm num_samples (5000→1000), async LIME, cache
+      theo input hash.
+
+Q44. "Background data cho LIME lấy từ đâu?"
+A44. Lấy từ predictor.models[split_key].X_train_for_lime (nếu
+    bundle có) hoặc đọc lại splits/<key>.csv khi build explainer.
+    KHÔNG dùng MySQL DB vì DB có thể không cùng phân phối train.
+
+Q45. "Tham số num_features=8, top_labels=1, vì sao?"
+A45. - num_features=8: cân bằng (≈1/3 của 22 môn, bao quát đủ).
+    - top_labels=1: chỉ giải thích lớp argmax (lớp được chọn) -
+      user quan tâm "vì sao tôi được X", không "vì sao không Y".
+
+Q46. "discretize_continuous=True có hợp lý với điểm rời rạc?"
+A46. Điểm rời rạc 9 bậc [0..4.0] + TOEIC ∈ {0,1}. LIME mặc định
+    quartile có thể tạo bin "kỳ lạ" nhưng VẪN dùng được. Tốt hơn
+    là categorical_features=range(22), hứa hẹn cải tiến.
+
+Q47. "Threshold |weight| < 0.01 bỏ feature, dựa vào đâu?"
+A47. HEURISTIC: 1% ảnh hưởng là không đáng kể. Có thể sweep
+    0.005/0.02. Trong code: build_suggestions_from_lime
+    (app.py:2384).
+
+Q48. "build_suggestions_from_lime parse feature rule thế nào?"
+A48. _parse_lime_feature (regex):
+    - "HTTTQL <= 3.00"          → ('HTTTQL', '<=', 3.0)
+    - "2.50 < HTTTQL <= 3.00"   → ('HTTTQL', '<=', 3.0)
+    - "TOEIC = 0"               → ('TOEIC', '=', 0.0)
+    Sau đó _suggest_target_score: với TOEIC → target=1; với khác
+    → tìm điểm hợp lệ nhỏ nhất CAO HƠN threshold.
+
+Q49. "LIME có thể bị TRICK bởi adversarial input không?"
+A49. - Lý thuyết: CÓ (Slack et al. 2020 'Fooling LIME and SHAP').
+    - Trong scope khoá luận: LIME là công cụ giải thích basic,
+      không phải security focus.
+    - Khắc phục: sanitize input, limit role nhập điểm (chỉ
+      admin/teacher).
+    - Hướng mở rộng: nghiên cứu Stable LIME, Anchor.
+
+--------------------------------------------------------------------------------
+H.7. CÂU HỎI MỞ
+--------------------------------------------------------------------------------
+
+Q50. "Em đề xuất gì để cải thiện accuracy?"
+A50. - Thu thập thêm dữ liệu cho lớp AVG, COURSE_D.
+    - Grid Search hyperparameter (learning_rate, max_depth,
+      min_child_weight).
+    - Stratified K-Fold CV thay vì split 80/20.
+    - Feature engineering: GPA tổng, số môn rớt, số môn học vượt.
+    - Ensemble cứng XGBoost + LightGBM + CatBoost.
+
+Q51. "Em đảm bảo không overfit thế nào?"
+A51. - random_state cố định.
+    - Test set 20% stratify (predictor.py:45-51).
+    - Out-of-sample 169 SV K15-17 độc lập.
+    - n_estimators=100 + class_weight balanced.
+    - In-sample acc 85.44% (ki9/ki10) vs OOS 84.02% - chênh
+      < 2%, không có dấu hiệu overfit rõ rệt.
+
+Q52. "Gradient Boosting hoạt động ra sao?"
+A52. Ensemble TUẦN TỰ:
+    - Cây 1 dự đoán y → residual_1.
+    - Cây 2 dự đoán residual_1 → residual_2.
+    - ...
+    - Tổng dự đoán = Σ predict_i × learning_rate.
+    XGBoost cải tiến:
+    - Taylor expansion bậc 2 (gradient + hessian).
+    - L1+L2 regularization.
+    - Tree pruning (max_depth + gamma).
+    - Parallel column blocks.
+    Multi-class: softmax với loss = mlogloss (predictor.py:86).
+
+Q53. "Privacy / GDPR?"
+A53. - DB nội bộ, hash password.
+    - Phân quyền role tránh truy cập chéo.
+    - HTTPONLY cookies, production ép HTTPS.
+    - Khi public source: KHÔNG bao gồm CSV chứa thông tin SV
+      (.gitignore).
+    - Production thực tế cần: chính sách lưu trữ, quyền yêu cầu
+      xoá dữ liệu, anonymize MSSV.
+
+Q54. "Tại sao chia 10 model theo HỌC KỲ?"
+A54. Mỗi kỳ có số môn ổn định. SV cùng kỳ có cùng feature space →
+    model học chính xác hơn. Theo NĂM: mỗi năm 2 kỳ, feature
+    khác nhau. Theo LỚP: quá ít dữ liệu.
+
+================================================================================
+PHẦN I. ĐIỂM YẾU TỰ NHẬN + GIẢI PHÁP
+================================================================================
+
+WP1. Bất nhất số mẫu test giữa các file (177 / 169 / 250 / 158).
+     → Phải đồng bộ dataset trước bảo vệ, dùng MỘT con số chuẩn
+       (169 SV, 84.02 %).
+
+WP2. ki9 = ki10 cùng 22 features, cùng accuracy.
+     → Quy chế trường: kỳ 10 là kỳ dự phòng. Giữ 2 file để
+       model_dir đầy đủ 10 kỳ.
+
+WP3. SMOTE giảm accuracy XGBoost 1 %.
+     → Trade-off cho recall lớp thiểu số. Phù hợp domain giáo dục.
+
+WP4. XGBoost không vượt trội thống kê so với CatBoost/RF/LR/SVM.
+     → Chọn vì engineering, không phải accuracy thuần.
+
+WP5. COURSE_D recall = 0.18 - lớp QUAN TRỌNG bị bỏ sót.
+     → Hệ thống bù bằng gộp 'Nguy cơ trễ tốt nghiệp'. Cải tiến:
+       focal loss / cost-sensitive learning.
+
+WP6. _verify_password chấp nhận plaintext.
+     → Legacy support. Migration plan: hash hết → remove nhánh.
+
+WP7. Notebook không seed numpy/random.
+     → Predict deterministic không bị nhưng nên seed cho chuẩn.
+
+WP8. Lớp AVG chỉ 2 mẫu OOS.
+     → Cần thu thập thêm SV AVG hoặc loại khỏi đánh giá.
+
+WP9. requirements.txt không pin version.
+     → Pin trước khi nộp.
+
+WP10. NaN → 0.0 (không phân biệt 'chưa học' vs 'rớt').
+     → Dùng sentinel -1 hoặc XGBoost DMatrix native NaN.
+
+WP11. Logic OR cho Wilcoxon + t-test trong Bảng 3.9.
+     → Bonferroni correction α = 0.01 sẽ đúng hơn.
+
+WP12. Repeated holdout n=10 thay vì K-Fold CV.
+     → StratifiedKFold trong rerun cuối.
+
+WP13. Cột "So với lần trước" trong /history có semantic ngược
+     trực giác (so với dòng kế sau, không phải dòng cũ hơn).
+     → Đảo chiều duyệt rows từ cũ → mới khi tính delta, hoặc
+       đổi nhãn cột thành "So với lần kế sau".
+
+WP14. Admin scores hiển thị "(giữ nguyên)" dù DB có TOEIC=1.
+     → Lỗi so sánh kiểu trong template admin_scores.html:127.
+       Đổi `(current|string) == opt_str` thành
+       `(current|float) == (opt|float)`.
+
+WP15. Tổng phần trăm 5 nhãn dự đoán hiển thị 99.9% (thiếu 0.1%).
+     → Rounding error tự nhiên do toFixed(1). Không phải bug -
+       chấp nhận hoặc dùng Largest Remainder Method.
+
+WP16. LIME giả định local linearity với XGBoost step-function.
+     → Acceptable approximation. Hứa hẹn so sánh với SHAP
+       TreeExplainer.
+
+WP17. LIME chậm ~5s/request.
+     → Cache explainer per split. Hứa hẹn async + cache theo
+       input hash.
+
+WP18. UserWarning XGBoost phiên bản pickle khác trên server.
+     → Re-save bundle bằng XGBoost trên server hoặc đồng bộ
+       version. Không ảnh hưởng chức năng.
+
+WP19. app.py monolithic ~5.7k dòng.
+     → Refactor sang Flask Blueprint trong sprint kế tiếp.
+
+WP20. CSRF token middleware chưa tích hợp.
+     → Bổ sung Flask-WTF CSRFProtect trước production thật.
+
+================================================================================
+PHẦN J. SỐ LIỆU CẦN THUỘC LÒNG
+================================================================================
+
+DATASET:
+- Train: 787 SV khoá 2013-2019, 22 môn + KLTN + TOEIC + 5 nhãn.
+- OOS:   169 SV khoá K15-K17 (cập nhật 18/05/2026).
+
+10 MODEL ki1-ki10 (in-sample accuracy):
+- ki1:   3 features, 0.4177 (41.77%)
+- ki2:   5 features, 0.4367
+- ki3:   8 features, 0.5443
+- ki4:  10 features, 0.5316
+- ki5:  12 features, 0.6076
+- ki6:  14 features, 0.6266
+- ki7:  17 features, 0.8228
+- ki8:  20 features, 0.8228
+- ki9:  22 features, 0.8544
+- ki10: 22 features, 0.8544
+
+OOS RESULT (169 SV):
+- Accuracy: 84.02 %
+- EXC:      P 1.0000 R 0.5556 F1 0.7143 (n=36)
+- GOOD:     P 0.8000 R 1.0000 F1 0.8889 (n=72)
+- AVG:      P 0      R 0      F1 0      (n=2)
+- TOEIC_D:  P 0.8421 R 1.0000 F1 0.9143 (n=48)
+- COURSE_D: P 1.0000 R 0.1818 F1 0.3077 (n=11)
+- Macro avg:    P 0.7284 R 0.5475 F1 0.5650
+- Weighted avg: P 0.8581 R 0.8402 F1 0.8106
+
+BẢNG 3.7 (NO SMOTE, accuracy ± std, 10 runs):
+- CatBoost:            0.8519 ± 0.0262 (BEST)
+- Logistic Regression: 0.8494 ± 0.0233
+- XGBoost:             0.8487 ± 0.0282
+- Random Forest:       0.8373 ± 0.0253
+- SVM:                 0.8354 ± 0.0316
+- Decision Tree:       0.7323 ± 0.0241
+
+BẢNG 3.8 (SMOTE):
+- Random Forest:       0.8519 ± 0.0290 (BEST)
+- CatBoost:            0.8487 ± 0.0259
+- XGBoost:             0.8386 ± 0.0237
+- Logistic Regression: 0.8342 ± 0.0294
+- SVM:                 0.8285 ± 0.0315
+- Decision Tree:       0.7297 ± 0.0310
+
+BẢNG 3.9 (XGBoost vs ..., Wilcoxon signed-rank):
+- vs CatBoost:       mean diff -0.0032, p = 0.67  → KHÔNG ý nghĩa
+- vs Decision Tree:  mean diff +0.1165, p = 0.002 → CÓ ý nghĩa
+- vs Logistic Reg.:  mean diff -0.0006, p = 0.93  → KHÔNG ý nghĩa
+- vs Random Forest:  mean diff +0.0114, p = 0.16  → KHÔNG ý nghĩa
+- vs SVM:            mean diff +0.0133, p = 0.18  → KHÔNG ý nghĩa
+
+LIME PIPELINE:
+- _detect_split_key_from_mssv (app.py:2018):
+    24→ki2, 23→ki4, 22→ki6, 21→ki8, 20-→ki10.
+- _get_lime_explainer (app.py:2225): cache 10 explainer.
+- explain_prediction_with_lime (app.py:2337):
+    top_labels=1, num_features=8, random_state=42.
+- build_suggestions_from_lime (app.py:2384):
+    threshold |weight| < 0.01, top 5 gợi ý.
+
+GỢI Ý RULE-BASED (fallback):
+- _build_future_attention_suggestions (app.py ~2882):
+    + 0.5 mỗi môn, max 3 bước, chọn kịch bản ít cost nhất.
+
+LIST CÁC THƯ VIỆN CHÍNH (cần pin version trước nộp):
+    xgboost ≥ 2.0
+    scikit-learn ≥ 1.4
+    pandas ≥ 2.2
+    numpy ≥ 1.26
+    imbalanced-learn ≥ 0.12
+    flask ≥ 3.0
+    flask-babel
+    flask-jwt-extended
+    werkzeug
+    mysql-connector-python
+    joblib
+    lime
+    matplotlib
+    seaborn
+    gunicorn (deploy)
+
+================================================================================
+PHẦN K. CÂU HỎI PHẢN BIỆN NẶNG (HỘI ĐỒNG THỬ THÁCH)
+================================================================================
+
+Các câu hỏi sau dựa trên DATA THẬT đã kiểm chứng từ thư mục splits/,
+predictor.py, app.py. KHÔNG phải giả thuyết. Trả lời phải nói thẳng,
+không lảng tránh.
+
+DATA THỰC CHỨNG (đã chạy lệnh kiểm tra):
+- 10 file splits/ki1.csv..ki10.csv: mỗi file 788 dòng (787 SV +
+  header). → 10 file cùng tập SV, chỉ khác feature space.
+- ki1: 3 môn (NMTH, GDTC, TCC1).
+- ki2: 5 môn (thêm NNLCBCCNMLN, GDQP).
+- ki9 và ki10: GIỐNG HỆT NHAU - 22 môn + TOEIC + KLTN. Kích thước
+  byte y hệt (142953 bytes mỗi file). `diff ki9.csv ki10.csv` trả
+  exit code 0 (KHÔNG có dòng khác biệt nào).
+
+--------------------------------------------------------------------------------
+K.1. KIẾN TRÚC MODEL - 6 CÂU PHẢN BIỆN
+--------------------------------------------------------------------------------
+
+────────────────────────────────────────────────────────────────────────────────
+QK1. "Mỗi file ki<n>.csv chứa NHỮNG SV NÀO? (a) toàn bộ 787 SV cắt
+     feature theo kỳ, (b) chỉ SV năm n, hay (c) khác?"
+────────────────────────────────────────────────────────────────────────────────
+AK1. (a) - Cả 10 file đều có 788 dòng (787 SV + header), cùng tập SV,
+     CHỈ KHÁC số cột feature theo kỳ.
+     Bằng chứng: `wc -l splits/ki*.csv` = 788 mỗi file.
+     - ki1: 3 môn (NMTH, GDTC, TCC1)  + Loai_tot_nghiep.
+     - ki10: 22 môn + KLTN + TOEIC   + Loai_tot_nghiep.
+     - Label `Loai_tot_nghiep` của 787 SV LẤY TỪ DATA TỐT NGHIỆP
+       THỰC TẾ (cuối khoá).
+
+⚠️ Hệ quả của (a):
+     - Mọi SV trong train đều ĐÃ tốt nghiệp (có nhãn cuối khoá).
+     - Khi train ki1, model học mapping: 3 môn năm 1 → kết quả tốt
+       nghiệp 4 năm sau. Đây là HỌC PATTERN HOÀN TẤT, không phải
+       dự báo từ trạng thái thực của SV đang học.
+     - Khi serve production cho SV năm 1 hiện tại, model dùng pattern
+       từ COHORT QUÁ KHỨ → giả định behavioral stability theo thời
+       gian. Nếu chương trình đào tạo đổi, drift là tất yếu.
+
+────────────────────────────────────────────────────────────────────────────────
+QK2. "Em dùng LABEL tốt nghiệp (cuối khoá) làm Y cho model ki1 (kỳ 1).
+     Đây có phải LABEL LEAKAGE hay SURVIVOR BIAS không?"
+────────────────────────────────────────────────────────────────────────────────
+AK2. - KHÔNG phải label leakage theo nghĩa kỹ thuật (model không thấy
+       y trong X). Nhưng CÓ 2 vấn đề:
+
+     (1) SURVIVOR BIAS:
+         - 787 SV train ĐỀU đã có nhãn cuối → đều "tồn tại đến hết
+           khoá" (kể cả TOEIC_D / COURSE_D là quá hạn nhưng cuối
+           cùng vẫn được phân loại).
+         - SV bỏ học giữa chừng KHÔNG có trong train → model không
+           học được tín hiệu "sắp bỏ học".
+         - Hệ quả: predict cho SV năm 1 chỉ trả 1 trong 5 nhãn
+           "survive" - KHÔNG cảnh báo được rủi ro DROPOUT.
+
+     (2) TEMPORAL ASSUMPTION:
+         - Mapping (điểm năm 1) → (kết quả 4 năm sau) chỉ đúng nếu
+           CHƯƠNG TRÌNH + ĐỘ KHÓ MÔN HỌC giữ nguyên trong 4 năm.
+         - Nếu khoá 24 (tuyển 2024) có giáo trình mới → train pattern
+           từ khoá 13-19 có thể KHÔNG còn đúng.
+
+     - GIẢI PHÁP đề xuất:
+         + Thêm cột "Đã bỏ học" / "Bảo lưu" vào nhãn (6 lớp thay vì
+           5).
+         + Thu thập cohort mới (K20-K22) khi họ tốt nghiệp để retrain.
+         + Time-aware validation: train trên K13-K17, test trên K18-19.
+
+     - TRUNG THỰC: trong scope khoá luận, em CHƯA xử lý được survivor
+       bias do dataset không có thông tin SV bỏ học. Hứa hẹn ở
+       chương Kết luận và Hướng phát triển.
+
+────────────────────────────────────────────────────────────────────────────────
+QK3. "Công thức weight = score² (predictor.py:318) - em có ABLATION
+     STUDY với weight = score, score³, exp(score), softmax không?"
+────────────────────────────────────────────────────────────────────────────────
+AK3. - THỪA NHẬN: chưa làm ablation study cho công thức weight.
+     - Số liệu hiện tại: chỉ có 1 cấu hình (weight = score²) → KHÔNG
+       có bằng chứng nó tốt hơn alternatives.
+     - LẬP LUẬN BIỆN HỘ (yếu):
+         + score² phạt model coverage thấp → tránh model kỳ 1 ảnh
+           hưởng dự đoán SV năm cuối.
+         + Tương phản đủ giữa model gần perfect (0.81) và model
+           mức trung bình (0.25).
+     - Đề xuất ablation (nếu hội đồng yêu cầu chạy live):
+         | weight     | ý nghĩa                                |
+         | score      | linear - không phân biệt rõ            |
+         | score²     | hiện tại - quadratic penalty           |
+         | score³     | aggressive - 1 model dominate          |
+         | exp(score) | exponential - cực phạt                 |
+         | softmax    | normalize - mỗi model có share        |
+     - Hứa hẹn: rerun trên OOS 169 SV với 5 cấu hình → bảng so sánh.
+
+────────────────────────────────────────────────────────────────────────────────
+QK4. "Ngưỡng 0.85 ở predictor.py:304 là HYPERPARAMETER ẩn không
+     cross-validate. Bằng chứng nào cho thấy 0.85 tốt hơn 0.5 hay
+     0.95?"
+────────────────────────────────────────────────────────────────────────────────
+AK4. - THỪA NHẬN: 0.85 chọn theo HEURISTIC, không sweep.
+     - Lý do biện hộ:
+         + 0.85 = 15% tolerance - khoảng "gần tốt nhất".
+         + Quá thấp (0.5): giữ model kém phù hợp → pha loãng kết quả.
+         + Quá cao (0.95): gần như chỉ 1 model dominate → mất ensemble.
+     - Trên OOS 169 SV: 169 SV đã tốt nghiệp đều có đủ 22 môn →
+       ki10 luôn dominate với score=1, các model khác score < 0.85 →
+       NGƯỠNG 0.85 KHÔNG ẢNH HƯỞNG accuracy OOS 84.02% (đó là
+       accuracy của ki10 đơn lẻ).
+     - Ngưỡng 0.85 chỉ MATTER trên case TRUNG GIAN (SV năm 2-3).
+       Em KHÔNG có benchmark cho trường hợp này → KHÔNG chứng minh
+       được giá trị ensemble.
+     - Hứa hẹn:
+         + Tạo dataset SV-đang-học (cắt input thành 10-15 môn) để
+           benchmark ensemble với các ngưỡng [0.5, 0.6, 0.7, 0.8,
+           0.85, 0.9, 0.95, 1.0].
+         + Báo cáo độ nhạy của accuracy theo ngưỡng.
+
+────────────────────────────────────────────────────────────────────────────────
+QK5. "ki9 và ki10 có CÙNG 22 features, CÙNG accuracy 0.8544. Em
+     defense bằng 'kỳ 10 là dự phòng'. Em đã `diff ki9.csv ki10.csv`
+     chưa?"
+────────────────────────────────────────────────────────────────────────────────
+AK5. - BẰNG CHỨNG TRỰC TIẾP (chạy lệnh `diff splits/ki9.csv
+       splits/ki10.csv`): EXIT CODE 0 - HAI FILE GIỐNG HỆT NHAU.
+       Cùng size byte (142953), cùng nội dung.
+     - Hệ quả:
+         + Train ki9 và ki10 cho ra 2 model GIỐNG HỆT nhau (cùng
+           data + cùng random_state=42).
+         + Bundle size tăng 2x cho dữ liệu trùng lặp.
+         + Inference thêm 1 model thừa cho mọi SV năm cuối.
+     - THỪA NHẬN: đây là BUG DATA, không phải design intent. Lý do
+       defense "kỳ 10 dự phòng" trong nhinote cũ là RATIONALIZATION
+       sau khi phát hiện trùng, không phải lý do gốc.
+     - GIẢI PHÁP:
+         + Loại ki10.csv khỏi splits/, retrain bundle còn 9 model.
+         + Hoặc thay ki10.csv bằng phiên bản KHÁC (ví dụ thêm dữ
+           liệu SV bảo lưu / kéo dài).
+         + Trong UI/mapping MSSV: dùng ki9 thay ki10 cho cohort
+           năm cuối.
+     - LƯU Ý: nếu chỉ loại 1 file, mapping `_detect_split_key_from_mssv`
+       cũng phải đổi: '20'→'ki9' thay vì 'ki10'.
+
+────────────────────────────────────────────────────────────────────────────────
+QK6. "OOS 169 SV đều có đủ 22 môn → ki10 luôn dominate → kết quả
+     84.02% thật ra là accuracy của ki10 ĐƠN LẺ. Em có chứng minh
+     ensemble tốt hơn single model ở case TRUNG GIAN không?"
+────────────────────────────────────────────────────────────────────────────────
+AK6. - THỪA NHẬN: trong OOS hiện tại, ki10 dominate vì SV đủ môn.
+       Accuracy 84.02% ≈ accuracy của ki10 đơn (không phải lợi ích
+       từ ensemble).
+     - Em CHƯA có benchmark ensemble vs single trên case trung gian.
+     - Đề xuất thí nghiệm bổ sung (nếu được phép rerun):
+         + Lấy 169 SV OOS, cắt input còn 10 môn đầu (giả lập SV kỳ 4).
+         + Predict bằng:
+             (a) ensemble 10 model (hiện tại).
+             (b) Chỉ ki4 đơn lẻ.
+             (c) Chỉ ki10 với 12 môn = 0 (zero-padding).
+         + So sánh accuracy 3 cấu hình.
+     - Giả thuyết: (a) tốt hơn (b) vì ki4 chỉ học 10 môn không tận
+       dụng được TOEIC/KLTN tiềm tàng; tốt hơn (c) vì zero-padding
+       bias model về "GPA thấp".
+     - Nếu giả thuyết SAI: kiến trúc 10 model + ensemble không có
+       giá trị thực → quay về 1 model duy nhất là đủ.
+
+--------------------------------------------------------------------------------
+K.2. DỮ LIỆU + TIỀN XỬ LÝ - 5 CÂU PHẢN BIỆN
+--------------------------------------------------------------------------------
+
+────────────────────────────────────────────────────────────────────────────────
+QK7. "predictor.py:97-107 (method predict): khi SV không có điểm
+     môn nào đó, fill 0. NHƯNG 0 là một GIÁ TRỊ HỢP LỆ trong
+     score_ranges. Em phân biệt 'chưa học' vs 'rớt môn (điểm 0)'
+     thế nào?"
+────────────────────────────────────────────────────────────────────────────────
+AK7. - HIỆN TẠI: KHÔNG phân biệt. Cả 2 trường hợp đều fill 0.
+     - Bằng chứng: predictor.py:101-102:
+         input_array[0, i] = input_scores.get(subject, 0)
+     - Hệ quả:
+         + SV năm 1 chưa học môn HQTCSDL (NaN) → model thấy 0.
+         + SV năm 4 đã rớt môn HQTCSDL (điểm 0) → model thấy 0.
+         + Model HỌC cùng pattern cho 2 case khác nhau → bias.
+     - LÝ DO em chọn 0 fill:
+         + score_ranges có 0 → "hợp lệ về syntax".
+         + Hệ thống 10 model giảm thiểu (ki4 không có cột
+           HQTCSDL → không bị fill 0 cho SV kỳ 4).
+     - VẪN có vấn đề: khi ensemble lấy ki6 cho SV kỳ 4 (vì
+       score=0.85 vẫn pass), ki6 có cột HQTCSDL → SV năm 4 chưa
+       học môn này → fill 0 → bias.
+     - GIẢI PHÁP đề xuất:
+         (i) Dùng sentinel -1 cho "chưa học". XGBoost native support
+             NaN qua DMatrix → có thể đổi sang np.nan thật.
+         (ii) Score_ranges hiện có 0 → cần thay 0 bằng giá trị khác
+              (vd 0.5 = "đậu vừa đủ") để bỏ ambiguity.
+     - Hứa hẹn cải tiến.
+
+────────────────────────────────────────────────────────────────────────────────
+QK8. "SMOTE chạy SAU train_test_split (predictor.py:45-67) → tốt.
+     NHƯNG SMOTE tạo synthetic sample bằng interpolation. Điểm thật
+     là rời rạc {0, 1.0, 1.5, ..., 4.0}. SMOTE ra điểm liên tục (vd
+     2.34) → model học pattern KHÔNG TỒN TẠI trong production. Có
+     sai không?"
+────────────────────────────────────────────────────────────────────────────────
+AK8. - THỪA NHẬN: SMOTE interpolation tuyến tính ra điểm liên tục.
+       Trong production điểm CHỈ ở 9 giá trị rời rạc.
+     - LẬP LUẬN biện hộ:
+         + Model XGBoost dựa trên SPLIT THRESHOLDS, không quan tâm
+           "điểm tồn tại thực không". Khi predict, điểm 3.0 (rời
+           rạc) vẫn rơi vào split mà SMOTE đã tạo, miễn là threshold
+           model học đủ tinh tế.
+         + SMOTE chỉ giúp model NỚI RỘNG decision boundary, không
+           thay đổi pattern chính của lớp đa số.
+     - VẤN ĐỀ THỰC SỰ:
+         + Số mẫu Giỏi gốc là 24/787 ≈ 3% → sau SMOTE (k_neighbors=3
+           hoặc thấp hơn) tạo thêm ~120 synthetic.
+         + ~120 synthetic này có thể TẬP TRUNG vào không gian
+           giữa 24 mẫu thật → biên giới Giỏi/Khá bị BÓP MÉO theo
+           hướng ưu tiên Giỏi.
+     - BẰNG CHỨNG QUAN TÂM: trên Bảng 3.8 (có SMOTE) XGBoost
+       accuracy 0.8386 vs Bảng 3.7 (không SMOTE) 0.8487 → SMOTE
+       LÀM GIẢM accuracy 1%. Tức synthetic samples có gây nhiễu.
+     - GIẢI PHÁP đề xuất:
+         (i) Borderline-SMOTE (chỉ tạo synthetic ở gần biên).
+         (ii) SMOTE-NC (cho mixed data, giữ tính rời rạc).
+         (iii) Discretize synthetic về score_ranges sau SMOTE.
+     - TRUNG THỰC: phiên bản hiện tại CHƯA tối ưu cho data rời rạc.
+
+────────────────────────────────────────────────────────────────────────────────
+QK9. "Lớp AVG (Trung bình) chỉ có 2 mẫu OOS test. precision = recall
+     = 0. Em tính macro_avg gồm AVG → macro F1 = 0.5650 - bị KÉO
+     XUỐNG. Em vẫn report con số này. Trung thực không?"
+────────────────────────────────────────────────────────────────────────────────
+AK9. - Trung thực: con số macro F1 = 0.5650 vẫn được report đầy đủ
+       trong classification_report.txt + bang_4_20.csv.
+     - VẤN ĐỀ:
+         + 2/787 train AVG → SMOTE không thể chạy (cần ≥ 2 mẫu, vừa
+           đủ k_neighbors=1).
+         + 2/169 test AVG → metric thống kê không có ý nghĩa.
+     - KHÔNG XÓA lớp AVG vì:
+         + AVG là LỚP HỢP LỆ THEO QUY CHẾ trường - không thể bỏ.
+         + Bỏ AVG = giảm 5 lớp xuống 4, không phản ánh thực tế
+           multi-class.
+     - REPORT 2 PHIÊN BẢN trong báo cáo (đề xuất):
+         (a) Full 5 lớp: macro F1 = 0.5650.
+         (b) Excluding AVG (4 lớp): macro F1 ≈ 0.71-0.72.
+         + Note rõ: "AVG underrepresented, metric không đại diện".
+     - Hội đồng có thể vặn: "lấy macro F1 = 0.71 mà bỏ AVG" sẽ tối
+       hơn → trả lời: em report đầy đủ, không cherry-pick.
+
+────────────────────────────────────────────────────────────────────────────────
+QK10. "Bất nhất số mẫu test (169 vs 177 vs 250 vs 158 ở các bảng
+      khác nhau). Em đã đồng bộ chưa? Nếu chưa, hội đồng có thể
+      KẾT LUẬN dataset không đáng tin."
+────────────────────────────────────────────────────────────────────────────────
+AK10. - BẢNG đối chiếu (theo dữ liệu thực):
+         File                                     Support
+         bang_4_20.csv (cũ)                       169
+         classification_report.txt (cũ)           177
+         test_splits/ ki1..ki10                   250
+         evaluation/classification_report.txt     158
+       → MỖI báo cáo dùng tập test KHÁC.
+     - GIẢI THÍCH:
+         + 169: phiên bản sinh_vien_chung_nhan.csv cập nhật cuối
+           (18/05/2026).
+         + 177: phiên bản cũ trước khi loại 8 mẫu nhiễu.
+         + 250: test_splits/ tạo riêng (có thể là subset khác).
+         + 158: tập evaluation/ riêng (Chương 3).
+     - PHẢN HỒI thẳng:
+         (i) Phải CHỌN 1 DATASET CHUẨN cho cả luận văn.
+         (ii) Rerun tất cả bảng (3.7, 3.8, 3.9, 4.19, 4.20) với
+              dataset chuẩn duy nhất.
+         (iii) Trong báo cáo ghi rõ: "Dataset chuẩn cho OOS validation
+              là sinh_vien_chung_nhan.csv (169 SV K15-17, snapshot
+              18/05/2026)."
+     - TRƯỚC BẢO VỆ: BẮT BUỘC sửa. Nếu không sẽ là điểm yếu chí mạng.
+
+────────────────────────────────────────────────────────────────────────────────
+QK11. "test_splits/ accuracy ki3 train 0.5443, test 0.96 - chênh
+      +41% bất thường. Test EASY hơn train. Em có verify không?"
+────────────────────────────────────────────────────────────────────────────────
+AK11. - GIẢ THUYẾT (cần verify): test_splits/ki3.csv chỉ chứa SV
+       với label phổ biến (vd "Khá" và "Tốt nghiệp"), không có
+       lớp khó (Giỏi với 24 mẫu hiếm, AVG với 2 mẫu).
+     - Nếu test_splits đơn giản hơn train → accuracy test inflate
+       giả tạo.
+     - KIỂM CHỨNG bằng lệnh:
+         python3 -c "
+         import pandas as pd
+         df = pd.read_csv('test/test_splits/ki3.csv', encoding='utf-8-sig')
+         print(df['Loai_tot_nghiep'].value_counts())
+         "
+     - Nếu chỉ có 2-3 nhãn → confirm giả thuyết.
+     - GIẢI PHÁP:
+         + Stratify test set theo phân phối nhãn của train.
+         + Hoặc dùng K-fold StratifiedKFold thay vì test_splits/ tách
+           riêng.
+     - THỪA NHẬN: phải điều tra trước bảo vệ.
+
+--------------------------------------------------------------------------------
+K.3. LIME XAI - 6 CÂU PHẢN BIỆN
+--------------------------------------------------------------------------------
+
+────────────────────────────────────────────────────────────────────────────────
+QK12. "Mapping MSSV → kỳ trong _detect_split_key_from_mssv (app.py:
+      2018) HARD-CODE: 24=ki2, 23=ki4, 22=ki6, 21=ki8, 20=ki10. Khi
+      đến năm 2027, khoá 25 ra trường, mapping này sai hết. Có
+      sustainable không?"
+────────────────────────────────────────────────────────────────────────────────
+AK12. - THỪA NHẬN: mapping hard-code, KHÔNG sustainable.
+     - PHÂN TÍCH:
+         + Mapping giả định "năm hiện tại = 2026" → khoá 24 vừa
+           học kỳ 2 (năm 1), khoá 20 đã năm 6+ (đủ ki10).
+         + Khi sang 2027: khoá 24 phải lên ki4 (năm 2), khoá 25
+           mới là ki2. Mapping KHÔNG TỰ ĐỘNG ĐIỀU CHỈNH.
+         + Khoá 25 chưa có trong mapping → fallback ki10 → SAI
+           (giải thích kỳ 10 cho SV năm 1).
+     - GIẢI PHÁP đề xuất:
+         (i) Tính kỳ DYNAMIC: kỳ = (năm_hiện_tại - năm_nhập_học) × 2.
+             Ví dụ:
+               current_year = datetime.now().year
+               year_enrolled = 2000 + int(mssv[:2])
+               semester = (current_year - year_enrolled) * 2
+               split_key = f'ki{min(semester, 10)}'
+         (ii) Hoặc lấy kỳ từ DB - cột "Ki" hoặc "Năm hiện tại" của
+              bảng users.
+         (iii) Hoặc auto-detect từ số môn có điểm
+              (_detect_split_key_from_scores đã có).
+     - HIỆN TẠI HỆ THỐNG: nếu MSSV ngoài mapping → fallback ki10.
+       KHÔNG đúng semantic nhưng KHÔNG crash.
+     - Hứa hẹn refactor sang dynamic mapping.
+
+────────────────────────────────────────────────────────────────────────────────
+QK13. "LIME giả định LOCAL LINEARITY xung quanh điểm cần giải thích.
+      XGBoost với 100 cây có decision boundary STEP-FUNCTION (gãy
+      khúc). LIME có thực sự GIẢI THÍCH ĐÚNG XGBoost không?"
+────────────────────────────────────────────────────────────────────────────────
+AK13. - PHẢN HỒI LÝ THUYẾT:
+         + LIME giả định: f(x') ≈ w · x' + b với x' trong vùng lân
+           cận x.
+         + XGBoost với 100 cây tạo decision boundary phi tuyến,
+           NHIỀU JUMP DISCONTINUITIES (mỗi cây 1 step function).
+         + Tại biên (gần threshold split của cây), LIME local
+           linear approximation CÓ THỂ SAI HOÀN TOÀN.
+     - BẰNG CHỨNG THỰC NGHIỆM (literature):
+         + Ribeiro 2016 (LIME paper) admit LIME có thể fail trên
+           high-dimensional + non-smooth models.
+         + Slack 2020 ('Fooling LIME and SHAP') chứng minh có thể
+           tạo adversarial sampling để LIME giải thích SAI.
+     - LIME TRONG CODE EM CÓ ÁP DỤNG ĐÚNG KHÔNG?
+         + discretize_continuous=True (app.py:2225) → giảm tác động
+           của step-function vì input bị bin trước khi LIME học
+           linear model.
+         + 5000 perturbation (mặc định) → đủ cover local space.
+         + random_state=42 → reproducibility.
+     - VẪN VẤN ĐỀ:
+         + Khi feature_importance LIME ra "HTTTQL ≤ 3.0 có ảnh
+           hưởng +0.23" - đây là ẢNH HƯỞNG TRUNG BÌNH cục bộ,
+           KHÔNG phải tham số DUY NHẤT quyết định kết quả.
+         + User có thể HIỂU NHẦM "nâng HTTTQL lên 3.5 thì 100% sẽ
+           không trượt" - SAI vì còn 7 features khác cùng đóng góp.
+     - GIẢI PHÁP đề xuất:
+         + Bổ sung SHAP TreeExplainer - exact theo Shapley value,
+           chuyên cho tree model.
+         + So sánh LIME vs SHAP trên 5 mẫu đại diện 5 lớp.
+         + UI thêm disclaimer: "Gợi ý dựa trên LIME approximation,
+           kết quả có thể khác khi áp dụng thực tế".
+
+────────────────────────────────────────────────────────────────────────────────
+QK14. "_get_lime_explainer (app.py:2225) build explainer từ
+      X_train_for_lime. Theo predictor.py hiện tại, bundle CHỈ lưu
+      {xgb_model, label_encoder, subject_columns} - KHÔNG có
+      X_train_for_lime. Vậy LIME đọc training_data TỪ ĐÂU?"
+────────────────────────────────────────────────────────────────────────────────
+AK14. - VẤN ĐỀ THẬT: predictor.py:464-468 KHÔNG lưu X_train_for_lime.
+       Nếu code app.py cố `fw.X_train_for_lime` → trả None →
+       raise RuntimeError.
+     - HIỆN TẠI có 2 trường hợp:
+         (a) Bundle ĐÃ retrain sau khi sửa predictor.py theo "Lựa
+             chọn 2" (lưu X_train_for_lime) → OK.
+         (b) Bundle CHƯA retrain → X_train_for_lime = None → LIME
+             fail → fallback rule-based suggestions.
+     - KIỂM CHỨNG bằng lệnh:
+         python3 -c "
+         import joblib
+         p = joblib.load('models/xgb_splits/xgb_splits_bundle.pkl')
+         for name, md in p['models'].items():
+             x = md.get('X_train_for_lime')
+             print(f'{name}: {x.shape if x is not None else None}')
+         "
+     - Nếu output all None → BẮT BUỘC retrain trước bảo vệ.
+     - LƯU Ý: Hệ thống fallback đảm bảo APP KHÔNG CRASH (response
+       vẫn có future_attention_suggestions từ rule-based), nhưng
+       lime_explanation sẽ là None → mất XAI.
+
+────────────────────────────────────────────────────────────────────────────────
+QK15. "Em có random_state=42 cho LIME (app.py:2225). NHƯNG: 2 SV
+      cùng MSSV format (vd 21xxxxx) → cùng split_key=ki8 → cùng
+      explainer cache. Vậy explanation có giống NHAU cho mọi SV
+      năm 4 không?"
+────────────────────────────────────────────────────────────────────────────────
+AK15. - HIỂU NHẦM tiềm năng: explainer CHỈ ngẫu nhiên trong
+       PERTURBATION (sampling quanh điểm input). Mỗi SV có điểm
+       khác → perturbation space khác → explanation khác.
+     - BẰNG CHỨNG: trong explain_instance, data_row chính là điểm
+       SV → quá trình sinh 5000 perturbation phụ thuộc data_row.
+     - random_state=42 chỉ COSMETIC: 2 lần predict CÙNG SV cùng
+       điểm cho cùng explanation (deterministic).
+     - VẤN ĐỀ KHÁC nghiêm trọng hơn:
+         + Tất cả SV năm 4 chia sẻ training_data cache. Mọi
+           explanation đều tham chiếu cùng distribution.
+         + Nếu training_data này SAI (vd build từ MySQL có dữ liệu
+           rác) → mọi LIME explanation đều sai theo cùng pattern.
+     - GIẢI PHÁP: kiểm tra distribution của X_train_for_lime cho
+       từng split là HỢP LÝ (mean, std, percentile) trước khi
+       deploy.
+
+────────────────────────────────────────────────────────────────────────────────
+QK16. "LIME chỉ giải thích instance hiện tại (LOCAL). Em đã có
+      GLOBAL explanation chưa? feature_importance của XGBoost
+      (Hình 3.3) có MATCH với LIME features không?"
+────────────────────────────────────────────────────────────────────────────────
+AK16. - PHÂN BIỆT:
+         + Global (feature_importance_): Hình 3.3 dùng 'gain' - top
+           10 môn quan trọng nhất MEAN trên cả model.
+         + Local (LIME): cho 1 SV cụ thể, top 8 features ảnh hưởng.
+     - 2 nguồn này CÓ THỂ KHÔNG MATCH:
+         + Global: TOEIC có thể KHÔNG top 10 (vì hầu hết SV đậu
+           TOEIC).
+         + Local: TOEIC có thể top 1 cho SV TOEIC=0 (vì là tín
+           hiệu quyết định).
+     - Đây KHÔNG phải bug, mà là TÍNH CHẤT LIME vs global.
+     - HỘI ĐỒNG có thể hỏi: "Sao báo cáo nói TCC1 top 1 (global)
+       mà LIME nói TOEIC top 1 cho SV này?" → trả lời rõ phân biệt
+       2 metrics.
+     - GIẢI PHÁP cải thiện UI:
+         + Hiển thị CẢ 2 trên trang detail (global + LIME).
+         + So sánh giúp SV hiểu "model nhìn chung tập trung môn X,
+           NHƯNG với case của bạn, môn Y mới là then chốt".
+
+────────────────────────────────────────────────────────────────────────────────
+QK17. "build_suggestions_from_lime (app.py:2384) trả target_score
+      dựa trên _suggest_target_score: tìm điểm hợp lệ nhỏ nhất CAO
+      HƠN threshold LIME. NHƯNG threshold LIME là từ training data
+      distribution, KHÔNG phải decision boundary thực của XGBoost.
+      Vậy gợi ý 'nâng HTTTQL từ 3.0 lên 3.5' có ĐẢM BẢO làm thay
+      đổi nhãn predict không?"
+────────────────────────────────────────────────────────────────────────────────
+AK17. - PHÊ PHÁN ĐÚNG. Threshold trong feature_rule LIME (vd "HTTTQL
+       <= 3.00") là KẾT QUẢ của discretize_continuous=True - bin
+       theo quartile của training_data.
+     - Threshold này KHÔNG đại diện ngưỡng quyết định của XGBoost.
+       Nó chỉ là 1 bin boundary trong perturbation space của LIME.
+     - HỆ QUẢ:
+         + Gợi ý "nâng HTTTQL từ 3.0 lên 3.5" có thể VẪN không đổi
+           nhãn predict, vì XGBoost dựa trên nhiều split khác.
+         + User làm theo gợi ý → kết quả vẫn xấu → mất niềm tin
+           hệ thống.
+     - GIẢI PHÁP đề xuất:
+         (i) VERIFY mỗi suggestion bằng simulation thực:
+             - Sửa input theo suggestion → predict lại → check label
+               có đổi không.
+             - Đây CHÍNH LÀ cách rule-based
+               (_build_future_attention_suggestions) làm.
+             - HYBRID: dùng LIME ra candidate features → rule-based
+               verify thực sự đổi label.
+         (ii) Đổi gợi ý LIME thành DESCRIPTIVE thay vì PRESCRIPTIVE:
+             - Thay "nâng lên 3.5" bằng "HTTTQL hiện ảnh hưởng nhiều
+               nhất - cải thiện môn này sẽ giúp".
+             - Hứa hẹn cải tiến UI text.
+
+--------------------------------------------------------------------------------
+K.4. LUỒNG PREDICT END-TO-END - 6 CÂU PHẢN BIỆN
+--------------------------------------------------------------------------------
+
+────────────────────────────────────────────────────────────────────────────────
+QK18. "Trong _predict_student_by_mssv_core, bước 5 (app.py:2112)
+      override TOEIC=1 nhưng model dự đoán 'thiếu TOEIC' → chuyển
+      sang nhãn tốt nhất KHÔNG-thiếu-TOEIC. Đây là POST-PROCESSING
+      HEURISTIC. Có làm SAI giả định của model không?"
+────────────────────────────────────────────────────────────────────────────────
+AK18. - PHÊ PHÁN ĐÚNG. Đây là post-hoc rule override.
+     - LÝ DO em làm:
+         + Model học pattern: TOEIC=0 → tăng xác suất nhãn TOEIC_D.
+         + Khi SV nhập TOEIC=1, model có thể VẪN dự đoán TOEIC_D
+           với xác suất cao (vì các môn khác có pattern tương tự
+           SV trễ TOEIC).
+         + Logic business: SV đã có TOEIC thì KHÔNG THỂ trễ vì
+           TOEIC → loại nhãn TOEIC_D khỏi candidate.
+     - VẤN ĐỀ:
+         + Đây là LEAKAGE NGƯỢC: dùng input (TOEIC=1) để override
+           output - mâu thuẫn với việc đào tạo end-to-end.
+         + Model BẢN THÂN không học đủ pattern này → cần post-hoc
+           fix.
+     - GIẢI PHÁP đề xuất:
+         + Retrain model với FILTER: chỉ giữ SV có TOEIC=1 cho train
+           model "đã có TOEIC" - và tách model "chưa có TOEIC".
+         + Hoặc thêm sample_weight cao cho case (TOEIC=1, label≠TOEIC_D)
+           để model học khía cạnh này tốt hơn.
+     - TRUNG THỰC: post-hoc override hiện tại là QUICK FIX, không
+       phải giải pháp khoa học.
+
+────────────────────────────────────────────────────────────────────────────────
+QK19. "Bundle dùng XGBClassifier(random_state=42). Mỗi lần retrain
+      với cùng data → cùng kết quả. NHƯNG: nếu tham số SMOTE
+      k_neighbors thay đổi (do min_class_count đổi), kết quả KHÁC.
+      Em đảm bảo reproducibility thế nào?"
+────────────────────────────────────────────────────────────────────────────────
+AK19. - VẤN ĐỀ ẨN: predictor.py:60-61:
+         k_neighbors = min(smote_k_neighbors, min_class_count - 1)
+     - Nếu chạy lại với data CÓ thêm 1 mẫu lớp hiếm → min_class_count
+       tăng → k_neighbors thay đổi → SMOTE output khác → model khác.
+     - HIỆN TẠI: data không đổi → k_neighbors = min(3, 23) = 3
+       (nếu lớp Giỏi có 24 mẫu). Stable trong scope hiện tại.
+     - VẤN ĐỀ TƯƠNG LAI: khi update dataset (vd thêm K22), reproducibility
+       bị phá.
+     - GIẢI PHÁP:
+         + Pin SMOTE config: k_neighbors=3 cố định, raise error nếu
+           min_class_count < 4 (thay vì auto-co).
+         + Save SMOTE-applied dataset thành file riêng (smote_train.csv)
+           và train từ file này → reproducibility ổn.
+     - Hứa hẹn cải tiến.
+
+────────────────────────────────────────────────────────────────────────────────
+QK20. "/api/teacher/predict_student gọi _predict_student_by_mssv_core
+      với student_data từ DB. NHƯNG _allow_toeic_comparison_for_mssv
+      chỉ bật cho khoá ≤ 21 (app.py:211-223). SV khoá 24 (năm 1)
+      gọi predict KHÔNG có TOEIC comparison. Vậy SV năm 1 nhận
+      response THIẾU FIELD toeic_comparison - frontend có handle
+      được không?"
+────────────────────────────────────────────────────────────────────────────────
+AK20. - PHÂN TÍCH:
+         + app.py:_compute_toeic_comparison return None nếu khoá > 21.
+         + response['toeic_comparison'] = None.
+         + Frontend index.html:1788 check `if (!hasToeic && data.toeic_comparison)`
+           → False → ẩn frame toeicComparisonFrame. OK.
+     - VẤN ĐỀ KHÁC:
+         + SV năm 1 chưa có dữ liệu TOEIC thực → việc tắt comparison
+           là ĐÚNG logic.
+         + Nhưng UI không THÔNG BÁO cho SV "TOEIC comparison không
+           available cho năm 1" → user có thể nghĩ "thiếu tính năng".
+     - GIẢI PHÁP đề xuất:
+         + Frontend hiển thị placeholder text: "Tính năng so sánh
+           TOEIC chỉ áp dụng cho SV năm 3 trở lên".
+     - KIỂM TRA TRƯỚC BẢO VỆ: chạy thực với MSSV 24xxxxx và 21xxxxx
+       để confirm UI khác nhau.
+
+────────────────────────────────────────────────────────────────────────────────
+QK21. "Frontend gọi /api/teacher/predict_student với JWT token
+      (Authorization header). NHƯNG _teacher_guard_json check
+      session['role'], không check JWT. Vậy JWT có thật sự được
+      verify không?"
+────────────────────────────────────────────────────────────────────────────────
+AK21. - PHẢI ĐỌC CODE thực để verify:
+         + app.py:_teacher_guard_json (1938-1949) - check
+           session['role'].
+         + Flask-JWT decorator @jwt_required() có được set ở route
+           /api/teacher/predict_student không?
+     - GIẢ THUYẾT: dual-auth (session + JWT) có thể overlap, không
+       rõ ai authoritative.
+     - KIỂM CHỨNG bằng grep:
+         grep -n "@jwt_required\|@app.route.*teacher" app.py
+     - GIẢI PHÁP:
+         + Document rõ flow auth: API endpoints DÙNG JWT (verify
+           token); UI routes DÙNG session.
+         + Hiện tại có thể CỘP DỘ: session + JWT cùng tồn tại →
+           code đọc session OK nhưng JWT không kích hoạt.
+     - HỎI THÊM: nếu JWT hết hạn nhưng session còn → user vẫn
+       predict được không? Đó là FLAW SECURITY.
+     - Cần test edge case.
+
+────────────────────────────────────────────────────────────────────────────────
+QK22. "predict response chứa lime_explanation đầy đủ (5KB JSON).
+      Lưu vào prediction_history.analysis_result mỗi lần predict.
+      Sau 1000 lần predict 1 SV (debug/test) → 5MB / SV. Bảng phình
+      to nhanh. Em có policy retention không?"
+────────────────────────────────────────────────────────────────────────────────
+AK22. - HIỆN TẠI: KHÔNG có retention policy. Mỗi predict insert
+       record mới.
+     - VẤN ĐỀ:
+         + 169 SV × 10 predict/SV/tuần × 5KB = ~8MB/tuần. Không quá
+           lớn.
+         + Nhưng cumulative: 1 năm × 52 tuần × 8MB ≈ 400MB.
+         + Với 5000 SV: ~12GB. PHỨC TẠP cho MySQL.
+     - GIẢI PHÁP đề xuất:
+         (i) Retention: delete prediction_history older than 1 năm.
+         (ii) Compression: gzip analysis_result trước insert.
+         (iii) Chỉ lưu top 3 features LIME thay vì top 8.
+         (iv) Tách analysis_result sang BẢNG RIÊNG, FK về
+              prediction_history → có thể purge analysis riêng.
+     - Hứa hẹn: design policy retention trước scale production.
+
+────────────────────────────────────────────────────────────────────────────────
+QK23. "Test predict 1 SV CÙNG điểm 2 lần. Response 2 lần CÓ giống
+      nhau hoàn toàn KHÔNG?"
+────────────────────────────────────────────────────────────────────────────────
+AK23. - LẬP LUẬN:
+         + XGBoost predict deterministic.
+         + LIME có random_state=42 → deterministic.
+         + Rule-based suggestions deterministic (no random).
+     - VẤN ĐỀ TIỀM NĂNG:
+         + Timestamp trong response (history_id, notice timestamp) khác.
+         + Trong prediction_history: 2 record mới, ID khác.
+         + Nếu notice = "Kết quả ổn định" (delta=0%) - vì so với
+           record vừa insert lần 1 → delta phải = 0. OK.
+     - VẤN ĐỀ NẾU LIME chưa pin random_state:
+         + LIME 2 lần ra explanation khác → suggestion khác.
+         + UX không nhất quán.
+     - KIỂM CHỨNG: test predict 2 lần liên tiếp, diff response.
+     - HỨA HẸN: nếu phát hiện inconsistent, đảm bảo random_state=42
+       được set TRONG explain_instance (không chỉ TabularExplainer).
+
+--------------------------------------------------------------------------------
+K.5. CÂU HỎI TỔNG HỢP - 3 CÂU CHÍNH ĐỂ HỘI ĐỒNG KHÓ NUỐT
+--------------------------------------------------------------------------------
+
+────────────────────────────────────────────────────────────────────────────────
+QK24. "Tóm lại, lý do gì em chắc chắn hệ thống này TRIỂN KHAI ĐƯỢC
+      THỰC TẾ?"
+────────────────────────────────────────────────────────────────────────────────
+AK24. - Trả lời TRUNG THỰC chứ không khoe khoang:
+
+     "Hệ thống ở mức PROTOTYPE/POC, KHÔNG phải production-ready
+     ngay. Lý do em tin có giá trị triển khai:
+
+     (1) FUNCTIONAL: đã chạy end-to-end - login, predict, dashboard,
+         batch, history, export. Test bằng 169 SV thật → accuracy
+         84.02%, đủ ngưỡng quan tâm cho 'cảnh báo sớm'.
+
+     (2) ENGINEERING: deploy được trên Linux + Gunicorn + systemd
+         (đã test trên server kltnnhilinh-seft). Bundle .pkl + Flask
+         app khởi động trong ~10s.
+
+     (3) ĐIỂM HỌC THUẬT mới: kiến trúc 10 model theo kỳ + weighted
+         ensemble + LIME XAI split-aware + fallback rule-based.
+
+     CÒN THIẾU để PRODUCTION thật:
+     - Đồng bộ dataset (169 vs 177 vs 158 vs 250).
+     - Loại file ki10.csv trùng ki9.
+     - Migrate plaintext password → hash thuần.
+     - Tích hợp CSRF token.
+     - Pin requirements.txt.
+     - Retention policy cho prediction_history.
+     - Replace post-hoc TOEIC override bằng training pattern proper.
+
+     Em DỰ KIẾN sprint 2 tháng sau bảo vệ để fix các điểm trên + scale
+     deploy thử cho 1 khoa thật."
+
+────────────────────────────────────────────────────────────────────────────────
+QK25. "Nếu hội đồng cho em 3 TUẦN để CẢI THIỆN trước khi đưa vào
+      sử dụng thật, em làm gì TRƯỚC NHẤT?"
+────────────────────────────────────────────────────────────────────────────────
+AK25. - Ưu tiên theo IMPACT (cao→thấp):
+
+     TUẦN 1:
+     (1) Đồng bộ dataset → rerun toàn bộ Bảng 3.7-3.9, 4.19-4.20.
+         IMPACT: cao - đảm bảo báo cáo tin cậy.
+     (2) Loại ki10.csv duplicate → retrain bundle 9 model → cập
+         nhật mapping MSSV. IMPACT: trung - giảm bundle size 10%.
+     (3) Survivor bias documentation → ghi rõ giới hạn trong báo cáo.
+         IMPACT: cao - hội đồng học thuật quan tâm.
+
+     TUẦN 2:
+     (4) Ablation study cho weight = score^k và ngưỡng [0.5..1.0].
+         IMPACT: cao - chứng minh giá trị design.
+     (5) Benchmark ensemble vs single model trên case SV trung gian
+         (cắt 10 môn). IMPACT: cao - validate kiến trúc.
+     (6) StratifiedKFold thay repeated holdout. IMPACT: trung.
+
+     TUẦN 3:
+     (7) Security: migrate password, CSRF, pin requirements.
+         IMPACT: cao - cho production.
+     (8) Retention policy + GZIP analysis_result. IMPACT: trung.
+     (9) Dynamic mapping MSSV → kỳ (no hard-code year).
+         IMPACT: trung-thấp - cho dài hạn.
+
+     KHÔNG ƯU TIÊN trong 3 tuần:
+     - SHAP TreeExplainer (nice-to-have, không phải must-have).
+     - Refactor monolithic app.py (engineering hygiene, không impact
+       user).
+     - Borderline-SMOTE / ADASYN (kết quả có thể không khác mấy).
+
+────────────────────────────────────────────────────────────────────────────────
+QK26. "Tổng kết: HẠN CHẾ LỚN NHẤT của hệ thống là gì? (Em nói 1
+      điều - duy nhất - quan trọng nhất)"
+────────────────────────────────────────────────────────────────────────────────
+AK26. - HẠN CHẾ LỚN NHẤT: SURVIVOR BIAS + COHORT GENERALIZATION.
+
+     "Hệ thống train trên 787 SV khoá 2013-2019, tất cả đều ĐÃ
+     hoàn tất chương trình (có nhãn cuối khoá). SV bỏ học, nghỉ
+     bảo lưu kéo dài, hoặc trường hợp 'biến mất' KHÔNG có trong
+     train set.
+
+     Hệ quả:
+     - Model học pattern 'survive nhưng trễ' (TOEIC_D, COURSE_D)
+       hoặc 'tốt nghiệp đúng hạn'. Không học pattern 'có nguy cơ
+       dropout'.
+     - Khi predict cho SV năm 1 yếu, model luôn trả 1 trong 5 nhãn
+       'survive' - kể cả SV thực sự sắp bỏ học → MISS cảnh báo
+       quan trọng nhất.
+
+     Đây là LIMITATION FUNDAMENTAL của dataset, không phải của
+     model. Để fix:
+     - Thu thập SV bỏ học làm lớp thứ 6 (DROPOUT).
+     - Time-aware validation: train cohort cũ, test cohort mới.
+
+     Em ghi rõ hạn chế này trong báo cáo (Chương 5 - Hướng phát
+     triển)."
+
+================================================================================
+HẾT FILE - CHÚC BẢO VỆ THÀNH CÔNG!
+================================================================================

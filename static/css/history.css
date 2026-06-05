@@ -55,8 +55,8 @@ body { font-family: Arial, sans-serif; background: #c0c0c0; min-height: 100vh; }
 
 .sidebar-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.sidebar-link:hover { background: #f1f5ff; color: #0000FF; }
-.sidebar-link.active { background: #e8f0ff; color: #0000FF; }
+.sidebar-link:hover { background: #f1f5ff; color: #1d4ed8; }
+.sidebar-link.active { background: #e8f0ff; color: #1d4ed8; }
 .sidebar-link.active::before {
     content: "";
     position: absolute;
@@ -64,10 +64,10 @@ body { font-family: Arial, sans-serif; background: #c0c0c0; min-height: 100vh; }
     top: 8px;
     bottom: 8px;
     width: 3px;
-    background: #0000FF;
+    background: #1d4ed8;
     border-radius: 4px;
 }
-.sidebar-link:focus-visible { outline: 2px solid rgba(0, 0, 255, 0.35); outline-offset: 2px; }
+.sidebar-link:focus-visible { outline: 2px solid rgba(29, 78, 216, 0.35); outline-offset: 2px; }
 
 .app-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 
@@ -82,7 +82,7 @@ body.sidebar-collapsed .sidebar-link i { width: auto; }
 body.sidebar-collapsed .sidebar-link.active::before { top: 10px; bottom: 10px; }
 
 .history-container { max-width: 900px; margin: 24px auto; background: #fff; border-radius: 8px; box-shadow: 0 2px 8px #ccc; padding: 32px; }
-h2 { color: #0000FF; }
+h2 { color: #1d4ed8; }
 table { width: 100%; border-collapse: collapse; margin-top: 24px; }
 th, td { border: 1px solid #ddd; padding: 8px; }
 th { background: #f0f0f8; }
@@ -92,7 +92,7 @@ tr:nth-child(even) { background: #f9f9ff; }
 .pred-bars { min-width:220px; }
 .pred-label { font-weight:bold; }
 .pred-bar-bg { background:#eee; border-radius:6px; overflow:hidden; height:18px; }
-.pred-bar-main { background:#0000FF; height:18px; color:#fff; text-align:right; padding-right:8px; font-size:0.95em; line-height:18px; }
+.pred-bar-main { background:#1d4ed8; height:18px; color:#fff; text-align:right; padding-right:8px; font-size:0.95em; line-height:18px; }
 .pred-bar-toeic { background:#00bcd4; height:18px; color:#fff; text-align:right; padding-right:8px; font-size:0.95em; line-height:18px; }
 .pred-bar-row { margin-bottom:6px; }
 .warning { color: #7a1b1b; background: #ffecec; padding: 8px; border-radius:6px; margin-top:8px; font-weight:600; }

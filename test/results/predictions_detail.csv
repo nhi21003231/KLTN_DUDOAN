@@ -1,0 +1,251 @@
+﻿MSSV,semester,n_features_used,true_label,pred_label,correct,top_prob
+0,ki1,3,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9995
+1,ki1,3,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.4181
+2,ki1,3,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Đã tốt nghiệp - Khá,0,0.4486
+3,ki1,3,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.5589
+4,ki1,3,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9547
+5,ki1,3,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Đã tốt nghiệp - Trung bình,0,0.557
+6,ki1,3,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.8103
+7,ki1,3,Đã tốt nghiệp - Khá,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,0,0.4169
+8,ki1,3,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.7538
+9,ki1,3,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9949
+10,ki1,3,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.994
+11,ki1,3,Đã tốt nghiệp - Khá,Vượt quá thời hạn tốt nghiệp do không đạt toeic,0,0.3205
+12,ki1,3,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9682
+13,ki1,3,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.7711
+14,ki1,3,Đã tốt nghiệp - Khá,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,0,0.4293
+15,ki1,3,Đã tốt nghiệp - Khá,Vượt quá thời hạn tốt nghiệp do không đạt toeic,0,0.3661
+16,ki1,3,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.917
+17,ki1,3,Đã tốt nghiệp - Trung bình,Vượt quá thời hạn tốt nghiệp do không đạt toeic,0,0.3661
+18,ki1,3,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.6726
+19,ki1,3,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.6636
+20,ki1,3,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.6179
+21,ki1,3,Đã tốt nghiệp - Khá,Vượt quá thời hạn tốt nghiệp do không đạt toeic,0,0.3752
+22,ki1,3,Vượt quá thời hạn tốt nghiệp do không đạt toeic,Vượt quá thời hạn tốt nghiệp do không đạt toeic,1,0.8325
+23,ki1,3,Vượt quá thời hạn tốt nghiệp do không đạt toeic,Vượt quá thời hạn tốt nghiệp do không đạt toeic,1,0.4499
+24,ki1,3,Vượt quá thời hạn tốt nghiệp do không đạt toeic,Đã tốt nghiệp - Khá,0,0.3701
+0,ki2,5,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9949
+1,ki2,5,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.7868
+2,ki2,5,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9183
+3,ki2,5,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.9681
+4,ki2,5,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9194
+5,ki2,5,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Đã tốt nghiệp - Khá,0,0.4657
+6,ki2,5,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.9534
+7,ki2,5,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.7554
+8,ki2,5,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.8612
+9,ki2,5,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9989
+10,ki2,5,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9864
+11,ki2,5,Đã tốt nghiệp - Khá,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,0,0.4911
+12,ki2,5,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9735
+13,ki2,5,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.995
+14,ki2,5,Đã tốt nghiệp - Khá,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,0,0.6111
+15,ki2,5,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.5698
+16,ki2,5,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9606
+17,ki2,5,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Khá,0,0.4643
+18,ki2,5,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.7118
+19,ki2,5,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.8871
+20,ki2,5,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.8838
+21,ki2,5,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.5899
+22,ki2,5,Vượt quá thời hạn tốt nghiệp do không đạt toeic,Vượt quá thời hạn tốt nghiệp do không đạt toeic,1,0.9521
+23,ki2,5,Vượt quá thời hạn tốt nghiệp do không đạt toeic,Đã tốt nghiệp - Khá,0,0.7383
+24,ki2,5,Vượt quá thời hạn tốt nghiệp do không đạt toeic,Vượt quá thời hạn tốt nghiệp do không đạt toeic,1,0.7476
+0,ki3,8,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,1.0
+1,ki3,8,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.9394
+2,ki3,8,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9722
+3,ki3,8,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.996
+4,ki3,8,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9999
+5,ki3,8,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.925
+6,ki3,8,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.8428
+7,ki3,8,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9481
+8,ki3,8,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9955
+9,ki3,8,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9995
+10,ki3,8,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.999
+11,ki3,8,Đã tốt nghiệp - Khá,Vượt quá thời hạn tốt nghiệp do không đạt toeic,0,0.7672
+12,ki3,8,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9877
+13,ki3,8,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9442
+14,ki3,8,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9435
+15,ki3,8,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.939
+16,ki3,8,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.91
+17,ki3,8,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.805
+18,ki3,8,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9441
+19,ki3,8,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9135
+20,ki3,8,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9032
+21,ki3,8,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9562
+22,ki3,8,Vượt quá thời hạn tốt nghiệp do không đạt toeic,Vượt quá thời hạn tốt nghiệp do không đạt toeic,1,0.9605
+23,ki3,8,Vượt quá thời hạn tốt nghiệp do không đạt toeic,Vượt quá thời hạn tốt nghiệp do không đạt toeic,1,0.6126
+24,ki3,8,Vượt quá thời hạn tốt nghiệp do không đạt toeic,Vượt quá thời hạn tốt nghiệp do không đạt toeic,1,0.9232
+0,ki4,10,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9998
+1,ki4,10,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.987
+2,ki4,10,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9849
+3,ki4,10,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.9907
+4,ki4,10,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9999
+5,ki4,10,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.8811
+6,ki4,10,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.9435
+7,ki4,10,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9807
+8,ki4,10,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9957
+9,ki4,10,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9986
+10,ki4,10,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9999
+11,ki4,10,Đã tốt nghiệp - Khá,Vượt quá thời hạn tốt nghiệp do không đạt toeic,0,0.6533
+12,ki4,10,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9903
+13,ki4,10,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9764
+14,ki4,10,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9416
+15,ki4,10,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9839
+16,ki4,10,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9705
+17,ki4,10,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.9557
+18,ki4,10,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9785
+19,ki4,10,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9435
+20,ki4,10,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9591
+21,ki4,10,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9642
+22,ki4,10,Vượt quá thời hạn tốt nghiệp do không đạt toeic,Vượt quá thời hạn tốt nghiệp do không đạt toeic,1,0.9606
+23,ki4,10,Vượt quá thời hạn tốt nghiệp do không đạt toeic,Đã tốt nghiệp - Khá,0,0.6954
+24,ki4,10,Vượt quá thời hạn tốt nghiệp do không đạt toeic,Vượt quá thời hạn tốt nghiệp do không đạt toeic,1,0.9919
+0,ki5,12,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9998
+1,ki5,12,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.9295
+2,ki5,12,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9983
+3,ki5,12,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.9909
+4,ki5,12,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9999
+5,ki5,12,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.7011
+6,ki5,12,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.8486
+7,ki5,12,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.662
+8,ki5,12,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9984
+9,ki5,12,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9993
+10,ki5,12,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9999
+11,ki5,12,Đã tốt nghiệp - Khá,Vượt quá thời hạn tốt nghiệp do không đạt toeic,0,0.5377
+12,ki5,12,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9976
+13,ki5,12,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9824
+14,ki5,12,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.5809
+15,ki5,12,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9019
+16,ki5,12,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.6434
+17,ki5,12,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.8296
+18,ki5,12,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.992
+19,ki5,12,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.8285
+20,ki5,12,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.7017
+21,ki5,12,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.6172
+22,ki5,12,Vượt quá thời hạn tốt nghiệp do không đạt toeic,Vượt quá thời hạn tốt nghiệp do không đạt toeic,1,0.9737
+23,ki5,12,Vượt quá thời hạn tốt nghiệp do không đạt toeic,Đã tốt nghiệp - Khá,0,0.7507
+24,ki5,12,Vượt quá thời hạn tốt nghiệp do không đạt toeic,Vượt quá thời hạn tốt nghiệp do không đạt toeic,1,0.9673
+0,ki6,14,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9998
+1,ki6,14,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.9815
+2,ki6,14,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9982
+3,ki6,14,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.9931
+4,ki6,14,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9999
+5,ki6,14,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.8953
+6,ki6,14,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.9847
+7,ki6,14,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.966
+8,ki6,14,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9986
+9,ki6,14,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9993
+10,ki6,14,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9999
+11,ki6,14,Đã tốt nghiệp - Khá,Vượt quá thời hạn tốt nghiệp do không đạt toeic,0,0.4553
+12,ki6,14,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9942
+13,ki6,14,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9805
+14,ki6,14,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9513
+15,ki6,14,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9969
+16,ki6,14,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9645
+17,ki6,14,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.9431
+18,ki6,14,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.994
+19,ki6,14,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9699
+20,ki6,14,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9632
+21,ki6,14,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9368
+22,ki6,14,Vượt quá thời hạn tốt nghiệp do không đạt toeic,Vượt quá thời hạn tốt nghiệp do không đạt toeic,1,0.9764
+23,ki6,14,Vượt quá thời hạn tốt nghiệp do không đạt toeic,Đã tốt nghiệp - Khá,0,0.8338
+24,ki6,14,Vượt quá thời hạn tốt nghiệp do không đạt toeic,Vượt quá thời hạn tốt nghiệp do không đạt toeic,1,0.9897
+0,ki7,17,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9997
+1,ki7,17,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.6971
+2,ki7,17,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9993
+3,ki7,17,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.8989
+4,ki7,17,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9999
+5,ki7,17,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9432
+6,ki7,17,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.9595
+7,ki7,17,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.6916
+8,ki7,17,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9997
+9,ki7,17,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9996
+10,ki7,17,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9999
+11,ki7,17,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.5154
+12,ki7,17,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9991
+13,ki7,17,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.7054
+14,ki7,17,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9499
+15,ki7,17,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.8823
+16,ki7,17,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.6761
+17,ki7,17,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.8417
+18,ki7,17,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9603
+19,ki7,17,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9258
+20,ki7,17,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.6131
+21,ki7,17,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.7848
+22,ki7,17,Vượt quá thời hạn tốt nghiệp do không đạt toeic,Vượt quá thời hạn tốt nghiệp do không đạt toeic,1,0.9604
+23,ki7,17,Vượt quá thời hạn tốt nghiệp do không đạt toeic,Vượt quá thời hạn tốt nghiệp do không đạt toeic,1,0.9607
+24,ki7,17,Vượt quá thời hạn tốt nghiệp do không đạt toeic,Vượt quá thời hạn tốt nghiệp do không đạt toeic,1,0.9759
+0,ki8,20,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9998
+1,ki8,20,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.5024
+2,ki8,20,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9983
+3,ki8,20,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.6975
+4,ki8,20,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9999
+5,ki8,20,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.961
+6,ki8,20,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.5382
+7,ki8,20,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.5398
+8,ki8,20,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9994
+9,ki8,20,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9997
+10,ki8,20,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9999
+11,ki8,20,Đã tốt nghiệp - Khá,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,0,0.4891
+12,ki8,20,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9993
+13,ki8,20,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.5282
+14,ki8,20,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9742
+15,ki8,20,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9472
+16,ki8,20,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9193
+17,ki8,20,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.8868
+18,ki8,20,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9826
+19,ki8,20,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.8988
+20,ki8,20,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.5083
+21,ki8,20,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.941
+22,ki8,20,Vượt quá thời hạn tốt nghiệp do không đạt toeic,Vượt quá thời hạn tốt nghiệp do không đạt toeic,1,0.9728
+23,ki8,20,Vượt quá thời hạn tốt nghiệp do không đạt toeic,Vượt quá thời hạn tốt nghiệp do không đạt toeic,1,0.612
+24,ki8,20,Vượt quá thời hạn tốt nghiệp do không đạt toeic,Vượt quá thời hạn tốt nghiệp do không đạt toeic,1,0.9689
+0,ki9,22,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9999
+1,ki9,22,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.9639
+2,ki9,22,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.998
+3,ki9,22,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.9775
+4,ki9,22,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9999
+5,ki9,22,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9376
+6,ki9,22,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.9979
+7,ki9,22,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9893
+8,ki9,22,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9994
+9,ki9,22,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9998
+10,ki9,22,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9999
+11,ki9,22,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Trung bình,0,0.617
+12,ki9,22,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9979
+13,ki9,22,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9883
+14,ki9,22,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.993
+15,ki9,22,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9986
+16,ki9,22,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9879
+17,ki9,22,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.9842
+18,ki9,22,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9977
+19,ki9,22,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9679
+20,ki9,22,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9745
+21,ki9,22,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9985
+22,ki9,22,Vượt quá thời hạn tốt nghiệp do không đạt toeic,Vượt quá thời hạn tốt nghiệp do không đạt toeic,1,0.9739
+23,ki9,22,Vượt quá thời hạn tốt nghiệp do không đạt toeic,Vượt quá thời hạn tốt nghiệp do không đạt toeic,1,0.8918
+24,ki9,22,Vượt quá thời hạn tốt nghiệp do không đạt toeic,Vượt quá thời hạn tốt nghiệp do không đạt toeic,1,0.9687
+0,ki10,22,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9999
+1,ki10,22,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.9639
+2,ki10,22,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.998
+3,ki10,22,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.9775
+4,ki10,22,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9999
+5,ki10,22,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9376
+6,ki10,22,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.9979
+7,ki10,22,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9893
+8,ki10,22,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9994
+9,ki10,22,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9998
+10,ki10,22,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9999
+11,ki10,22,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Trung bình,0,0.617
+12,ki10,22,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,1,0.9979
+13,ki10,22,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9883
+14,ki10,22,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.993
+15,ki10,22,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9986
+16,ki10,22,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9879
+17,ki10,22,Đã tốt nghiệp - Trung bình,Đã tốt nghiệp - Trung bình,1,0.9842
+18,ki10,22,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9977
+19,ki10,22,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9679
+20,ki10,22,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9745
+21,ki10,22,Đã tốt nghiệp - Khá,Đã tốt nghiệp - Khá,1,0.9985
+22,ki10,22,Vượt quá thời hạn tốt nghiệp do không đạt toeic,Vượt quá thời hạn tốt nghiệp do không đạt toeic,1,0.9739
+23,ki10,22,Vượt quá thời hạn tốt nghiệp do không đạt toeic,Vượt quá thời hạn tốt nghiệp do không đạt toeic,1,0.8918
+24,ki10,22,Vượt quá thời hạn tốt nghiệp do không đạt toeic,Vượt quá thời hạn tốt nghiệp do không đạt toeic,1,0.9687

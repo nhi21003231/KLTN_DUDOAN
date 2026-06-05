@@ -1,0 +1,178 @@
+﻿MSSV,Họ đệm,Tên,true_full,true_label,pred_full,pred_label,correct,top_prob
+20034221,Đỗ Trường,An,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9844
+20037411,Nguyễn Hoàng,Châu,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9028
+20028751,Trần Quốc,Cường,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Giỏi,EXC,1,0.6117
+20063681,Lê Hạnh Hải,Đăng,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9283
+20066211,Bùi Thục,Đoan,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.7515
+20013391,Lường Anh,Đức,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.8577
+20030691,Trần Nam,Dương,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9833
+20048971,Bùi Nguyễn Phương,Duyên,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Khá,GOOD,0,0.5617
+20040441,Nguyễn Xuân,Hậu,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Giỏi,EXC,1,0.9684
+20015671,Lê Thị Hữu,Hiệu,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9624
+20046741,Nguyễn Thị Tuyết,Hoa,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Giỏi,EXC,1,0.8997
+20026781,Đoàn Quốc,Huy,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Khá,GOOD,0,0.6778
+20018701,Trần Thanh,Huy,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9836
+20012011,Nguyễn Thị,Lê,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Giỏi,EXC,1,0.7676
+20017091,Nguyễn Thị Diệu,Linh,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Giỏi,EXC,1,0.9468
+20050341,Trần Quỳnh,Nam,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9826
+20022651,Lê Phước,Nguyên,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.6874
+20006891,Nguyễn Thị Thu,Nguyệt,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Khá,GOOD,0,0.9514
+20015561,Trần Tấn,Phát,Đã tốt nghiệp - Trung bình,AVG,Đã tốt nghiệp - Khá,GOOD,0,0.8605
+20018481,Đinh Trần Anh,Quân,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Khá,GOOD,0,0.6762
+20048861,Nguyễn Văn,Quý,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Khá,GOOD,0,0.7621
+20064271,Nguyễn Tiến,Thành,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Khá,GOOD,0,0.9728
+20006981,Lê Thị Thanh,Trúc,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9707
+20031381,Đỗ Vân,Trường,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Khá,GOOD,0,0.8146
+20004911,Nguyễn Chí,Tường,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9954
+20046991,Tạ Quốc,Việt,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Giỏi,EXC,1,0.8145
+20017171,Nguyễn Thị Kim,Yến,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9229
+20085651,Phạm Thúy,Anh,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9684
+20101601,Vĩnh Tuấn,Anh,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.816
+20081171,Nguyễn Chí,Công,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9746
+20087661,Giáp Chí,Cường,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.6252
+20104481,Trần Minh,Đức,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.8214
+20074711,Nguyễn Thị Thu,Hà,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Giỏi,EXC,1,0.9491
+20079851,Nguyễn Tấn,Hậu,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9928
+20066991,Trương Quang,Huy,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9614
+20121711,Đinh Văn,Lộc,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9881
+20106511,Lâm Ngọc,Long,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Giỏi,EXC,1,0.9501
+20063091,Trần Hữu,Minh,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9926
+20068371,Võ Phương,Nam,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.8418
+20056161,Võ Nguyễn Hoàng,Ngọc,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.8173
+20083671,Lương Trung,Nguyên,Đã tốt nghiệp - Trung bình,AVG,Đã tốt nghiệp - Khá,GOOD,0,0.6825
+20070821,Huỳnh Thảo,Nhi,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Giỏi,EXC,1,0.9992
+20074041,Huỳnh Đình,Phúc,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.6807
+20073971,Trần Đại,Phúc,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.8091
+20066761,Phạm Thanh,Phương,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9361
+20067161,Huỳnh Hữu,Quốc,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9697
+20074841,Kinh Như,Quỳnh,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.8734
+20063061,Lê Minh,Thiện,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9845
+20102311,Nguyễn Đức,Thiện,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Giỏi,EXC,1,0.9983
+20083091,Trần Lê,Thiện,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.8915
+20053901,Trần Minh,Thiện,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Khá,GOOD,0,0.9532
+20057141,Sơn Minh,Thuận,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Giỏi,EXC,1,0.5719
+20076471,Trần Viết,Thuận,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.8271
+20056671,Hoa Minh,Tiến,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Giỏi,EXC,1,0.8867
+20056091,Huỳnh Quốc,Tiến,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.987
+20064421,Võ Minh,Tiến,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.8774
+20075211,Phan Đức,Tuấn,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9871
+20054191,Hứa Hồng Long,Vỹ,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Giỏi,EXC,1,0.9997
+20018201,Nguyễn Thị Thúy,An,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.8848
+20119711,Phùng Thị Mỹ,Diệu,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Khá,GOOD,0,0.8481
+20064751,Hà Tùng,Dương,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.997
+20003021,Trần Hoài,Duy,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.6894
+20054701,Phương Lý Bảo,Hân,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9636
+20118591,Nguyễn Thị Ngọc,Hiền,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.5957
+20073641,Lê Đăng,Hưng,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9987
+20030021,Nguyễn Nhất,Huy,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.8651
+20114681,Phạm Đồng Ngọc,Huy,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9757
+20047741,Đinh Hữu,Khang,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.8963
+20107591,Nguyễn Ngọc,Khánh,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9761
+20113401,Nguyễn Tuấn,Kiệt,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Giỏi,EXC,1,0.8628
+20002325,Nguyễn Thị Mỹ,Liên,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9811
+20042101,Nguyễn Thành,Lộc,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9866
+20115481,Nguyễn Thị,Mến,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9972
+20113031,Nguyễn Hồng,Phong,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.8676
+20023851,Nguyễn Duy,Tài,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.8594
+20116361,Hồ Trần Chí,Tâm,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9254
+20119831,Nguyễn Trần Minh,Thuận,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.8985
+20116141,Phùng Nguyễn Như,Thùy,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Khá,GOOD,0,0.5239
+20108001,Nguyễn Minh,Tiến,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9675
+20002915,Mã Trung,Tín,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9978
+20050981,Nguyễn Quang,Tú,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.6322
+20116741,Trần Thị Thanh,Tuyền,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9846
+20117911,Nguyễn Thị Ánh,Tuyết,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9798
+20000445,Phạm Duy,Vũ,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.8632
+21006251,Trương Công,Đầy,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.8458
+21024201,Nguyễn Tuấn,Dũng,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Giỏi,EXC,1,0.9958
+21010471,Nguyễn Thành,Phát,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Khá,GOOD,0,0.7663
+21037801,Ngô Thành,Phước,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9982
+21035111,Nguyễn Tấn,Phước,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Khá,GOOD,0,0.934
+21016791,Nguyễn Trần Trí,Tâm,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Giỏi,EXC,1,0.7062
+21014281,Lư Thị Hồng,Thắm,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9023
+21023481,Nguyễn Sỹ,Thanh,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Giỏi,EXC,1,0.8845
+21001481,Lâm Thị Huyền,Trân,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.7634
+21109901,Nguyễn Xuân,Dương,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9907
+21093341,Lâm Văn,Hưng,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Khá,GOOD,0,0.7478
+21065961,Nguyễn Quang,Huy,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Khá,GOOD,0,0.6058
+21106211,Trần Thu,Huyền,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Giỏi,EXC,1,0.8522
+21097801,Nguyễn Thanh,Phú,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.6727
+21091761,Đặng Thị Như,Quỳnh,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.5353
+21087661,Ngô Hoài,Thanh,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Khá,GOOD,0,0.4992
+21064921,Nguyễn Chí,Thanh,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9925
+21061731,Lê Thị Ngọc,Thúy,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Khá,GOOD,0,0.7072
+21061781,Phan Ngọc,Thùy,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.8433
+21084151,Nguyễn Thanh Thùy,Trang,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Giỏi,EXC,1,0.8363
+21061001,Trần Thị Huyền,Trang,Đã tốt nghiệp - Giỏi,EXC,Đã tốt nghiệp - Giỏi,EXC,1,0.9836
+21055571,Nguyễn Thị Phương,Trinh,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9956
+21030741,Phan Công Phúc,Hưng,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9889
+21027851,Trần,Khôi,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9916
+21012321,Nguyễn Đỗ Thành,Lợi,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.9952
+21103061,Nguyễn Trường,Kỳ,Đã tốt nghiệp - Khá,GOOD,Đã tốt nghiệp - Khá,GOOD,1,0.988
+19499371,Đặng Trần Bích,Chiêu,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9738
+19446051,Trương Thành,Đạt,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9979
+19441031,Đào Nhật,Diễn,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.999
+19437321,Mai Anh,Dương,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9988
+19443311,Ngô Thị Thúy,Hằng,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9951
+19430521,Trần Nguyễn Trọng,Hiếu,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9975
+19444471,Nguyễn Tiến,Hoàng,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9995
+19443181,Hà Phú,Khương,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,COURSE_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,0,0.9894
+19518931,Dương Ngọc,Long,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9993
+19429021,Nguyễn Ngọc,Luân,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,COURSE_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,0,0.9566
+19439671,Đặng Ngọc,Phong,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9793
+19435031,Phạm Văn,Phong,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9995
+19454801,Nguyễn Thanh,Tân,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9971
+19429991,Võ Hoàng Duy,Tân,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9809
+19433811,Nguyễn Thị Mộng,Thúy,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9973
+19430001,Trịnh Thị Thùy,Trang,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9981
+19430681,Huỳnh Thị Ngọc,Trinh,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9931
+19431181,Lê,Tùng,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9971
+19445211,Lê Thành,Vinh,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9958
+19504051,Nguyễn Thanh,Ba,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9966
+19503451,Nguyễn Văn,Châu,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9991
+19489011,Trần Mạnh,Đạt,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9955
+19494161,Đặng Khánh,Duy,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9949
+19475461,Nguyễn Duy,Hải,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9981
+19502301,Huỳnh Minh,Hào,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,COURSE_D,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,COURSE_D,1,0.7107
+19496561,Trần Đức,Hiền,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9916
+19486471,Nguyễn Phạm Song,Hiệp,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,COURSE_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,0,0.9957
+19509071,Lê Dương Thị Thu,Hoài,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,COURSE_D,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,COURSE_D,1,0.999
+19495081,Huỳnh Trọng,Hữu,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9987
+19468711,Lê Hoàng,Khánh,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9986
+19481461,Nguyễn Gia Hải,Long,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,COURSE_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,0,0.9943
+19469851,Nguyễn Trương Thiên,Long,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.993
+19476841,Vũ Lê Tự,Lương,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9984
+19507281,Hoàng,Nam,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9954
+19477261,Ngô Thanh,Ngân,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9995
+19494381,Nguyễn Minh,Nhựt,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9938
+19471971,Cù Minh,Quân,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,COURSE_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,0,0.9905
+19484461,Trịnh Minh,Tâm,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,COURSE_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,0,0.9739
+19505471,Nguyễn Thị Phương,Thảo,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9858
+19507411,Nguyễn Minh,Thiện,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.997
+19507741,Nguyễn Thị Thanh,Thơm,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9968
+19487521,Lê Xuân,Tiến,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.8918
+19472521,Cao Minh,Trí,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,COURSE_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,0,0.9687
+19508221,Phạm Văn,Trường,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.997
+19480041,Tạ Quang,Tuấn,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9991
+19507041,Nguyễn Như Phi,Yến,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9983
+19432041,Nguyễn Minh,An,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,COURSE_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,0,0.9852
+19513641,Nguyễn Trường,An,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,COURSE_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,0,0.9741
+19525261,Lê Tuấn,Anh,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.998
+19490061,Vỏ Trọng,Bách,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,COURSE_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,0,0.9968
+19482121,Trần Hữu,Bằng,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,COURSE_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,0,0.7066
+19523431,Phạm Hinh Quốc,Bảo,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,COURSE_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,0,0.9684
+19504391,Trần Lê,Cảnh,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9977
+19515341,Nguyễn Việt,Cường,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9837
+19522031,Nguyễn Ngọc,Đức,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9936
+19529591,Từ Gia,Huy,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.998
+19515421,Nguyễn Hoàng,Khang,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9971
+19527641,Phan Đăng,Khoa,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9724
+19512571,Trương Thị Nhõ,Lệ,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9953
+19522121,Phạm Văn,Mạnh,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9992
+19516461,Trần Thị Phương,Tài,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9984
+19525211,Lê Trần Anh,Tiến,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9927
+19526281,Nguyễn Thị Kim,Trinh,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.997
+19503541,Võ Thị Thu,Uyên,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9986
+19504601,Phan Nhật Trúc,Vi,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9814
+19514501,Nguyễn Tuấn,Vũ,Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học,COURSE_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,0,0.9712
+19503641,Trần Anh,Vũ,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,Vượt quá thời hạn tốt nghiệp do không đạt toeic,TOEIC_D,1,0.9915

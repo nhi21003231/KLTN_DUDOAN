@@ -16,7 +16,7 @@ body {
 .login-title {
     font-size: clamp(1.2rem, 4.2vw, 1.7rem);
     font-weight: bold;
-    color: #0000FF;
+    color: #1d4ed8;
     margin-bottom: 8px;
     text-align: center;
     white-space: nowrap;
@@ -100,7 +100,7 @@ body {
     box-shadow: 0 0 0 0.2rem rgba(99, 102, 241, 0.15);
 }
 .btn-login {
-    background: linear-gradient(45deg, #0000FF);
+    background: linear-gradient(45deg, #1d4ed8);
     color: #fff;
     border: none;
     border-radius: 25px;
@@ -112,7 +112,7 @@ body {
     transition: all 0.2s;
 }
 .btn-login:hover {
-    background: linear-gradient(45deg, #0000FF);
+    background: linear-gradient(45deg, #1d4ed8);
     transform: translateY(-2px);
     box-shadow: 0 4px 16px rgba(102, 126, 234, 0.18);
 }
@@ -130,5 +130,5 @@ body {
 }
 .login-logo i {
     font-size: 2.5rem;
-    color: #0000FF
+    color: #1d4ed8
 }

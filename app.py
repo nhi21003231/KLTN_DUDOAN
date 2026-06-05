@@ -15,6 +15,9 @@ from werkzeug.utils import secure_filename
 import re #dùng cho macbook nhí note
 import csv
 import secrets
+# lime
+import numpy as np
+from lime.lime_tabular import LimeTabularExplainer
 
 from predictor import XGBoostGraduationFramework
 
@@ -31,7 +34,11 @@ app.config.setdefault('SESSION_COOKIE_HTTPONLY', True)
 app.config.setdefault('SESSION_COOKIE_SAMESITE', 'Lax')
 _FLASK_ENV = (os.getenv('FLASK_ENV') or '').strip().lower()
 if _FLASK_ENV == 'production':
-    app.config['SESSION_COOKIE_SECURE'] = True
+    # IMPORTANT:
+    # - When you serve the site over plain HTTP (IP-only, no TLS), Secure cookies will NOT be sent
+    #   by browsers, causing session-based pages (e.g. /history) to behave like logged-out.
+    # - Enable Secure cookies ONLY after HTTPS is active.
+    app.config['SESSION_COOKIE_SECURE'] = (os.getenv('SESSION_COOKIE_SECURE', '0').strip() == '1')
 
     # Fail fast in production if secrets were not provided.
     if app.config.get('JWT_SECRET_KEY') in (None, '', 'dev-insecure-change-me'):
@@ -101,6 +108,15 @@ def inject_i18n_context():
         'current_lang': select_locale(),
         'supported_langs': SUPPORTED_LANGUAGES,
         'url_for_lang': _url_for_lang,
+    }
+
+
+@app.context_processor
+def inject_user_context():
+    role = (session.get('role') or '').strip().lower()
+    return {
+        'current_user_role': role,
+        'current_user_name': session.get('mssv') or '',
     }
 
 
@@ -179,9 +195,9 @@ def _reason_breakdown_from_probs(probs: dict) -> dict:
         if 'môn học' in s or 'mon hoc' in s:
             out['Thiếu môn bắt buộc'] += p
             continue
-        if 'đình chỉ' in s or 'dinh chi' in s:
-            out['GPA thấp'] += p
-            continue
+        # if 'đình chỉ' in s or 'dinh chi' in s:
+        #     out['GPA thấp'] += p
+        #     continue
         # Fallback: group other negative outcomes into "Thiếu môn".
         if _is_delay_risk_label(s):
             out['Thiếu môn bắt buộc'] += p
@@ -193,6 +209,21 @@ def _reason_breakdown_from_probs(probs: dict) -> dict:
         except Exception:
             out[k] = 0.0
     return out
+
+
+def _allow_toeic_comparison_for_mssv(mssv: str | None) -> bool:
+    """Allow TOEIC comparison only for cohorts <= 21 (year 4+)."""
+    if not mssv:
+        return False
+    s = str(mssv).strip()
+    m = re.search(r'(\d{2})', s)
+    if not m:
+        return False
+    try:
+        cohort = int(m.group(1))
+    except Exception:
+        return False
+    return cohort <= 21
 
 
 def _normalize_student_info_for_batch(raw: dict | None, fallback_mssv: str | None = None) -> dict:
@@ -497,6 +528,10 @@ def _find_existing_avatar_path(username: str) -> str | None:
 
 # MySQL (XAMPP) config: ưu tiên DB theo env var, fallback sang các tên thường gặp
 MYSQL_HOST = os.getenv('MYSQL_HOST', 'localhost')
+try:
+    MYSQL_PORT = int((os.getenv('MYSQL_PORT') or '3306').strip() or '3306')
+except Exception:
+    MYSQL_PORT = 3306
 MYSQL_USER = os.getenv('MYSQL_USER', 'root')
 MYSQL_PASSWORD = os.getenv('MYSQL_PASSWORD', '')
 MYSQL_DATABASE_CANDIDATES = [
@@ -515,6 +550,7 @@ def _get_mysql_connection():
         try:
             return mysql.connector.connect(
                 host=MYSQL_HOST,
+                port=MYSQL_PORT,
                 user=MYSQL_USER,
                 password=MYSQL_PASSWORD,
                 database=db_name,
@@ -1446,7 +1482,8 @@ def _mysql_get_student_scores_row(mssv: str):
     try:
         cur = conn.cursor(dictionary=True)
         cur.execute('SELECT * FROM sinhvien_scores WHERE MSSV = %s LIMIT 1', (mssv,))
-        return cur.fetchone()
+        row = cur.fetchone()
+        return _canonicalize_sinhvien_row_subject_keys(row) if row is not None else None
     finally:
         try:
             conn.close()
@@ -1536,9 +1573,18 @@ def get_student_by_mssv(mssv):
         
         if not row:
             return None
-            
-        student_data = dict(zip(columns, row))
-        
+
+        raw_student = dict(zip(columns, row))
+        toeic_like_raw = {k: v for k, v in raw_student.items() if k is not None and 'toeic' in str(k).lower()}
+        student_data = _canonicalize_sinhvien_row_subject_keys(raw_student) or raw_student
+        if toeic_like_raw or student_data.get('TOEIC') not in (None, ''):
+            _log_toeic_trace(
+                'get_student_by_mssv',
+                mssv=mssv,
+                toeic_like_raw=toeic_like_raw,
+                TOEIC_after_canonical=student_data.get('TOEIC'),
+            )
+
         # Tạo tên đầy đủ
         ho_dem = student_data.get('Ho_dem', '') or ''
         ten = student_data.get('Ten', '') or ''
@@ -1649,6 +1695,7 @@ def save_prediction_history(mssv, input_data, prediction_result, prediction_with
     except Exception:
         pass
     return history_id
+    
 @app.route('/register', methods=['POST'])
 def register():
     # Registration is risky on public Internet (account enumeration/abuse).
@@ -1685,7 +1732,11 @@ def login():
         if not _verify_password(user.get('password'), password):
             return jsonify({'msg': _('Sai tài khoản hoặc mật khẩu')}), 401
     except Exception:
-        return jsonify({'msg': _('Không kết nối được MySQL. Vui lòng kiểm tra XAMPP/MySQL.')}), 500
+        try:
+            app.logger.exception('MySQL error during student login')
+        except Exception:
+            pass
+        return jsonify({'msg': _('Không kết nối được MySQL. Vui lòng kiểm tra dịch vụ MySQL và cấu hình MYSQL_* (host/user/password/database/port).')}), 500
 
     access_token = create_access_token(identity=mssv)
     session['mssv'] = mssv
@@ -1729,6 +1780,13 @@ def login_teacher():
         fullname = _mysql_get_teacher_fullname(username) or ''
         return jsonify({'access_token': access_token, 'role': role, 'fullname': fullname, 'redirect_url': redirect_url})
     except Exception as e:
+        try:
+            app.logger.exception('MySQL error during staff login')
+        except Exception:
+            pass
+        env_prod = (_FLASK_ENV == 'production')
+        if env_prod:
+            return jsonify({'msg': _('Lỗi server. Vui lòng thử lại.')}), 500
         return jsonify({'msg': _('Lỗi server: %(error)s', error=str(e))}), 500
 
 @app.route('/change_password', methods=['GET', 'POST'])
@@ -1883,11 +1941,12 @@ def get_student_info(mssv):
 
 def _teacher_guard_json():
     """Require a logged-in teacher session for JSON endpoints."""
-    ident = _session_identity()
+    ident = _resolve_identity_optional_jwt()
     if not ident:
         return jsonify({'error': _('Vui lòng đăng nhập trước')}), 401
-    # Treat admin as staff too (admin inherits teacher capabilities).
-    if _session_role_lower() not in ['teacher', 'admin']:
+
+    role_lower = (_resolve_role_for_username(ident) or '').strip().lower()
+    if role_lower not in ['teacher', 'admin']:
         return jsonify({'error': _('Không có quyền truy cập')}), 403
     return None
 
@@ -1945,7 +2004,610 @@ def teacher_get_student_info(mssv):
         })
     except Exception as e:
         return jsonify({'error': _('Lỗi server: %(error)s', error=str(e))}), 500
+#lime
+# =========================
+# LIME XAI EXPLANATION
+# =========================
 
+# _lime_explainer = None
+
+# ====== LIME split-aware helpers ======
+_lime_explainer_cache = {}   # dict: split_key -> LimeTabularExplainer
+_lime_current_split = {'key': 'ki10'}  # mutable container, set tạm trước khi explain
+
+
+def _detect_split_key_from_mssv(mssv):
+    """Map 2 ký tự đầu MSSV -> split key (ki1..ki10)."""
+    if not mssv or len(str(mssv)) < 2:
+        return 'ki10'
+    year_code = str(mssv)[:2]
+    mapping = {
+        '24': 'ki2',
+        '23': 'ki4',
+        '22': 'ki6',
+        '21': 'ki8',
+        '20': 'ki10',
+        '19': 'ki10',
+        '18': 'ki10',
+    }
+    return mapping.get(year_code, 'ki10')
+
+
+def _detect_split_key_from_scores(input_scores):
+    """Fallback nếu không có MSSV: chọn split có overlap môn nhiều nhất."""
+    if not input_scores or not hasattr(predictor, 'models'):
+        return 'ki10'
+    keys = set(k for k, v in input_scores.items() if v not in (None, ''))
+    best_key, best_overlap = 'ki10', -1
+    for split_name, fw in predictor.models.items():
+        req = set(fw.subject_columns or [])
+        if not req:
+            continue
+        overlap = len(req & keys)
+        if overlap > best_overlap:
+            best_key, best_overlap = split_name, overlap
+    return best_key
+# def _get_predictor_model():
+#     """
+#     Lấy model XGBoost bên trong predictor.
+#     Tùy file predictor.py của bạn đặt tên model khác nhau,
+#     nên hàm này thử nhiều tên phổ biến.
+#     """
+#     for attr in ['model', 'xgb_model', 'xgboost_model', 'best_model', 'clf', 'classifier']:
+#         model = getattr(predictor, attr, None)
+#         if model is not None and hasattr(model, 'predict_proba'):
+#             return model
+
+#     raise RuntimeError(
+#         "Không tìm thấy model XGBoost có hàm predict_proba trong predictor. "
+#         "Hãy kiểm tra file predictor.py xem model được lưu bằng tên biến nào."
+#     )
+def _get_predictor_model(split_key=None):
+    """Trả về XGBClassifier của split kỳ tương ứng."""
+    models = getattr(predictor, 'models', None)
+
+    if models and isinstance(models, dict):
+        target = split_key or 'ki10'
+        fw = models.get(target)
+        if fw is not None and getattr(fw, 'xgb_model', None) is not None:
+            return fw.xgb_model
+        # Fallback: ki10
+        fw = models.get('ki10')
+        if fw is not None and getattr(fw, 'xgb_model', None) is not None:
+            return fw.xgb_model
+        # Fallback: model đầu tiên
+        for fw in models.values():
+            if getattr(fw, 'xgb_model', None) is not None:
+                return fw.xgb_model
+
+    # Fallback config model đơn (cũ)
+    for attr in ('xgb_model', 'model', 'classifier', 'clf'):
+        m = getattr(predictor, attr, None)
+        if m is not None and hasattr(m, 'predict_proba'):
+            return m
+
+    raise RuntimeError(
+        "Không tìm thấy model XGBoost có hàm predict_proba trong predictor. "
+        "Hãy kiểm tra file predictor.py xem model được lưu bằng tên biến nào."
+    )
+
+
+
+# def _get_feature_columns():
+#     """
+#     Lấy danh sách cột đặc trưng đầu vào.
+#     Trong code của bạn đã có predictor.subject_columns dùng để whitelist môn học,
+#     nên ưu tiên dùng subject_columns.
+#     """
+#     cols = getattr(predictor, 'subject_columns', None)
+
+#     if cols:
+#         return list(cols)
+
+#     cols = getattr(predictor, 'feature_columns', None)
+#     if cols:
+#         return list(cols)
+
+#     raise RuntimeError(
+#         "Không tìm thấy danh sách cột đặc trưng. "
+#         "Cần predictor.subject_columns hoặc predictor.feature_columns."
+#     )
+def _get_feature_columns(split_key=None):
+    """Feature columns của split kỳ tương ứng."""
+    models = getattr(predictor, 'models', None)
+    if models and isinstance(models, dict):
+        target = split_key or 'ki10'
+        fw = models.get(target) or models.get('ki10')
+        if fw is not None and fw.subject_columns:
+            return list(fw.subject_columns)
+    return list(getattr(predictor, 'subject_columns', []) or [])
+
+
+# def _get_class_names(model):
+#     """
+#     Lấy tên lớp dự đoán.
+#     Ưu tiên lấy từ model.classes_ hoặc predictor.label_encoder nếu có.
+#     """
+#     if hasattr(model, 'classes_'):
+#         return [str(c) for c in model.classes_]
+
+#     label_encoder = getattr(predictor, 'label_encoder', None)
+#     if label_encoder is not None and hasattr(label_encoder, 'classes_'):
+#         return [str(c) for c in label_encoder.classes_]
+
+#     # Fallback nếu không lấy được tên lớp.
+#     return ['Class_0', 'Class_1', 'Class_2', 'Class_3', 'Class_4']
+def _get_class_names(split_key=None):
+    """Class names từ label_encoder của split kỳ tương ứng."""
+    models = getattr(predictor, 'models', None)
+    if models and isinstance(models, dict):
+        target = split_key or 'ki10'
+        fw = models.get(target) or models.get('ki10')
+        if fw is not None and getattr(fw, 'label_encoder', None) is not None:
+            return list(fw.label_encoder.classes_)
+    return []
+
+
+# def _build_lime_training_data(feature_columns):
+#     """
+#     Tạo dữ liệu nền cho LIME từ bảng sinhvien_scores trong MySQL.
+#     LIME cần một tập dữ liệu nền giống dữ liệu train để so sánh.
+#     """
+#     conn = _get_mysql_connection()
+#     try:
+#         cur = conn.cursor(dictionary=True)
+#         cur.execute("SELECT * FROM sinhvien_scores")
+#         rows = cur.fetchall() or []
+#     finally:
+#         try:
+#             conn.close()
+#         except Exception:
+#             pass
+
+#     if not rows:
+#         raise RuntimeError("Không có dữ liệu sinh viên trong bảng sinhvien_scores để tạo LIME explainer.")
+
+#     df = pd.DataFrame(rows)
+
+#     # Đảm bảo đủ cột đặc trưng
+#     for col in feature_columns:
+#         if col not in df.columns:
+#             df[col] = 0
+
+#     X = df[feature_columns].copy()
+
+#     # Ép kiểu số, giá trị lỗi hoặc null thì cho 0
+#     for col in feature_columns:
+#         X[col] = pd.to_numeric(X[col], errors='coerce').fillna(0)
+
+#     return X
+
+
+def _prepare_lime_input(input_scores, feature_columns):
+    """
+    Chuẩn hóa dữ liệu 1 sinh viên thành DataFrame đúng thứ tự cột như lúc train.
+    """
+    row = {}
+
+    for col in feature_columns:
+        value = input_scores.get(col, 0)
+        try:
+            value = float(value)
+        except Exception:
+            value = 0.0
+        row[col] = value
+
+    return pd.DataFrame([row], columns=feature_columns)
+
+
+# def _get_lime_explainer():
+#     """
+#     Tạo LIME explainer một lần rồi tái sử dụng.
+#     """
+#     global _lime_explainer
+
+#     if _lime_explainer is not None:
+#         return _lime_explainer
+
+#     model = _get_predictor_model()
+#     feature_columns = _get_feature_columns()
+#     class_names = _get_class_names(model)
+#     X_train_lime = _build_lime_training_data(feature_columns)
+
+#     _lime_explainer = LimeTabularExplainer(
+#         training_data=X_train_lime.values,
+#         feature_names=feature_columns,
+#         class_names=class_names,
+#         mode='classification',
+#         discretize_continuous=True
+#     )
+
+#     return _lime_explainer
+def _get_lime_explainer(split_key='ki10'):
+    """Tạo LIME explainer theo split kỳ, cache 10 explainer riêng."""
+    if split_key in _lime_explainer_cache:
+        return _lime_explainer_cache[split_key]
+
+    import numpy as np
+
+    models = getattr(predictor, 'models', None) or {}
+    fw = models.get(split_key) or models.get('ki10')
+    if fw is None:
+        raise RuntimeError(f"Không có split model cho '{split_key}'")
+
+    X_train = getattr(fw, 'X_train_for_lime', None)
+    if X_train is None:
+        raise RuntimeError(
+            f"Bundle không có X_train_for_lime cho split '{split_key}'. "
+            f"Hãy retrain bằng: python predictor.py"
+        )
+
+    # Chuẩn hóa sang numpy 2D float
+    if hasattr(X_train, 'values'):
+        X_train_arr = X_train.values.astype(float)
+    else:
+        X_train_arr = np.array(X_train, dtype=float)
+
+    feature_columns = list(fw.subject_columns or [])
+    class_names = list(fw.label_encoder.classes_) if fw.label_encoder is not None else None
+
+    explainer = LimeTabularExplainer(
+        training_data=X_train_arr,
+        feature_names=feature_columns,
+        class_names=class_names,
+        mode='classification',
+        discretize_continuous=True,
+        random_state=42,
+    )
+    _lime_explainer_cache[split_key] = explainer
+    return explainer
+
+
+# def _predict_proba_for_lime(data):
+#     """
+#     Hàm predict_proba dành cho LIME.
+#     LIME truyền vào numpy array, mình chuyển lại thành DataFrame đúng cột.
+#     """
+#     model = _get_predictor_model()
+#     feature_columns = _get_feature_columns()
+
+#     df = pd.DataFrame(data, columns=feature_columns)
+
+#     for col in feature_columns:
+#         df[col] = pd.to_numeric(df[col], errors='coerce').fillna(0)
+
+#     return model.predict_proba(df)
+def _predict_proba_for_lime(data):
+    """LIME gọi với numpy array, mình chuyển sang DataFrame đúng cột của split hiện tại."""
+    split_key = _lime_current_split.get('key', 'ki10')
+    model = _get_predictor_model(split_key)
+    feature_columns = _get_feature_columns(split_key)
+
+    df = pd.DataFrame(data, columns=feature_columns)
+    for col in feature_columns:
+        df[col] = pd.to_numeric(df[col], errors='coerce').fillna(0)
+
+    return model.predict_proba(df)
+
+
+
+# def explain_prediction_with_lime(input_scores, top_labels=1, num_features=8):
+#     """
+#     Giải thích 1 kết quả dự đoán bằng LIME.
+#     Trả về dạng JSON để frontend hiển thị được.
+#     """
+#     model = _get_predictor_model()
+#     feature_columns = _get_feature_columns()
+#     class_names = _get_class_names(model)
+
+#     input_df = _prepare_lime_input(input_scores, feature_columns)
+#     explainer = _get_lime_explainer()
+
+#     exp = explainer.explain_instance(
+#         data_row=input_df.iloc[0].values,
+#         predict_fn=_predict_proba_for_lime,
+#         top_labels=top_labels,
+#         num_features=num_features
+#     )
+
+#     probs = model.predict_proba(input_df)[0]
+#     predicted_index = int(np.argmax(probs))
+
+#     if predicted_index < len(class_names):
+#         predicted_class = class_names[predicted_index]
+#     else:
+#         predicted_class = str(predicted_index)
+
+#     # LIME trả về danh sách dạng: [('TOEIC <= 0.00', 0.23), ('GPA <= 2.5', 0.14)]
+#     lime_list = exp.as_list(label=predicted_index)
+
+#     features = []
+#     for feature_rule, weight in lime_list:
+#         features.append({
+#             'feature': str(feature_rule),
+#             'weight': round(float(weight), 4),
+#             'impact': 'positive' if float(weight) > 0 else 'negative'
+#         })
+
+#     return {
+#         'method': 'LIME',
+#         'predicted_class': predicted_class,
+#         'predicted_probability': round(float(probs[predicted_index]), 4),
+#         'features': features
+#     }
+def explain_prediction_with_lime(input_scores, top_labels=1, num_features=8, mssv=None):
+    """Giải thích kết quả dự đoán bằng LIME — dùng đúng model+data của kỳ SV."""
+    import numpy as np
+
+    # Xác định split
+    if mssv:
+        split_key = _detect_split_key_from_mssv(mssv)
+    else:
+        split_key = _detect_split_key_from_scores(input_scores)
+
+    # Set biến module-level cho _predict_proba_for_lime
+    _lime_current_split['key'] = split_key
+
+    model = _get_predictor_model(split_key)
+    feature_columns = _get_feature_columns(split_key)
+    class_names = _get_class_names(split_key)
+
+    input_df = _prepare_lime_input(input_scores, feature_columns)
+    explainer = _get_lime_explainer(split_key)
+
+    exp = explainer.explain_instance(
+        data_row=input_df.iloc[0].values,
+        predict_fn=_predict_proba_for_lime,
+        top_labels=top_labels,
+        num_features=num_features
+    )
+
+    probs = model.predict_proba(input_df)[0]
+    predicted_index = int(np.argmax(probs))
+    predicted_class = class_names[predicted_index] if predicted_index < len(class_names) else str(predicted_index)
+
+    lime_list = exp.as_list(label=predicted_index)
+    features = []
+    for feature_rule, weight in lime_list:
+        features.append({
+            'feature': str(feature_rule),
+            'weight': round(float(weight), 4),
+            'impact': 'positive' if float(weight) > 0 else 'negative'
+        })
+
+    return {
+        'features': features,
+        'predicted_class': predicted_class,
+        'split_used': split_key,
+    }
+
+def _parse_lime_feature(feature_text):
+    """
+    Parse 1 feature LIME thành (subject, op, threshold).
+    Ví dụ:
+      "HTTTQL <= 3.00"  -> ('HTTTQL', '<=', 3.0)
+      "TCC1 > 2.50"     -> ('TCC1', '>', 2.5)
+      "2.50 < TCC1 <= 3.00" -> ('TCC1', '<=', 3.0)  # lấy ngưỡng trên
+      "TOEIC = 0"       -> ('TOEIC', '=', 0.0)
+    """
+    import re
+    txt = str(feature_text).strip()
+    
+    # Trường hợp range: "low < SUBJECT <= high"
+    m = re.match(r'^\s*([\d.]+)\s*([<>]=?)\s*([A-Za-z_][\w]*)\s*([<>]=?)\s*([\d.]+)\s*$', txt)
+    if m:
+        _, _, subject, op2, high = m.groups()
+        try:
+            return subject, op2, float(high)
+        except Exception:
+            pass
+    
+    # Trường hợp đơn: "SUBJECT op number"
+    m = re.match(r'^\s*([A-Za-z_][\w]*)\s*(<=|>=|<|>|=)\s*([\d.]+)\s*$', txt)
+    if m:
+        subject, op, val = m.groups()
+        try:
+            return subject, op, float(val)
+        except Exception:
+            pass
+    
+    # Trường hợp ngược: "number op SUBJECT"
+    m = re.match(r'^\s*([\d.]+)\s*(<=|>=|<|>|=)\s*([A-Za-z_][\w]*)\s*$', txt)
+    if m:
+        val, op, subject = m.groups()
+        # Đảo hướng so sánh
+        reverse = {'<=': '>=', '>=': '<=', '<': '>', '>': '<', '=': '='}
+        try:
+            return subject, reverse.get(op, op), float(val)
+        except Exception:
+            pass
+    
+    # Fallback: chỉ lấy tên subject
+    parts = re.split(r'[<>=]', txt)
+    subject = parts[0].strip() if parts else txt
+    return subject, None, None
+
+
+def _suggest_target_score(subject, current_score, op, threshold):
+    """
+    Dựa vào (subject, current_score, op, threshold) → đề xuất target_score.
+    """
+    # TOEIC chỉ có 0/1
+    if subject == 'TOEIC':
+        return 1
+    
+    # Lấy thang điểm hợp lệ cho subject
+    try:
+        valid = predictor.get_valid_scores(subject) or []
+    except Exception:
+        valid = [0, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 3.8, 4.0]
+    
+    if not valid:
+        return None
+    
+    # Nếu LIME bảo subject <= threshold góp phần xấu → đẩy lên ngưỡng cao hơn
+    # Nếu LIME bảo subject > threshold góp phần tốt → giữ hoặc tăng
+    if op in ('<=', '<'):
+        # Tìm điểm hợp lệ nhỏ nhất mà LỚN HƠN threshold
+        candidates = [s for s in valid if s > threshold]
+        if candidates:
+            return min(candidates)
+        # Không có điểm cao hơn -> lấy max
+        return max(valid)
+    
+    if op in ('>=', '>'):
+        # Đã trên ngưỡng → gợi ý lên 1 bậc nữa nếu có
+        if current_score is not None:
+            candidates = [s for s in valid if s > float(current_score)]
+            if candidates:
+                return min(candidates)
+        return max(valid)
+    
+    # Không xác định → trả về ngưỡng tiếp theo cao hơn current
+    if current_score is not None:
+        candidates = [s for s in valid if s > float(current_score)]
+        if candidates:
+            return min(candidates)
+    
+    return max(valid)
+# def build_suggestions_from_lime(lime_explanation):
+# def build_suggestions_from_lime(lime_explanation, input_scores=None):
+#     """
+#     Sinh gợi ý cải thiện dựa trên các đặc trưng có ảnh hưởng mạnh theo LIME.
+#     """
+#     suggestions = []
+
+#     if not lime_explanation or not isinstance(lime_explanation, dict):
+#         return suggestions
+
+#     features = lime_explanation.get('features', []) or []
+
+#     for item in features:
+#         feature_text = str(item.get('feature', ''))
+#         weight = float(item.get('weight', 0))
+
+#         # Chỉ lấy các yếu tố có ảnh hưởng đáng kể
+#         if abs(weight) < 0.01:
+#             continue
+
+#         lower_text = feature_text.lower()
+
+#         if 'toeic' in lower_text:
+#             suggestions.append({
+#                 'subject': 'TOEIC',
+#                 'current_score': None,
+#                 'target_score': 1,
+#                 'reason': 'Theo LIME, TOEIC là yếu tố ảnh hưởng đến kết quả dự đoán. Sinh viên cần ưu tiên hoàn thành chứng chỉ TOEIC để giảm nguy cơ chậm tốt nghiệp.',
+#                 'importance': round(abs(weight), 4),
+#                 'source': 'LIME'
+#             })
+
+#         else:
+#             # Lấy tên môn/đặc trưng trước dấu điều kiện
+#             subject = (
+#                 feature_text
+#                 .replace('<=', '|')
+#                 .replace('>=', '|')
+#                 .replace('<', '|')
+#                 .replace('>', '|')
+#                 .replace('=', '|')
+#                 .split('|')[0]
+#                 .strip()
+#             )
+
+#             suggestions.append({
+#                 'subject': subject,
+#                 'current_score': None,
+#                 'target_score': None,
+#                 'reason': 'Theo LIME, đặc trưng này có ảnh hưởng đáng kể đến kết quả dự đoán. Sinh viên nên xem xét cải thiện hoặc bổ sung dữ liệu liên quan đến môn/đặc trưng này.',
+#                 'importance': round(abs(weight), 4),
+#                 'source': 'LIME'
+#             })
+
+#     # Sắp xếp theo mức ảnh hưởng giảm dần
+#     suggestions.sort(key=lambda x: x.get('importance', 0), reverse=True)
+
+#     # Chỉ lấy tối đa 5 gợi ý để giao diện không bị dài
+#     return suggestions[:5]
+def _is_hidden_subject(subject):
+    s = str(subject or '').strip().upper()
+
+    hidden_keywords = [
+        'GDTC',
+        'GDQP',
+    ]
+
+    return any(keyword in s for keyword in hidden_keywords)
+def build_suggestions_from_lime(lime_explanation, input_scores=None):
+    """
+    Sinh gợi ý cải thiện dựa trên các đặc trưng có ảnh hưởng mạnh theo LIME.
+    Có thêm current_score (từ input_scores) và target_score (suy từ ngưỡng LIME).
+    """
+    suggestions = []
+    input_scores = input_scores or {}
+
+    if not lime_explanation or not isinstance(lime_explanation, dict):
+        return suggestions
+
+    features = lime_explanation.get('features', []) or []
+
+    for item in features:
+        feature_text = str(item.get('feature', ''))
+        weight = float(item.get('weight', 0))
+
+        if abs(weight) < 0.01:
+            continue
+
+        subject, op, threshold = _parse_lime_feature(feature_text)
+        if not subject:
+            continue
+        if _is_hidden_subject(subject):
+            continue
+        # Tra current_score từ input_scores (case-insensitive)
+        current_score = input_scores.get(subject)
+        if current_score is None:
+            for k, v in input_scores.items():
+                if str(k).strip().lower() == subject.lower():
+                    current_score = v
+                    break
+
+        # Tính target_score
+        target_score = _suggest_target_score(subject, current_score, op, threshold)
+
+        # Reason mô tả gọn
+        if subject.upper() == 'TOEIC':
+            reason = ('Theo LIME, TOEIC là yếu tố ảnh hưởng lớn. '
+                      'Sinh viên cần hoàn thành TOEIC (đạt = 1) để giảm nguy cơ chậm tốt nghiệp.')
+            subject_out = 'TOEIC'
+        else:
+            if current_score is not None and target_score is not None:
+                reason = (f'Theo LIME, điểm {subject} hiện tại ảnh hưởng đáng kể đến kết quả. '
+                          f'Nên cải thiện từ {current_score} lên {target_score} để tăng cơ hội tốt nghiệp.')
+            elif target_score is not None:
+                reason = (f'Theo LIME, {subject} là môn ảnh hưởng đáng kể. '
+                          f'Khuyến nghị đạt từ {target_score} trở lên.')
+            else:
+                reason = (f'Theo LIME, {subject} có ảnh hưởng đáng kể đến kết quả dự đoán. '
+                          f'Sinh viên nên xem xét cải thiện môn này.')
+            subject_out = subject
+
+        suggestions.append({
+            'subject': subject_out,
+            'current_score': current_score,
+            'target_score': target_score,
+            'reason': reason,
+            'importance': round(abs(weight), 4),
+            'source': 'LIME',
+        })
+
+    suggestions.sort(key=lambda x: x.get('importance', 0), reverse=True)
+    # Lọc GDTC/GDQP trước khi lấy top 4
+    suggestions = [
+        s for s in suggestions
+        if not _is_hidden_subject(s.get('subject'))
+    ]
+    return suggestions[:4]
+#lime
 
 def _predict_student_by_mssv_core(
     mssv: str,
@@ -1955,6 +2617,23 @@ def _predict_student_by_mssv_core(
     save_history: bool = True,
 ):
     """Core prediction logic for a specific student (DB scores + additional overrides)."""
+    def _normalize_subject_key(raw_subject: str | None) -> str:
+        if raw_subject is None:
+            return ''
+        s = str(raw_subject).strip()
+        if not s:
+            return ''
+        if s.upper() == 'TOEIC':
+            return 'TOEIC'
+        try:
+            cols = list(getattr(predictor, 'subject_columns', []) or [])
+            lookup = {str(c).strip().lower(): str(c).strip() for c in cols if c is not None}
+            mapped = lookup.get(s.lower())
+            if mapped:
+                return mapped
+        except Exception:
+            pass
+        return s
     additional_scores = additional_scores or {}
 
     if not mssv:
@@ -1970,43 +2649,88 @@ def _predict_student_by_mssv_core(
 
     # Thêm điểm từ database
     for subject, score in (student_data.get('scores') or {}).items():
+        subject_key = _normalize_subject_key(subject)
+        if not subject_key:
+            continue
         if score is None or score == '':
             continue
         try:
-            if subject == 'TOEIC':
-                if str(score).lower() in ['đạt', 'dat', '1', 'pass', 'true']:
-                    input_scores[subject] = 1
-                elif str(score).lower() in ['không đạt', 'khong dat', '0', 'fail', 'false']:
-                    input_scores[subject] = 0
+            if subject_key == 'TOEIC':
+                t = _coerce_toeic_pass_value(score)
+                if t is not None:
+                    input_scores[subject_key] = t
+                else:
+                    _log_toeic_trace(
+                        '_predict_student_by_mssv_core db_TOEIC_rejected',
+                        mssv=mssv,
+                        db_column=subject,
+                        raw=score,
+                    )
             else:
                 score_float = float(score)
-                if predictor.validate_score(subject, score_float):
-                    input_scores[subject] = score_float
+                if predictor.validate_score(subject_key, score_float):
+                    input_scores[subject_key] = score_float
         except (ValueError, TypeError):
             continue
 
     # Thêm điểm bổ sung (ghi đè nếu trùng)
     for subject, score_str in (additional_scores or {}).items():
+        subject_key = _normalize_subject_key(subject)
+        if not subject_key:
+            continue
         if not score_str or not str(score_str).strip():
             continue
         try:
-            if subject == 'TOEIC':
-                if str(score_str).lower() in ['đạt', 'dat', '1', 'pass']:
-                    input_scores[subject] = 1
-                elif str(score_str).lower() in ['không đạt', 'khong dat', '0', 'fail']:
-                    input_scores[subject] = 0
+            if subject_key == 'TOEIC':
+                t = _coerce_toeic_pass_value(score_str)
+                if t is not None:
+                    input_scores[subject_key] = t
+                else:
+                    _log_toeic_trace(
+                        '_predict_student_by_mssv_core additional_TOEIC_rejected',
+                        mssv=mssv,
+                        raw_additional=score_str,
+                    )
             else:
                 score = float(score_str)
-                if predictor.validate_score(subject, score):
-                    input_scores[subject] = score
+                if predictor.validate_score(subject_key, score):
+                    input_scores[subject_key] = score
         except (ValueError, TypeError):
             continue
+
+    _log_toeic_trace(
+        '_predict_student_by_mssv_core after_merge',
+        mssv=mssv,
+        TOEIC_in_input_scores=input_scores.get('TOEIC', '<<absent>>'),
+        db_toeic_like={k: v for k, v in (student_data.get('scores') or {}).items() if k is not None and 'toeic' in str(k).lower()},
+        additional_toeic_like={k: v for k, v in (additional_scores or {}).items() if k is not None and 'toeic' in str(k).lower()},
+        input_score_keys=list(input_scores.keys()),
+    )
 
     if not input_scores:
         return student_data, jsonify({'error': _('Không có điểm hợp lệ để dự đoán. Lưu ý: KLTN chỉ nhận điểm từ 1.5-4.0.')}), 400
 
     # Thực hiện dự đoán bằng XGBoost
-    xgb_pred, xgb_probs, _, _ = _xgb_predict_for_response(input_scores)
+    try:
+        xgb_pred, xgb_probs, _, _ = _xgb_predict_for_response(input_scores)
+    except Exception as e:
+        return student_data, jsonify({'error': _('Không dự đoán được: %(error)s', error=str(e))}), 400
+
+    toeic_val = input_scores.get('TOEIC', None)
+    try:
+        toeic_passed = int(toeic_val) == 1
+    except Exception:
+        toeic_passed = False
+
+    if toeic_passed and _is_toeic_missing_label(xgb_pred):
+        # Pick the best non-TOEIC-missing label by probability
+        try:
+            for lbl, _prob in sorted((xgb_probs or {}).items(), key=lambda kv: kv[1], reverse=True):
+                if not _is_toeic_missing_label(lbl):
+                    xgb_pred = lbl
+                    break
+        except Exception:
+            pass
 
     # Map prediction to graduation_status, graduation_type, is_graduated
     graduation_status = str(xgb_pred)
@@ -2035,7 +2759,9 @@ def _predict_student_by_mssv_core(
         graduation_type = graduation_status
         is_graduated = False
 
-    toeic_comparison = _compute_toeic_comparison(input_scores)
+    toeic_comparison = None
+    if _allow_toeic_comparison_for_mssv(mssv):
+        toeic_comparison = _compute_toeic_comparison(input_scores)
 
     response = {
         'success': True,
@@ -2049,27 +2775,91 @@ def _predict_student_by_mssv_core(
         'toeic_comparison': toeic_comparison,
     }
 
-    # Gợi ý cải thiện (lật nhãn / nâng bậc) theo bước +0.5
-    target_level, suggestions = _build_future_attention_suggestions(input_scores, graduation_status, xgb_probs)
+    # # Gợi ý cải thiện (lật nhãn / nâng bậc) theo bước +0.5
+    # # target_level, suggestions = _build_future_attention_suggestions(input_scores, graduation_status, xgb_probs)
+    # # response['target_level'] = target_level
+    # # response['future_attention_suggestions'] = suggestions
+    # #lime
+    # # Giải thích kết quả dự đoán bằng LIME
+    # try:
+    #     lime_explanation = explain_prediction_with_lime(input_scores)
+
+    #     # Sinh gợi ý cải thiện dựa trên LIME
+    #     suggestions = build_suggestions_from_lime(lime_explanation)
+
+    #     response['xai_method'] = 'LIME'
+    #     response['lime_explanation'] = lime_explanation
+    #     response['future_attention_suggestions'] = suggestions
+
+    # except Exception as e:
+    #     # Nếu LIME lỗi thì không làm hỏng chức năng dự đoán chính
+    #     try:
+    #         app.logger.exception('LIME explanation failed')
+    #     except Exception:
+    #         pass
+
+    #     response['xai_method'] = 'LIME'
+    #     response['lime_explanation'] = None
+    #     response['future_attention_suggestions'] = []
+    #     response['lime_error'] = str(e)
+        # Gợi ý cải thiện: ưu tiên LIME, fallback rule-based nếu LIME rỗng/lỗi.
+    suggestions = []
+    target_level = None
+    try:
+        # lime_explanation = explain_prediction_with_lime(input_scores)
+        lime_explanation = explain_prediction_with_lime(input_scores, mssv=mssv)
+        # suggestions = build_suggestions_from_lime(lime_explanation)
+        suggestions = build_suggestions_from_lime(lime_explanation, input_scores=input_scores)
+        response['xai_method'] = 'LIME'
+        response['lime_explanation'] = lime_explanation
+    except Exception as e:
+        try:
+            app.logger.exception('LIME explanation failed')
+        except Exception:
+            pass
+        response['xai_method'] = 'LIME'
+        response['lime_explanation'] = None
+        response['lime_error'] = str(e)
+
+    # Fallback rule-based nếu LIME không sinh được gợi ý nào
+    if not suggestions:
+        try:
+            target_level, suggestions = _build_future_attention_suggestions(input_scores, graduation_status, xgb_probs)
+        except Exception:
+            target_level, suggestions = None, []
+
     response['target_level'] = target_level
     response['future_attention_suggestions'] = suggestions
+    #lime
 
     if save_history:
-        # Lưu lịch sử dự đoán vào MySQL
-        save_prediction_history(
-            mssv=mssv,
-            input_data=input_scores,
-            prediction_result={
-                'xgb_prediction': xgb_pred,
-                'xgb_probabilities': xgb_probs,
-                'graduation_status': graduation_status,
-                'graduation_type': graduation_type,
-                'is_graduated': is_graduated,
-            },
-            prediction_with_toeic=toeic_comparison,
-            analysis_result=None,
-            analysis_summary=graduation_status,
-        )
+        # Lưu lịch sử dự đoán vào MySQL (best-effort)
+        try:
+            save_prediction_history(
+                mssv=mssv,
+                input_data=input_scores,
+                prediction_result={
+                    'xgb_prediction': xgb_pred,
+                    'xgb_probabilities': xgb_probs,
+                    'graduation_status': graduation_status,
+                    'graduation_type': graduation_type,
+                    'is_graduated': is_graduated,
+                },
+                prediction_with_toeic=toeic_comparison,
+                # analysis_result=None,
+                # analysis_summary=graduation_status,
+                analysis_result={
+                    'xai_method': response.get('xai_method'),
+                    'lime_explanation': response.get('lime_explanation'),
+                    'future_attention_suggestions': response.get('future_attention_suggestions'),
+                },
+                analysis_summary=graduation_status,
+            )
+        except Exception:
+            try:
+                app.logger.exception('save_prediction_history failed')
+            except Exception:
+                pass
 
     return student_data, response, 200
 
@@ -2093,13 +2883,13 @@ def predict_single_student():
 @app.route('/api/teacher/predict_student', methods=['POST'])
 def teacher_predict_single_student():
     """Teacher-only prediction for a specific student (homeroom-enforced)."""
-    guard = _teacher_guard_json()
-    if guard:
-        return guard
-
-    role = _session_role_lower()
-
     try:
+        guard = _teacher_guard_json()
+        if guard:
+            return guard
+
+        role = _session_role_lower()
+
         data = request.json or {}
         mssv = (data.get('mssv') or '').strip()
         additional_scores = data.get('additional_scores', {}) or {}
@@ -2115,7 +2905,7 @@ def teacher_predict_single_student():
             if cls_guard:
                 return cls_guard
 
-        _, resp, status = _predict_student_by_mssv_core(
+        _student_data, resp, status = _predict_student_by_mssv_core(
             mssv,
             additional_scores,
             student_data=student_data,
@@ -2158,10 +2948,84 @@ else:
     predictor = train_and_save_xgboost_splits(splits_dir=splits_dir)
 
 
+def _canonicalize_sinhvien_row_subject_keys(row: dict | None) -> dict | None:
+    """Map score column names from DB to names in predictor.subject_columns (e.g. toeic -> TOEIC).
+
+    mysql.connector DictCursor (and some servers) may return different identifier casing than
+    the model column list, so strict comparisons like subject == 'TOEIC' or existing.get('TOEIC')
+    miss values that are actually stored.
+    """
+    if row is None:
+        return None
+    subjects = list(getattr(predictor, 'subject_columns', []) or [])
+    if not subjects:
+        return dict(row)
+    by_lower = {str(s).lower(): str(s) for s in subjects}
+    out: dict = {}
+    remapped: list[tuple] = []
+    for k, v in row.items():
+        try:
+            ks = k.decode('utf-8') if isinstance(k, (bytes, bytearray)) else str(k)
+        except Exception:
+            ks = str(k)
+        kl = ks.lower()
+        if kl in by_lower:
+            canon = by_lower[kl]
+            if ks != canon:
+                remapped.append((ks, canon, v))
+            out[canon] = v
+        else:
+            out[ks] = v
+    if remapped:
+        try:
+            app.logger.info('[TOEIC_TRACE] _canonicalize_sinhvien_row_subject_keys remapped=%r', remapped)
+        except Exception:
+            pass
+    return out
+
+
+def _log_toeic_trace(where: str, **fields):
+    """Ghi log một dòng để truy vết TOEIC (grep log theo [TOEIC_TRACE])."""
+    try:
+        tail = ' | '.join(f'{k}={v!r}' for k, v in fields.items())
+        app.logger.info('[TOEIC_TRACE] %s%s', where, (' | ' + tail) if tail else '')
+    except Exception:
+        pass
+
+
+def _coerce_toeic_pass_value(score) -> int | None:
+    """Chuẩn hoá TOEIC từ DB/API/form về 1 (đạt) hoặc 0 (không đạt). None = không hiểu / bỏ qua.
+
+    MySQL DECIMAL/FLOAT thường trả về float 1.0; str(1.0).lower() == '1.0' nên so khớp chuỗi '1' sẽ thất bại và TOEIC bị rơi khỏi input_scores.
+    """
+    if score is None:
+        return None
+    if isinstance(score, str) and score.strip() == '':
+        return None
+    if isinstance(score, bool):
+        return 1 if score else 0
+    try:
+        fv = float(score)
+        if fv == 1.0:
+            return 1
+        if fv == 0.0:
+            return 0
+    except (TypeError, ValueError):
+        pass
+    s = str(score).strip().lower()
+    if s in ('đạt', 'dat', '1', '1.0', 'pass', 'true'):
+        return 1
+    if s in ('không đạt', 'khong dat', '0', '0.0', 'fail', 'false'):
+        return 0
+    return None
+
 
 def _xgb_predict_for_response(scores: dict):
     """Return (pred_label, probabilities_dict, max_label, max_prob) with JSON-safe types."""
-    pred, probs = predictor.predict(scores)
+    out = predictor.predict(scores)
+    if not out:
+        raise ValueError(_('Không tìm thấy mô hình phù hợp để dự đoán. Vui lòng kiểm tra cột điểm.'))
+    pred, probs = out
     if hasattr(pred, 'item'):
         pred = pred.item()
     probs = {k: float(v) for k, v in (probs or {}).items()}
@@ -2182,6 +3046,15 @@ def _is_graduated_label(label: str) -> bool:
     return False
 
 
+def _is_toeic_missing_label(label: str | None) -> bool:
+    if not label:
+        return False
+    s = str(label).lower()
+    if 'toeic' in s and ('không' in s or 'khong' in s or 'thiếu' in s or 'thieu' in s):
+        return True
+    return False
+
+
 def _compute_toeic_comparison(input_scores: dict):
     """Compute probabilities for with TOEIC=1 vs without TOEIC (removed).
 
@@ -2197,8 +3070,6 @@ def _compute_toeic_comparison(input_scores: dict):
         # With TOEIC assumed as pass
         with_scores = dict(base)
         with_scores['TOEIC'] = 1
-
-        # Need at least one feature to predict
         if not with_scores:
             return None
 
@@ -2679,9 +3550,9 @@ def _compute_prediction_notice(new_input: dict, new_probs: dict, old_input: dict
             eps = 0.05
             if delta_pct > eps:
                 title = _('Cảnh báo học tập!')
-                desc = _('Nguy cơ trễ tốt nghiệp của bạn đã tăng so với lần dự đoán trước. Bạn nên xem chi tiết để có kế hoạch điều chỉnh phù hợp.')
+                desc = _('Nguy cơ không tốt nghiệp của bạn đã tăng so với lần dự đoán trước. Bạn nên xem chi tiết để có kế hoạch điều chỉnh phù hợp.')
                 if added_list:
-                    desc = _('Nguy cơ trễ tốt nghiệp của bạn đã tăng so với lần dự đoán trước (thêm môn: {added_list}). Bạn nên xem chi tiết để có kế hoạch điều chỉnh phù hợp.').format(
+                    desc = _('Nguy cơ không tốt nghiệp của bạn đã tăng so với lần dự đoán trước (thêm môn: {added_list}). Bạn nên xem chi tiết để có kế hoạch điều chỉnh phù hợp.').format(
                         added_list=added_list
                     )
                 return {
@@ -2695,9 +3566,9 @@ def _compute_prediction_notice(new_input: dict, new_probs: dict, old_input: dict
                 }
             if delta_pct < -eps:
                 title = _('Bạn đã tiến bộ hơn!')
-                desc = _('Nguy cơ trễ tốt nghiệp của bạn đã giảm so với lần dự đoán trước. Bạn nên xem chi tiết để có kế hoạch điều chỉnh phù hợp.')
+                desc = _('Nguy cơ không tốt nghiệp của bạn đã giảm so với lần dự đoán trước. Bạn nên xem chi tiết để có kế hoạch điều chỉnh phù hợp.')
                 if added_list:
-                    desc = _('Nguy cơ trễ tốt nghiệp của bạn đã giảm so với lần dự đoán trước (thêm môn: {added_list}). Bạn nên xem chi tiết để có kế hoạch điều chỉnh phù hợp.').format(
+                    desc = _('Nguy cơ không tốt nghiệp của bạn đã giảm so với lần dự đoán trước (thêm môn: {added_list}). Bạn nên xem chi tiết để có kế hoạch điều chỉnh phù hợp.').format(
                         added_list=added_list
                     )
                 return {
@@ -2711,9 +3582,9 @@ def _compute_prediction_notice(new_input: dict, new_probs: dict, old_input: dict
                 }
 
             title = _('Kết quả ổn định')
-            desc = _('Nguy cơ trễ tốt nghiệp của bạn không thay đổi so với lần dự đoán trước. Bạn nên xem chi tiết để có kế hoạch điều chỉnh phù hợp.')
+            desc = _('Nguy cơ không tốt nghiệp của bạn không thay đổi so với lần dự đoán trước. Bạn nên xem chi tiết để có kế hoạch điều chỉnh phù hợp.')
             if added_list:
-                desc = _('Nguy cơ trễ tốt nghiệp của bạn không thay đổi so với lần dự đoán trước (thêm môn: {added_list}). Bạn nên xem chi tiết để có kế hoạch điều chỉnh phù hợp.').format(
+                desc = _('Nguy cơ không tốt nghiệp của bạn không thay đổi so với lần dự đoán trước (thêm môn: {added_list}). Bạn nên xem chi tiết để có kế hoạch điều chỉnh phù hợp.').format(
                     added_list=added_list
                 )
             return {
@@ -2868,9 +3739,16 @@ def admin_users():
         page = int(request.args.get('page', '1'))
     except Exception:
         page = 1
-    role_filter = (request.args.get('role') or '').strip().lower()
-    if role_filter not in ['', 'student', 'teacher', 'admin']:
-        role_filter = ''
+    # Default to listing students only (the most common case). Use ?role=all to show every role.
+    raw_role = request.args.get('role')
+    if raw_role is None:
+        role_filter = 'student'
+    else:
+        role_filter = raw_role.strip().lower()
+        if role_filter == 'all':
+            role_filter = ''
+        elif role_filter not in ['', 'student', 'teacher', 'admin']:
+            role_filter = 'student'
 
     q = (request.args.get('q') or '').strip()
     page_size = 10
@@ -3739,39 +4617,147 @@ def admin_scores():
                 failed = 0
                 errors: list[str] = []
 
+                # Validation regexes
+                _re_mssv = re.compile(r'^\d{8}$')
+                _re_lop = re.compile(r'^DHHTTT\d{2}[A-Z]+$')
+                # Vietnamese name: letters (incl. Vietnamese diacritics) + spaces only
+                _re_name = re.compile(
+                    r'^[A-Za-zÀ-ỹĐđ]+(?:\s+[A-Za-zÀ-ỹĐđ]+)*$'
+                )
+                _toeic_pass_tokens = {'1', 'true', 'đạt', 'dat', 'pass'}
+                _toeic_fail_tokens = {'0', 'false', 'không đạt', 'khong dat', 'fail'}
+
+                def _validate_row(row_dict: dict, line_no: int) -> tuple[dict, list[str]]:
+                    """Validate ALL fields for one row. Return (clean_data, error_list).
+                    If error_list is non-empty, the row MUST be rejected (no DB write)."""
+                    errs: list[str] = []
+                    clean: dict = {}
+
+                    # MSSV — required, 8 digits
+                    mssv_v = _get(row_dict, 'mssv')
+                    if not mssv_v:
+                        errs.append(_('Thiếu MSSV.'))
+                    elif not _re_mssv.match(mssv_v):
+                        errs.append(_('MSSV "%(v)s" không hợp lệ (phải đúng 8 chữ số).', v=mssv_v))
+                    clean['mssv'] = mssv_v
+
+                    # Họ đệm + Tên — required when creating a new user
+                    ho_dem_v = _get(row_dict, 'ho_dem')
+                    ten_v = _get(row_dict, 'ten')
+                    lop_v = _get(row_dict, 'lop')
+                    nganh_v = _get(row_dict, 'nganh')
+
+                    user_exists = False
+                    if mssv_v and _re_mssv.match(mssv_v):
+                        try:
+                            existing_user = _mysql_get_user_by_username(mssv_v)
+                            if existing_user:
+                                user_exists = True
+                                role_val = str(existing_user.get('role') or '').strip().lower()
+                                if role_val != 'student':
+                                    errs.append(_('MSSV %(v)s đã tồn tại nhưng role không phải student.', v=mssv_v))
+                        except Exception:
+                            pass
+
+                    # Họ đệm: required for new users, format = chữ Việt + dấu cách
+                    if not user_exists and not ho_dem_v:
+                        errs.append(_('Thiếu Họ đệm (bắt buộc với sinh viên mới).'))
+                    if ho_dem_v and not _re_name.match(ho_dem_v):
+                        errs.append(_('Họ đệm "%(v)s" không hợp lệ (chỉ chấp nhận chữ cái và dấu cách).', v=ho_dem_v))
+                    clean['ho_dem'] = ho_dem_v
+
+                    # Tên: required for new users
+                    if not user_exists and not ten_v:
+                        errs.append(_('Thiếu Tên (bắt buộc với sinh viên mới).'))
+                    if ten_v and not _re_name.match(ten_v):
+                        errs.append(_('Tên "%(v)s" không hợp lệ (chỉ chấp nhận chữ cái và dấu cách).', v=ten_v))
+                    clean['ten'] = ten_v
+
+                    # Lớp: required for new users, must match DHHTTT##X+ pattern
+                    if not user_exists and not lop_v:
+                        errs.append(_('Thiếu Lớp (bắt buộc với sinh viên mới).'))
+                    if lop_v and not _re_lop.match(lop_v):
+                        errs.append(_('Lớp "%(v)s" không hợp lệ (định dạng yêu cầu: DHHTTT## + chữ in hoa, ví dụ DHHTTT17A).', v=lop_v))
+                    clean['lop'] = lop_v
+
+                    # Ngành: optional, free text — just strip
+                    clean['nganh'] = nganh_v
+                    clean['password'] = _get(row_dict, 'password') or '1'
+
+                    # Scores per subject — only validate cells that have a value.
+                    score_updates: dict = {}
+                    for s in subjects:
+                        if s not in row_dict:
+                            continue
+                        raw_val = str(row_dict.get(s) or '').strip()
+                        if raw_val == '':
+                            continue  # empty cell = skip subject (allowed)
+
+                        if s == 'TOEIC':
+                            tok = raw_val.lower()
+                            if tok in _toeic_pass_tokens:
+                                score_updates[s] = 1
+                            elif tok in _toeic_fail_tokens:
+                                score_updates[s] = 0
+                            else:
+                                errs.append(_('TOEIC "%(v)s" không hợp lệ (chỉ nhận: Đạt/Không đạt hoặc 1/0).', v=raw_val))
+                            continue
+
+                        # Numeric subject
+                        try:
+                            val_f = float(raw_val)
+                        except Exception:
+                            errs.append(_('Điểm môn %(s)s "%(v)s" không phải số hợp lệ.', s=s, v=raw_val))
+                            continue
+                        try:
+                            if hasattr(predictor, 'validate_score') and not predictor.validate_score(s, val_f):
+                                # Build allowed list message
+                                try:
+                                    allowed = predictor.get_valid_scores(s)
+                                    allowed_str = ', '.join(str(x) for x in allowed)
+                                except Exception:
+                                    allowed_str = '0, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 3.8, 4.0'
+                                errs.append(_('Điểm môn %(s)s = %(v)s không nằm trong giá trị cho phép (%(allow)s).', s=s, v=raw_val, allow=allowed_str))
+                                continue
+                        except Exception:
+                            pass
+                        score_updates[s] = val_f
+
+                    clean['score_updates'] = score_updates
+                    clean['user_exists'] = user_exists
+                    return clean, errs
+
                 row_idx = 1
                 for raw_row in reader:
                     row_idx += 1
                     row = {keymap.get(k, _norm(k)): (v if v is not None else '') for k, v in (raw_row or {}).items()}
+
+                    # ---- 1. Validate everything FIRST (no DB writes yet) ----
+                    clean, row_errs = _validate_row(row, row_idx)
+                    if row_errs:
+                        failed += 1
+                        for e in row_errs:
+                            errors.append(_('Dòng %(row)d: %(error)s', row=row_idx, error=str(e)))
+                        continue  # (a) — reject entire row
+
+                    # ---- 2. All validations passed → safe to write DB ----
                     try:
-                        mssv_row = _get(row, 'mssv')
-                        if not mssv_row:
-                            raise ValueError(_('Thiếu MSSV.'))
+                        mssv_row = clean['mssv']
+                        ho_dem_row = clean['ho_dem']
+                        ten_row = clean['ten']
+                        lop_row = clean['lop']
+                        nganh_row = clean['nganh']
 
-                        ho_dem_row = _get(row, 'ho_dem')
-                        ten_row = _get(row, 'ten')
-                        lop_row = _get(row, 'lop')
-                        nganh_row = _get(row, 'nganh')
-
-                        # Ensure class exists (best-effort) when provided.
                         if lop_row:
                             try:
                                 _mysql_create_class(lop_row)
                             except Exception:
                                 pass
 
-                        # Ensure student user exists (create if missing).
-                        user_row = _mysql_get_user_by_username(mssv_row)
-                        if not user_row:
-                            pw = _get(row, 'password') or '1'
-                            _mysql_create_user(username=mssv_row, password=pw, role='student')
+                        if not clean['user_exists']:
+                            _mysql_create_user(username=mssv_row, password=clean['password'], role='student')
                             created_users += 1
-                        else:
-                            role_val = str(user_row.get('role') or '').strip().lower()
-                            if role_val != 'student':
-                                raise ValueError(_('MSSV đã tồn tại nhưng role không phải student.'))
 
-                        # Ensure row exists and update personal columns.
                         _mysql_ensure_student_scores_row(
                             mssv=mssv_row,
                             ho_dem=ho_dem_row or None,
@@ -3780,35 +4766,13 @@ def admin_scores():
                             nganh=nganh_row or None,
                         )
 
-                        updates = {}
-                        for s in subjects:
-                            if s not in row:
-                                continue
-                            raw_val = str(row.get(s) or '').strip()
-                            if raw_val == '':
-                                continue
-                            try:
-                                if s == 'TOEIC':
-                                    updates[s] = 1 if raw_val.lower() in ['1', 'true', 'đạt', 'dat', 'pass'] else 0
-                                else:
-                                    val_f = float(raw_val)
-                                    try:
-                                        if hasattr(predictor, 'validate_score') and not predictor.validate_score(s, val_f):
-                                            continue
-                                    except Exception:
-                                        pass
-                                    updates[s] = val_f
-                            except Exception:
-                                continue
-
-                        db_action = _mysql_upsert_student_scores(mssv=mssv_row, ho_dem=None, ten=None, score_updates=updates)
+                        db_action = _mysql_upsert_student_scores(mssv=mssv_row, ho_dem=None, ten=None, score_updates=clean['score_updates'])
                         if db_action in ('insert', 'update'):
                             updated_scores += 1
                         processed += 1
                     except Exception as e:
                         failed += 1
-                        if len(errors) < 10:
-                            errors.append(_('Dòng %(row)d: %(error)s', row=row_idx, error=str(e)))
+                        errors.append(_('Dòng %(row)d: Lỗi ghi DB: %(error)s', row=row_idx, error=str(e)))
 
                 msg = _('Import điểm: xử lý %(processed)d, tạo %(created)d user, cập nhật %(updated)d dòng, lỗi %(failed)d.',
                         processed=processed, created=created_users, updated=updated_scores, failed=failed)
@@ -3934,7 +4898,19 @@ def admin_scores_sample_csv():
 @app.route('/predict', methods=['POST'])
 def predict():
     try:
-        data = request.json
+        data = request.json if isinstance(request.json, dict) else {}
+        if not isinstance(data, dict):
+            data = {}
+
+        toeic_like_payload = {k: data.get(k) for k in data if isinstance(k, str) and 'toeic' in k.lower()}
+        _log_toeic_trace(
+            '/predict incoming',
+            mssv=data.get('mssv') or data.get('student_id') or data.get('studentId'),
+            json_top_keys=list(data.keys())[:40],
+            toeic_like_payload=toeic_like_payload,
+            TOEIC_key_exact=data.get('TOEIC', '<<absent>>'),
+        )
+
         input_scores = {}
         # Chỉ lấy các môn mà người dùng thực sự nhập điểm
         for subject in predictor.subject_columns:
@@ -3942,16 +4918,28 @@ def predict():
             if score_str and str(score_str).strip():
                 try:
                     if subject == 'TOEIC':
-                        if str(score_str).lower() in ['đạt', 'dat', '1', 'pass']:
-                            input_scores[subject] = 1
-                        elif str(score_str).lower() in ['không đạt', 'khong dat', '0', 'fail']:
-                            input_scores[subject] = 0
+                        t = _coerce_toeic_pass_value(score_str)
+                        if t is not None:
+                            input_scores[subject] = t
+                            _log_toeic_trace('/predict TOEIC accepted', raw=score_str, stored=t)
+                        else:
+                            _log_toeic_trace(
+                                '/predict TOEIC rejected',
+                                raw=score_str,
+                                reason='coerce_toeic_pass_value_returned_none',
+                            )
                     else:
                         score = float(score_str)
                         if predictor.validate_score(subject, score):
                             input_scores[subject] = score
                 except ValueError:
                     pass
+
+        _log_toeic_trace(
+            '/predict built_input_scores',
+            TOEIC_in_model_input=input_scores.get('TOEIC', '<<absent>>'),
+            keys=list(input_scores.keys()),
+        )
 
         if not input_scores:
             return jsonify({'error': _('Vui lòng nhập ít nhất một điểm môn học hợp lệ. Lưu ý: KLTN chỉ nhận điểm từ 1.5-4.0.')})
@@ -3990,7 +4978,10 @@ def predict():
             graduation_type = graduation_status
             is_graduated = False
 
-        toeic_comparison = _compute_toeic_comparison(input_scores)
+        mssv_candidate = data.get('mssv') or data.get('student_id') or data.get('studentId') or session.get('mssv')
+        toeic_comparison = None
+        if _allow_toeic_comparison_for_mssv(mssv_candidate):
+            toeic_comparison = _compute_toeic_comparison(input_scores)
 
         response = {
             'input_scores': input_scores,
@@ -4003,13 +4994,41 @@ def predict():
             'toeic_comparison': toeic_comparison
         }
 
-        # Gợi ý cải thiện (lật nhãn / nâng bậc) theo bước +0.5
-        target_level, suggestions = _build_future_attention_suggestions(input_scores, graduation_status, xgb_probs)
+        # # Gợi ý cải thiện (lật nhãn / nâng bậc) theo bước +0.5
+        # target_level, suggestions = _build_future_attention_suggestions(input_scores, graduation_status, xgb_probs)
+        # response['target_level'] = target_level
+        # response['future_attention_suggestions'] = suggestions
+                # Gợi ý cải thiện: ưu tiên LIME, fallback rule-based nếu LIME rỗng/lỗi.
+        suggestions = []
+        target_level = None
+        try:
+            # lime_explanation = explain_prediction_with_lime(input_scores)
+            # lime_explanation = explain_prediction_with_lime(input_scores, mssv=mssv)
+            lime_explanation = explain_prediction_with_lime(input_scores, mssv=mssv_candidate)
+            # suggestions = build_suggestions_from_lime(lime_explanation)
+            suggestions = build_suggestions_from_lime(lime_explanation, input_scores=input_scores)
+            response['xai_method'] = 'LIME'
+            response['lime_explanation'] = lime_explanation
+        except Exception as e:
+            try:
+                app.logger.exception('LIME explanation failed')
+            except Exception:
+                pass
+            response['xai_method'] = 'LIME'
+            response['lime_explanation'] = None
+            response['lime_error'] = str(e)
+
+        # Fallback rule-based nếu LIME không sinh được gợi ý nào
+        if not suggestions:
+            try:
+                target_level, suggestions = _build_future_attention_suggestions(input_scores, graduation_status, xgb_probs)
+            except Exception:
+                target_level, suggestions = None, []
+
         response['target_level'] = target_level
         response['future_attention_suggestions'] = suggestions
 
         # Lưu lịch sử dự đoán vào MySQL (chỉ lưu kết quả XGBoost)
-        from flask import session
         mssv = session.get('mssv')
         if mssv:
             history_id = save_prediction_history(
@@ -4199,16 +5218,15 @@ def batch_predict_students():
                     results.append({'mssv': mssv, 'error': _('Không tìm thấy sinh viên')})
                     continue
 
-                # Chuẩn hoá input_scores giống như trong batch_predict
+                # Chuẩn hoá input_scores (đồng bộ với _predict_student_by_mssv_core: TOEIC float 1.0, key toeic/TOEIC)
                 input_scores = {}
                 for subject, score in student_data['scores'].items():
                     if score is not None and score != '':
                         try:
-                            if subject == 'TOEIC':
-                                if str(score).lower() in ['đạt', 'dat', '1', 'pass', 'true']:
-                                    input_scores[subject] = 1
-                                elif str(score).lower() in ['không đạt', 'khong dat', '0', 'fail', 'false']:
-                                    input_scores[subject] = 0
+                            if str(subject).strip().upper() == 'TOEIC':
+                                t = _coerce_toeic_pass_value(score)
+                                if t is not None:
+                                    input_scores['TOEIC'] = t
                             else:
                                 score_float = float(score)
                                 if predictor.validate_score(subject, score_float):
@@ -4224,6 +5242,20 @@ def batch_predict_students():
                 if hasattr(xgb_pred, 'item'):
                     xgb_pred = xgb_pred.item()
                 xgb_probs = {k: float(v) for k, v in xgb_probs.items()}
+
+                toeic_val = input_scores.get('TOEIC', None)
+                try:
+                    toeic_passed = int(toeic_val) == 1
+                except Exception:
+                    toeic_passed = False
+                if toeic_passed and _is_toeic_missing_label(xgb_pred):
+                    try:
+                        for lbl, _prob in sorted((xgb_probs or {}).items(), key=lambda kv: kv[1], reverse=True):
+                            if not _is_toeic_missing_label(lbl):
+                                xgb_pred = lbl
+                                break
+                    except Exception:
+                        pass
 
                 delay_risk = _compute_delay_risk(xgb_probs)
                 risk_pct = round(float(delay_risk or 0.0) * 100.0, 1)
@@ -4273,7 +5305,9 @@ def batch_predict_students():
                     from flask import session
                     saver = session.get('mssv')
                     if saver:
-                        toeic_comparison = _compute_toeic_comparison(input_scores)
+                        toeic_comparison = None
+                        if _allow_toeic_comparison_for_mssv(mssv):
+                            toeic_comparison = _compute_toeic_comparison(input_scores)
                         input_for_save = dict(input_scores)
                         input_for_save['_student_id'] = mssv
                         try:
@@ -4354,6 +5388,27 @@ def batch_predict():
                 df = pd.read_excel(file)
         except Exception as e:
             return jsonify({'error': _('Lỗi đọc file: %(error)s', error=str(e))})
+
+        # Chuẩn hoá tên cột môn (vd. toeic / Toeic -> TOEIC) để khớp predictor.subject_columns
+        try:
+            lower_to_actual: dict[str, str] = {}
+            for c in df.columns:
+                lc = str(c).strip().lower()
+                if lc not in lower_to_actual:
+                    lower_to_actual[lc] = str(c)
+            rename_map: dict[str, str] = {}
+            for want in predictor.subject_columns:
+                wlc = str(want).strip().lower()
+                if want in df.columns:
+                    continue
+                if wlc in lower_to_actual:
+                    old = lower_to_actual[wlc]
+                    if old != want:
+                        rename_map[old] = want
+            if rename_map:
+                df = df.rename(columns=rename_map)
+        except Exception:
+            pass
         
         # Kiểm tra các cột cần thiết
         missing_subjects = []
@@ -4395,12 +5450,9 @@ def batch_predict():
                     if pd.notna(row[subject]) and str(row[subject]).strip():
                         try:
                             if subject == 'TOEIC':
-                                # Xử lý TOEIC
-                                toeic_value = str(row[subject]).lower().strip()
-                                if toeic_value in ['đạt', 'dat', '1', 'pass', 'true']:
-                                    input_scores[subject] = 1
-                                elif toeic_value in ['không đạt', 'khong dat', '0', 'fail', 'false']:
-                                    input_scores[subject] = 0
+                                t = _coerce_toeic_pass_value(row[subject])
+                                if t is not None:
+                                    input_scores[subject] = t
                             else:
                                 # Các môn học thông thường
                                 score = float(row[subject])
@@ -4415,6 +5467,20 @@ def batch_predict():
                     if hasattr(xgb_pred, 'item'):
                         xgb_pred = xgb_pred.item()
                     xgb_probs = {k: float(v) for k, v in xgb_probs.items()}
+
+                    toeic_val = input_scores.get('TOEIC', None)
+                    try:
+                        toeic_passed = int(toeic_val) == 1
+                    except Exception:
+                        toeic_passed = False
+                    if toeic_passed and _is_toeic_missing_label(xgb_pred):
+                        try:
+                            for lbl, _prob in sorted((xgb_probs or {}).items(), key=lambda kv: kv[1], reverse=True):
+                                if not _is_toeic_missing_label(lbl):
+                                    xgb_pred = lbl
+                                    break
+                        except Exception:
+                            pass
 
                     delay_risk = _compute_delay_risk(xgb_probs)
                     risk_pct = round(float(delay_risk or 0.0) * 100.0, 1)
@@ -4464,7 +5530,14 @@ def batch_predict():
                         from flask import session
                         mssv = session.get('mssv')
                         if mssv:
-                            toeic_comparison = _compute_toeic_comparison(input_scores)
+                            toeic_comparison = None
+                            student_id = None
+                            try:
+                                student_id = student_info.get('student_id')
+                            except Exception:
+                                student_id = None
+                            if _allow_toeic_comparison_for_mssv(student_id):
+                                toeic_comparison = _compute_toeic_comparison(input_scores)
 
                             # include student id in input_data when available
                             input_for_save = dict(input_scores)
@@ -4664,9 +5737,10 @@ def batch_dashboard(batch_id):
 
         miss_p = _p('Thiếu môn bắt buộc')
         toeic_p = _p('Chưa đạt TOEIC')
-        gpa_p = _p('GPA thấp')
+        # gpa_p = _p('GPA thấp')
         best_key = max(
-            [('Thiếu môn bắt buộc', miss_p), ('Chưa đạt TOEIC', toeic_p), ('GPA thấp', gpa_p)],
+            # [('Thiếu môn bắt buộc', miss_p), ('Chưa đạt TOEIC', toeic_p), ('GPA thấp', gpa_p)],
+            [('Thiếu môn bắt buộc', miss_p), ('Chưa đạt TOEIC', toeic_p)],
             key=lambda x: x[1],
         )[0]
         reasons_total[best_key] += 1

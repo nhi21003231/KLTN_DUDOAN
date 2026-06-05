@@ -1,0 +1,864 @@
+============================================================
+   GIẢI THÍCH MÃ NGUỒN 2 FILE CHÍNH: predictor.py & app.py
+   (Viết để chuẩn bị trả lời giảng viên phản biện - bằng
+    ngôn ngữ dễ hiểu cho người không chuyên về học thuật)
+============================================================
+
+Trước khi đi sâu vào từng dòng code, ghi nhớ "bức tranh lớn":
+
+   - Đây là hệ thống Dự đoán kết quả tốt nghiệp của sinh viên.
+   - Sinh viên (hoặc giảng viên) nhập điểm các môn học -> hệ
+     thống dùng mô hình Học máy XGBoost để dự đoán xem sinh
+     viên đó sẽ Tốt nghiệp Giỏi / Khá / Trung bình, hay có
+     nguy cơ Không tốt nghiệp / Thiếu TOEIC / Đình chỉ...
+   - Sau khi dự đoán, hệ thống dùng LIME (một kỹ thuật XAI -
+     trí tuệ nhân tạo có thể giải thích được) để giải thích
+     "Vì sao mô hình lại dự đoán như vậy", và đề xuất môn nào
+     sinh viên nên cải thiện.
+
+   2 file chính:
+      1) predictor.py: Chứa MÔ HÌNH (huấn luyện, lưu, dự đoán).
+      2) app.py:       Là MÁY CHỦ WEB (Flask) - nơi tiếp nhận
+                       yêu cầu từ trình duyệt, gọi mô hình,
+                       lưu lịch sử, hiển thị kết quả.
+
+============================================================
+PHẦN A. FILE: predictor.py  (Mô hình XGBoost)
+============================================================
+
+------------------------------------------------------------
+A.1 - IMPORT THƯ VIỆN (dòng 1-10)
+------------------------------------------------------------
+
+   from xgboost import XGBClassifier
+      -> Lấy thuật toán XGBoost (eXtreme Gradient Boosting),
+         một mô hình "rừng cây tăng cường" rất mạnh để phân
+         loại.
+
+   from sklearn.model_selection import train_test_split
+      -> Chia dữ liệu thành 2 phần: phần để DẠY mô hình
+         (training) và phần để KIỂM TRA (test) - giống như
+         cho học sinh học bài rồi cho thi để chấm điểm.
+
+   from sklearn.preprocessing import LabelEncoder
+      -> Mô hình chỉ hiểu được SỐ. LabelEncoder dùng để
+         chuyển nhãn chữ ("Tốt nghiệp - Giỏi") thành số
+         (ví dụ: 0, 1, 2, 3...) để mô hình đọc được.
+
+   import pandas as pd
+      -> Pandas để đọc, xử lý dữ liệu dạng bảng (file CSV).
+
+   import numpy as np
+      -> Thư viện tính toán mảng số rất nhanh.
+
+   import joblib
+      -> Dùng để LƯU và NẠP mô hình ra/vào file (.pkl).
+         Mô hình sau khi huấn luyện sẽ được "đóng gói" vào
+         1 file để dùng lại mà không phải huấn luyện lại.
+
+   import os
+      -> Thao tác đường dẫn file/thư mục.
+
+   from typing import Optional
+      -> Cho biết tham số có thể là None.
+
+   import json, re
+      -> Đọc/ghi JSON; biểu thức chính quy để xử lý chuỗi.
+
+
+------------------------------------------------------------
+A.2 - CLASS XGBoostGraduationFramework (dòng 12-186)
+------------------------------------------------------------
+
+Đây là LỚP CHÍNH chứa 1 mô hình XGBoost cho 1 "kỳ học".
+
+   def __init__(self):
+      self.xgb_model = None              # Mô hình XGBoost (chưa huấn luyện)
+      self.label_encoder = None          # Bộ mã hoá nhãn (chữ -> số)
+      self.subject_columns = None        # Danh sách môn học (cột) làm đầu vào
+      self.X_train_for_lime = None       # Lưu lại dữ liệu train để dùng cho LIME
+      self.score_ranges = [0, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 3.8, 4.0]
+                                         # Các mức điểm hợp lệ (thang 4.0)
+      self.subject_score_constraints = {
+          'KLTN': [1.5, 2.0, 2.5, 3.0, 3.5, 3.8, 4.0]
+      }
+                                         # Riêng môn KLTN (Khoá luận tốt nghiệp)
+                                         # chỉ được nhận điểm từ 1.5 trở lên.
+
+
+   def load_data(self, file_path):
+      -> Đọc file CSV dữ liệu sinh viên.
+      df = pd.read_csv(file_path, encoding='utf-8-sig')
+      -> 'utf-8-sig' để xử lý đúng tiếng Việt và BOM (ký tự
+         đầu file do Excel sinh ra).
+      exclude_cols = ['Xếp loại','Trạng thái','Loai_tot_nghiep','nhan']
+      -> 4 cột này là "đáp án" hoặc thông tin phụ, KHÔNG dùng
+         làm đầu vào. Mô hình chỉ học từ điểm các môn.
+      self.subject_columns = [col for col in df.columns if col not in exclude_cols]
+      -> Lấy tất cả cột còn lại làm danh sách môn học.
+
+
+   def train_xgboost(self, df, use_smote=True, use_class_weight=True, smote_k_neighbors=3):
+      -> Hàm HUẤN LUYỆN mô hình. Đây là phần quan trọng nhất
+         giảng viên thường hỏi.
+
+      X = df[self.subject_columns]      # X: ma trận điểm các môn (đầu vào)
+      y = df['Loai_tot_nghiep']         # y: nhãn tốt nghiệp (đáp án)
+
+      self.label_encoder = LabelEncoder()
+      y_encoded = self.label_encoder.fit_transform(y)
+      -> Đổi nhãn chữ sang số. Ví dụ:
+           "Tốt nghiệp - Giỏi" -> 2
+           "Tốt nghiệp - Khá" -> 1
+           "Không tốt nghiệp"  -> 0
+         (Mô hình XGBoost chỉ hiểu được số.)
+
+      X_train, X_test, y_train, y_test = train_test_split(
+          X, y_encoded, test_size=0.2, random_state=42,
+          stratify=y_encoded if len(np.unique(y_encoded)) > 1 else None,
+      )
+      -> Chia 80% dữ liệu để huấn luyện, 20% để kiểm tra.
+         random_state=42 đảm bảo mỗi lần chạy đều cho kết
+         quả giống nhau (tái lập được).
+         stratify giữ TỶ LỆ các nhãn ở 2 phần giống nhau,
+         tránh trường hợp tất cả "Giỏi" đều rơi vào tập test.
+
+      self.X_train_for_lime = X_train.copy()
+      -> LƯU LẠI tập huấn luyện GỐC (trước khi áp dụng SMOTE)
+         để dùng cho LIME giải thích sau này.
+         Lý do lưu trước SMOTE: vì SMOTE tạo dữ liệu giả,
+         nếu dùng nó cho LIME thì giải thích sẽ bị lệch.
+
+      ---- SMOTE (Synthetic Minority Oversampling Technique) ----
+      if use_smote:
+          from imblearn.over_sampling import SMOTE
+          class_counts = pd.Series(y_train).value_counts()
+          min_class_count = int(class_counts.min())
+          if min_class_count >= 2:
+              k_neighbors = min(smote_k_neighbors, min_class_count - 1)
+              smote = SMOTE(random_state=42, k_neighbors=k_neighbors)
+              X_train, y_train = smote.fit_resample(X_train, y_train)
+
+      -> SMOTE giải quyết vấn đề DỮ LIỆU MẤT CÂN BẰNG.
+         Ví dụ trong dữ liệu có:
+            900 sinh viên "Tốt nghiệp - Khá"
+            10  sinh viên "Đình chỉ"
+         Nếu để vậy, mô hình sẽ chỉ học cách đoán "Khá" vì
+         nó chiếm đa số. SMOTE tạo ra dữ liệu GIẢ cho nhóm
+         ít (Đình chỉ), bằng cách nội suy giữa các mẫu thật,
+         để các nhóm có số lượng cân bằng hơn.
+
+         k_neighbors = số "hàng xóm gần" mà SMOTE dùng để
+         tạo mẫu mới. Code đảm bảo k_neighbors nhỏ hơn số
+         mẫu của nhóm ít nhất, nếu không SMOTE sẽ lỗi.
+
+      ---- Class Weight (trọng số lớp) ----
+      if use_class_weight:
+          from sklearn.utils.class_weight import compute_sample_weight
+          sample_weight = compute_sample_weight(class_weight='balanced', y=y_train)
+      -> Thêm 1 lớp bảo vệ nữa cho mất cân bằng: gán TRỌNG
+         SỐ lớn hơn cho các nhóm ít. Khi sai 1 mẫu của nhóm
+         ít, mô hình bị phạt nặng hơn -> bắt buộc phải học
+         cẩn thận với nhóm ít.
+
+      ---- Khởi tạo và huấn luyện mô hình XGBoost ----
+      self.xgb_model = XGBClassifier(
+          n_estimators=100,      # Tạo 100 cây quyết định
+          random_state=42,       # Đảm bảo tái lập
+          use_label_encoder=False,
+          eval_metric='mlogloss', # Hàm đo lỗi cho bài toán
+                                  # phân loại nhiều lớp
+      )
+      self.xgb_model.fit(X_train, y_train, sample_weight=sample_weight)
+      -> Đây chính là LÚC MÔ HÌNH HỌC. XGBoost xây dựng
+         100 cây quyết định nối tiếp, cây sau sửa sai cho
+         cây trước (gradient boosting), tạo ra mô hình mạnh.
+
+      accuracy = self.xgb_model.score(X_test, y_test)
+      -> Đo độ chính xác trên tập kiểm tra: số mẫu dự đoán
+         đúng / tổng số mẫu kiểm tra. Trả về phần trăm.
+
+
+   def predict(self, input_scores):
+      -> Hàm DỰ ĐOÁN cho 1 sinh viên.
+      input_array = np.zeros((1, len(self.subject_columns)))
+      for i, subject in enumerate(self.subject_columns):
+          input_array[0, i] = input_scores.get(subject, 0)
+      -> Tạo 1 hàng số 0, rồi điền điểm vào đúng cột.
+         Nếu môn nào sinh viên không nhập -> mặc định 0.
+      pred_encoded = self.xgb_model.predict(input_array)[0]
+         -> Mô hình trả về 1 số (ví dụ 2).
+      prediction = self.label_encoder.inverse_transform([pred_encoded])[0]
+         -> Đổi số ngược lại thành nhãn chữ ("Tốt nghiệp - Giỏi").
+      probs = self.xgb_model.predict_proba(input_array)[0]
+         -> Lấy XÁC SUẤT cho TẤT CẢ các nhãn. Ví dụ:
+              Giỏi: 0.65, Khá: 0.25, TB: 0.10
+            (Tổng = 1.0)
+      return prediction, probabilities
+
+
+   def save_model(self, model_path):
+      -> Lưu (xgb_model, label_encoder, subject_columns,
+         X_train_for_lime) thành 1 file .pkl. Sau này nạp
+         lại không cần huấn luyện lại nữa.
+
+   def load_model(self, model_path):
+      -> Nạp ngược lại file .pkl.
+
+   def validate_score(self, subject, score):
+      -> Kiểm tra điểm có hợp lệ không.
+         + TOEIC chỉ chấp nhận 0 (rớt) hoặc 1 (đạt).
+         + KLTN chỉ nhận điểm >= 1.5.
+         + Các môn khác nhận thang điểm chuẩn 0..4.0.
+
+   def get_valid_scores(self, subject):
+      -> Trả về danh sách điểm hợp lệ cho từng môn.
+
+   def get_score_validation_message(self, subject, score):
+      -> Trả thông báo lỗi tiếng Việt khi nhập điểm sai.
+
+
+------------------------------------------------------------
+A.3 - CLASS XGBoostMultiModelPredictor (dòng 189-357)
+------------------------------------------------------------
+
+   ĐIỂM QUAN TRỌNG NHẤT của đề tài: Hệ thống không dùng
+   MỘT mô hình duy nhất, mà dùng NHIỀU MÔ HÌNH (1 mô hình
+   cho mỗi kỳ học): ki1, ki2, ki3, ..., ki10.
+   Lý do: sinh viên ở kỳ 2 chỉ có vài môn -> không thể
+   chấm bằng mô hình của kỳ 10 (cần đủ 50+ môn).
+
+   def __init__(self):
+      self.models = {}  # tên kỳ -> mô hình tương ứng
+      self.subject_columns = []  # tổng hợp môn của tất cả kỳ
+
+   def _rebuild_union_subjects(self):
+      -> Cập nhật danh sách môn = hợp của môn ở tất cả các kỳ.
+
+   def add_model(self, name, framework):
+      -> Thêm 1 mô hình kỳ vào kho.
+
+   def load_models(self, models_dir):
+      -> Quét thư mục, nạp tất cả file .pkl thành các mô
+         hình con. Mỗi file là 1 kỳ.
+
+   def _pick_best_model(self, input_scores):
+      -> Khi sinh viên nhập điểm, hệ thống tự chọn mô hình
+         PHÙ HỢP NHẤT với số môn họ đã có.
+         Ưu tiên 1: Mô hình mà sinh viên có ĐỦ tất cả môn.
+         Ưu tiên 2: Mô hình có nhiều môn TRÙNG nhất với
+                    danh sách môn sinh viên nhập.
+
+   def predict(self, input_scores):
+      -> Đây là KIỂU DỰ ĐOÁN ENSEMBLE (kết hợp nhiều mô hình).
+      Ý tưởng: Không chọn DUY NHẤT 1 mô hình tốt nhất, mà
+      LẤY TRUNG BÌNH CÓ TRỌNG SỐ của các mô hình gần phù hợp.
+
+      Cách tính trọng số:
+         ratio_req = overlap / len(req_set)
+            (mô hình đó được "phủ" bao nhiêu % bởi điểm SV)
+         ratio_keys = overlap / len(keys)
+            (điểm SV "lấp" được bao nhiêu % vào mô hình)
+         score = ratio_req * ratio_keys
+            (tích 2 tỷ lệ -> mô hình càng khớp, điểm càng cao)
+
+      Sau đó:
+         best_score = max điểm
+         keep = các mô hình có điểm >= 85% best_score
+              (loại bỏ mô hình quá xa, ví dụ kỳ 2 khi SV
+               đã học hết kỳ 10)
+         weight = score ** 2
+              (bình phương để mô hình ÍT phù hợp bị PHẠT
+               mạnh hơn)
+         Tổng xác suất = sum(prob của từng mô hình * weight)
+                       / sum(weight)
+
+      Kết quả: nhãn có xác suất cao nhất là dự đoán cuối.
+
+      -> ĐÂY LÀ CÁCH XỬ LÝ TRƯỜNG HỢP "HỌC VƯỢT" / "HỌC THIẾU"
+         hoặc khi sinh viên có hồ sơ không khớp hoàn hảo với
+         1 kỳ nào.
+
+
+------------------------------------------------------------
+A.4 - HÀM TIỆN ÍCH TRAIN/LOAD (dòng 360-563)
+------------------------------------------------------------
+
+   def train_and_save_xgboost_splits(...):
+      -> Hàm "tổng chỉ huy" huấn luyện.
+      Mỗi file CSV trong thư mục splits/ là dữ liệu 1 kỳ.
+      Quy trình:
+         1. Đọc tất cả file CSV trong splits/ (ki1.csv ... ki10.csv).
+         2. Sort theo thứ tự số (ki1, ki2, ..., ki10), KHÔNG
+            theo chữ cái (chữ cái sẽ làm ki10 đứng trước ki2).
+         3. Với mỗi file: huấn luyện 1 mô hình XGBoost riêng,
+            lưu accuracy vào báo cáo.
+         4. Ghép tất cả mô hình thành 1 BUNDLE (gói chung)
+            và lưu vào file xgb_splits_bundle.pkl.
+         5. Lưu file metrics_library.json và .csv để xem
+            độ chính xác từng kỳ.
+
+   def load_xgboost_splits_models(models_dir):
+      -> Hàm nạp ngược lại bundle. Ưu tiên file bundle duy
+         nhất; nếu không có thì nạp từng file .pkl riêng.
+
+   def load_xgboost_splits_bundle(bundle_path):
+      -> Nạp file bundle, khôi phục tất cả mô hình kỳ và
+         X_train_for_lime cho LIME.
+
+   if __name__ == "__main__":
+      train_and_save_xgboost_splits()
+      -> Khi chạy "python predictor.py" trực tiếp -> tự
+         động huấn luyện và lưu tất cả mô hình.
+
+   Các hàm validate_predictions_sample, compare_with_baseline
+   (dòng 569-687) bị THỤT vào nhầm (lỗi indentation) nên
+   thực ra KHÔNG được thực thi. Nếu giảng viên hỏi đến,
+   trả lời thẳng: đây là code phụ để so sánh với Dummy
+   Classifier (mô hình ngẫu nhiên), nhưng hiện tại không
+   được dùng - đã chuyển sang dùng XGBoost.
+
+
+
+============================================================
+PHẦN B. FILE: app.py  (Máy chủ web Flask - 6332 dòng)
+============================================================
+
+File app.py rất dài (6332 dòng) vì nó là toàn bộ giao diện
+web: đăng nhập, đăng ký, đổi mật khẩu, hiển thị điểm,
+quản lý sinh viên, dự đoán, hiển thị lịch sử, dashboard...
+
+Dưới đây chỉ tập trung NHỮNG PHẦN GIẢNG VIÊN HAY HỎI.
+
+------------------------------------------------------------
+B.1 - IMPORT VÀ KHỞI TẠO (dòng 1-50)
+------------------------------------------------------------
+
+   from __future__ import annotations
+      -> Cho phép viết kiểu dữ liệu kiểu mới ("int | None")
+         trên Python cũ.
+
+   import mysql.connector
+      -> Thư viện kết nối MySQL (XAMPP).
+
+   from flask import Flask, render_template, request, jsonify, ...
+      -> Flask = framework web. Các thứ chính:
+         + Flask: tạo ứng dụng web.
+         + render_template: render file HTML.
+         + request: lấy dữ liệu người dùng gửi lên.
+         + jsonify: trả về JSON (cho AJAX).
+         + send_file: trả về file (CSV, ảnh...).
+         + session: lưu trạng thái đăng nhập của user.
+
+   from flask_babel import Babel, gettext as _
+      -> Đa ngôn ngữ (Việt/Anh). _('Chào') sẽ tự dịch
+         theo ngôn ngữ hiện tại.
+
+   from flask_jwt_extended import JWTManager, ...
+      -> JWT (JSON Web Token) - chứng chỉ đăng nhập an toàn,
+         truyền giữa server và client.
+
+   from werkzeug.security import generate_password_hash, check_password_hash
+      -> Băm mật khẩu (KHÔNG lưu mật khẩu thô trong DB).
+
+   from werkzeug.utils import secure_filename
+      -> Làm sạch tên file người dùng upload, tránh hack.
+
+   import secrets
+      -> Sinh chuỗi ngẫu nhiên an toàn (cho batch_id).
+
+   from lime.lime_tabular import LimeTabularExplainer
+      -> LIME - thư viện XAI (giải thích mô hình).
+
+   from predictor import XGBoostGraduationFramework
+      -> Import lớp mô hình từ file predictor.py.
+
+   app = Flask(__name__)
+      -> Tạo ứng dụng web.
+
+   app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024
+      -> Giới hạn 16MB cho file upload (chống tấn công).
+
+   app.config['JWT_SECRET_KEY'] = os.getenv('JWT_SECRET_KEY','dev-insecure-change-me')
+   app.secret_key = os.getenv('FLASK_SECRET_KEY','dev-insecure-change-me')
+      -> Khoá bí mật ký JWT và cookie. Lưu trong biến môi
+         trường để KHÔNG đẩy lên git.
+
+   if _FLASK_ENV == 'production':
+      -> Chế độ production bắt buộc đặt secret thật (không
+         được dùng giá trị mặc định -> tránh lỗ hổng).
+
+
+------------------------------------------------------------
+B.2 - ĐA NGÔN NGỮ (dòng 49-111)
+------------------------------------------------------------
+
+   SUPPORTED_LANGUAGES = ['vi', 'en']
+   app.config['BABEL_DEFAULT_LOCALE'] = 'vi'
+   -> Hỗ trợ 2 ngôn ngữ: Việt (mặc định) và Anh.
+
+   def select_locale():
+      -> Chọn ngôn ngữ: ưu tiên ngôn ngữ user đã chọn
+         (lưu trong session), nếu không thì lấy theo
+         trình duyệt.
+
+   @app.before_request
+   def _capture_language_choice():
+      -> Mỗi request, nếu URL có ?lang=en thì lưu lại
+         vào session.
+
+   @app.context_processor
+   def inject_i18n_context():
+      -> Đẩy biến current_lang và url_for_lang vào MỌI
+         template HTML để hiển thị nút chuyển ngôn ngữ.
+
+
+------------------------------------------------------------
+B.3 - HELPER PHÂN TÍCH RỦI RO (dòng 162-213)
+------------------------------------------------------------
+
+   def _risk_level_from_pct(risk_pct):
+      -> Quy đổi % rủi ro thành nhãn:
+         >= 70% -> "Cao"
+         >= 40% -> "Trung bình"
+         <  40% -> "Thấp"
+
+   def _reason_breakdown_from_probs(probs):
+      -> Phân tích xác suất thành 3 NGUYÊN NHÂN chính
+         để hiển thị trên dashboard:
+            "Thiếu môn bắt buộc"
+            "Chưa đạt TOEIC"
+            "GPA thấp"
+         Cách làm: duyệt từng nhãn dự đoán, đọc chữ trong
+         nhãn để gán vào nhóm phù hợp.
+
+
+------------------------------------------------------------
+B.4 - KẾT NỐI MYSQL (dòng 529-563)
+------------------------------------------------------------
+
+   MYSQL_HOST = os.getenv('MYSQL_HOST', 'localhost')
+   MYSQL_PORT = int((os.getenv('MYSQL_PORT') or '3306'))
+   MYSQL_USER = os.getenv('MYSQL_USER', 'root')
+   MYSQL_PASSWORD = os.getenv('MYSQL_PASSWORD', '')
+   MYSQL_DATABASE_CANDIDATES = [
+       os.getenv('MYSQL_DATABASE'),
+       'SinhVien',  'sinhvien',
+   ]
+   -> Cấu hình kết nối MySQL XAMPP. Tên DB có thể là
+      SinhVien hoặc sinhvien (tuỳ máy).
+
+   def _get_mysql_connection():
+      -> Mở kết nối MySQL. Thử lần lượt từng tên DB
+         trong danh sách (để chạy được trên nhiều máy).
+
+
+------------------------------------------------------------
+B.5 - XÁC THỰC NGƯỜI DÙNG (dòng 566-651)
+------------------------------------------------------------
+
+   def _verify_password(stored_password, provided_password):
+      -> So sánh mật khẩu. Hỗ trợ 2 dạng:
+         + So sánh trực tiếp (cho dữ liệu cũ).
+         + Hash check (cho dữ liệu mới, an toàn hơn).
+
+   def _mysql_get_user_by_username(username):
+      -> Truy vấn user từ bảng `users` trong MySQL.
+         Dùng %s (parameterized query) để CHỐNG SQL injection.
+
+   def _mysql_upsert_user(username, password, role='student'):
+      -> Tạo user mới nếu chưa có. Mật khẩu được BĂM bằng
+         generate_password_hash trước khi lưu.
+
+   def _validate_password_policy(password):
+      -> Quy tắc mật khẩu:
+         + Tối thiểu 8 ký tự
+         + Có ít nhất 1 chữ thường, 1 chữ HOA, 1 số,
+           1 ký tự đặc biệt.
+      -> Tăng độ an toàn.
+
+
+------------------------------------------------------------
+B.6 - LƯU LỊCH SỬ DỰ ĐOÁN (dòng 1645-1697)
+------------------------------------------------------------
+
+   def save_prediction_history(mssv, input_data, prediction_result,
+                                prediction_with_toeic, analysis_result,
+                                analysis_summary):
+      -> Mỗi lần sinh viên dự đoán, lưu lại vào bảng
+         prediction_history để xem lịch sử và vẽ biểu đồ.
+
+      Các cột được lưu:
+         + mssv:                Mã sinh viên
+         + input_data:          Điểm sinh viên đã nhập (JSON)
+         + prediction_result:   Xác suất tất cả các nhãn (JSON)
+         + prediction_with_toeic: Xác suất nếu có TOEIC (JSON)
+         + analysis_result:     LIME + gợi ý (JSON)
+         + analysis_summary:    Nhãn dự đoán chính (text)
+
+      cursor.execute('ALTER TABLE ... ADD COLUMN ...') :
+         -> Code tự thêm cột nếu thiếu (migration tự động),
+            tránh lỗi khi chạy lần đầu.
+
+      cursor.execute('INSERT INTO prediction_history ...',
+                     (mssv, json.dumps(...), ...))
+         -> Lưu vào DB. Dùng %s (placeholder) -> an toàn.
+
+
+------------------------------------------------------------
+B.7 - ĐĂNG NHẬP SINH VIÊN / GIẢNG VIÊN (dòng 1699-1791)
+------------------------------------------------------------
+
+   @app.route('/login', methods=['POST'])
+   def login():
+      -> Đăng nhập sinh viên.
+      mssv = request.json.get('mssv')
+      password = request.json.get('password')
+      user = _mysql_get_user_by_username(mssv)
+      if str(role).lower() != 'student':
+          return 403  # Không cho giảng viên đăng nhập đường này.
+      if not _verify_password(user['password'], password):
+          return 401  # Sai mật khẩu.
+      access_token = create_access_token(identity=mssv)
+      session['mssv'] = mssv
+      session['role'] = role
+      return jsonify(access_token=..., role=..., redirect_url='/')
+
+   @app.route('/login_teacher', methods=['POST'])
+   def login_teacher():
+      -> Tương tự nhưng chỉ cho teacher/admin.
+
+   Cách phân quyền:
+      role có 3 giá trị: 'student', 'teacher', 'admin'.
+      Mỗi route sẽ check role trước khi cho phép truy cập.
+
+
+------------------------------------------------------------
+B.8 - PHÂN CHỌN MÔ HÌNH THEO KỲ (dòng 2019-2049)
+------------------------------------------------------------
+
+   def _detect_split_key_from_mssv(mssv):
+      -> Dựa vào 2 chữ số đầu của MSSV (mã năm vào trường)
+         để CHỌN MÔ HÌNH KỲ phù hợp:
+            MSSV bắt đầu '24' -> ki2  (năm 1, kỳ 2)
+            MSSV bắt đầu '23' -> ki4
+            MSSV bắt đầu '22' -> ki6
+            MSSV bắt đầu '21' -> ki8
+            MSSV bắt đầu '20','19','18' -> ki10 (năm 4+)
+      -> Logic: sinh viên năm 1 mới học ~2 kỳ, không thể
+         dùng mô hình kỳ 10 để dự đoán. Mô hình của kỳ
+         tương ứng sẽ phù hợp với số môn đã học.
+
+   def _detect_split_key_from_scores(input_scores):
+      -> Nếu không có MSSV, FALLBACK: chọn kỳ có nhiều
+         môn TRÙNG với các môn user đã nhập nhất.
+
+
+------------------------------------------------------------
+B.9 - PHẦN TRUNG TÂM: LIME GIẢI THÍCH MÔ HÌNH (2186-2382)
+------------------------------------------------------------
+
+   ĐIỂM SÁNG CỦA ĐỀ TÀI: Dùng LIME để giải thích "Vì sao
+   mô hình lại đưa ra dự đoán này". XGBoost là mô hình
+   HỘP ĐEN (rất khó hiểu vì sao), LIME giúp giải thích
+   được.
+
+   _lime_explainer_cache = {}
+   _lime_current_split = {'key': 'ki10'}
+   -> Cache 10 explainer (1 cho mỗi kỳ) để không phải
+      tạo lại mỗi lần.
+
+   def _prepare_lime_input(input_scores, feature_columns):
+      -> Chuẩn hoá điểm sinh viên thành DataFrame có đầy
+         đủ cột theo đúng thứ tự lúc train. Môn nào không
+         có thì điền 0.
+
+   def _get_lime_explainer(split_key='ki10'):
+      -> Tạo LIME explainer cho 1 kỳ cụ thể.
+      X_train = fw.X_train_for_lime
+         -> Dữ liệu huấn luyện đã được lưu sẵn trong .pkl.
+            LIME cần dữ liệu này để hiểu phân phối điểm.
+      explainer = LimeTabularExplainer(
+          training_data=X_train_arr,
+          feature_names=feature_columns,
+          class_names=class_names,
+          mode='classification',
+          discretize_continuous=True,
+          random_state=42,
+      )
+      -> Khởi tạo explainer. discretize_continuous=True
+         tức LIME sẽ tự chia khoảng điểm (vd "TOEIC <= 0",
+         "GPA > 3.0") để giải thích dễ đọc hơn.
+
+   def _predict_proba_for_lime(data):
+      -> Hàm "đại lý": LIME đưa vào numpy array, mình
+         chuyển sang DataFrame đúng cột rồi gọi mô hình.
+         Trả về xác suất tất cả các nhãn.
+
+   def explain_prediction_with_lime(input_scores, top_labels=1,
+                                     num_features=8, mssv=None):
+      -> HÀM CHÍNH gọi LIME.
+
+      Bước 1: Xác định kỳ (theo MSSV hoặc theo điểm).
+      Bước 2: Lấy mô hình + danh sách môn + tên nhãn của kỳ đó.
+      Bước 3: Tạo explainer (hoặc lấy từ cache).
+      Bước 4: Gọi:
+              exp = explainer.explain_instance(
+                  data_row=...,
+                  predict_fn=_predict_proba_for_lime,
+                  top_labels=1,         # giải thích nhãn cao nhất
+                  num_features=8,       # liệt kê 8 đặc trưng quan trọng
+              )
+      Bước 5: Lấy danh sách đặc trưng:
+              lime_list = exp.as_list(...)
+              -> [('TOEIC <= 0.00', -0.23),
+                  ('KLTN > 3.50',  +0.18), ...]
+              Mỗi cặp: (điều kiện về điểm, trọng số ảnh hưởng).
+              Trọng số DƯƠNG -> đẩy về phía nhãn này.
+              Trọng số ÂM   -> đẩy RA KHỎI nhãn này.
+
+      Bước 6: Trả về JSON gồm:
+              + features: danh sách đặc trưng và ảnh hưởng
+              + predicted_class: nhãn dự đoán
+              + split_used: kỳ đã dùng (ki1..ki10)
+
+
+------------------------------------------------------------
+B.10 - PARSE LIME & SINH GỢI Ý CẢI THIỆN (2384-2532)
+------------------------------------------------------------
+
+   def _parse_lime_feature(feature_text):
+      -> Bóc tách 1 dòng LIME thành (môn, phép so sánh, ngưỡng).
+      Ví dụ:
+          "HTTTQL <= 3.00"      -> ('HTTTQL', '<=', 3.0)
+          "TCC1 > 2.50"         -> ('TCC1',   '>',  2.5)
+          "2.50 < TCC1 <= 3.00" -> ('TCC1',   '<=', 3.0)
+          "TOEIC = 0"           -> ('TOEIC',  '=',  0.0)
+      Dùng regex (biểu thức chính quy).
+
+   def _suggest_target_score(subject, current_score, op, threshold):
+      -> Dựa vào kết quả LIME, ĐỀ XUẤT MỨC ĐIỂM CẦN ĐẠT.
+      Logic:
+         + TOEIC -> luôn đề xuất 1 (đạt).
+         + Nếu LIME nói "môn X <= 2.5 ảnh hưởng xấu"
+           -> đề xuất nâng môn X lên mức cao hơn 2.5 (vd 3.0).
+         + Lấy điểm hợp lệ thấp nhất NHƯNG lớn hơn ngưỡng.
+
+   def build_suggestions_from_lime(lime_explanation, input_scores):
+      -> Tổng hợp: từ kết quả LIME, sinh ra danh sách
+         gợi ý "Sinh viên nên cải thiện môn nào, lên bao nhiêu".
+
+
+------------------------------------------------------------
+B.11 - HÀM TRUNG TÂM DỰ ĐOÁN (2597-2849)
+------------------------------------------------------------
+
+   def _predict_student_by_mssv_core(mssv, additional_scores,
+                                      student_data=None,
+                                      save_history=True):
+      -> Hàm CHÍNH dùng cho dự đoán theo MSSV.
+      Bước 1: Lấy thông tin sinh viên từ DB.
+      Bước 2: Lấy điểm từ DB + ghi đè bằng điểm mà SV bổ sung.
+      Bước 3: Chuẩn hoá tên môn (TOEIC viết hoa, các môn khác
+              theo chuẩn predictor.subject_columns).
+      Bước 4: Validate từng điểm (KLTN >= 1.5, TOEIC = 0/1, ...).
+      Bước 5: Gọi _xgb_predict_for_response(input_scores) ->
+              chính là gọi predictor.predict() từ predictor.py.
+      Bước 6: Sau dự đoán: nếu TOEIC đã đạt mà mô hình vẫn
+              nói "Thiếu TOEIC" (do bug nhãn) -> tự sửa
+              bằng cách chọn nhãn cao thứ 2.
+      Bước 7: Phân loại nhãn dự đoán thành:
+              graduation_type: "Giỏi", "Khá", "Trung bình",
+                               "Đình chỉ", "Thiếu TOEIC", ...
+              is_graduated: True/False
+      Bước 8: Gọi LIME explain + sinh gợi ý cải thiện.
+              Nếu LIME lỗi -> fallback rule-based.
+      Bước 9: So sánh kịch bản có TOEIC vs không TOEIC
+              (chỉ cho sinh viên năm 4+ - khoá <= 21).
+      Bước 10: save_prediction_history(...) -> lưu DB.
+      Bước 11: Trả về JSON đầy đủ thông tin.
+
+
+------------------------------------------------------------
+B.12 - LOAD MÔ HÌNH KHI KHỞI ĐỘNG (2917-2933)
+------------------------------------------------------------
+
+   predictor = XGBoostGraduationFramework()
+   split_bundle = load_xgboost_splits_models(...)
+   if split_bundle is not None:
+       predictor = split_bundle
+   else:
+       # Nếu chưa có file mô hình -> tự train từ thư mục splits/
+       predictor = train_and_save_xgboost_splits(splits_dir=splits_dir)
+
+   -> Khi server Flask khởi động: cố gắng NẠP mô hình đã
+      huấn luyện sẵn. Nếu không có, sẽ TỰ huấn luyện
+      lại từ file CSV. Sau đó biến `predictor` chứa
+      XGBoostMultiModelPredictor (có 10 mô hình ki1..ki10).
+
+
+------------------------------------------------------------
+B.13 - SO SÁNH TOEIC (3043-3111)
+------------------------------------------------------------
+
+   def _compute_toeic_comparison(input_scores):
+      -> Tính 2 kịch bản:
+         + with_toeic:    Giả sử TOEIC = 1 (đạt)
+         + without_toeic: Bỏ TOEIC ra (chưa thi)
+      -> Cho thấy TOEIC ảnh hưởng thế nào đến kết quả tốt
+         nghiệp của sinh viên (tăng/giảm xác suất).
+
+      improves_graduation:
+         -> True nếu CÓ TOEIC giúp SV từ "Không TN" -> "TN".
+
+
+------------------------------------------------------------
+B.14 - TÍNH RỦI RO TRỄ TỐT NGHIỆP (3464-3514)
+------------------------------------------------------------
+
+   def _is_delay_risk_label(label_lower):
+      -> Kiểm tra nhãn có phải nhãn "tiêu cực" không:
+         "Vượt quá thời hạn", "Đình chỉ", "Không hoàn thành",
+         "Thiếu TOEIC".
+
+   def _compute_delay_risk(probabilities):
+      -> CỘNG xác suất của TẤT CẢ nhãn tiêu cực
+         = "Rủi ro trễ tốt nghiệp" trong khoảng [0..1].
+      Ví dụ:
+         Giỏi: 0.10, Khá: 0.30, Trung bình: 0.20,
+         Thiếu TOEIC: 0.30, Đình chỉ: 0.10
+         -> risk = 0.30 + 0.10 = 0.40 (40% rủi ro).
+
+
+------------------------------------------------------------
+B.15 - SO SÁNH 2 LẦN DỰ ĐOÁN GẦN NHẤT (3516-3643)
+------------------------------------------------------------
+
+   def _compute_prediction_notice(new_input, new_probs,
+                                   old_input, old_probs):
+      -> So sánh lần dự đoán mới và lần trước:
+         + risk TĂNG > 0.05% -> "Cảnh báo: rủi ro tăng"
+         + risk GIẢM < -0.05% -> "Chúc mừng: rủi ro giảm"
+         + bằng nhau -> "Kết quả ổn định"
+      -> Hiển thị ngay sau khi sinh viên dự đoán xong,
+         để họ thấy mình tiến bộ hay đi xuống.
+
+
+------------------------------------------------------------
+B.16 - ROUTE CHÍNH /predict (4883-5048)
+------------------------------------------------------------
+
+   @app.route('/predict', methods=['POST'])
+   def predict():
+      -> ENDPOINT chính khi nhập điểm tay trên web.
+      Bước 1: Lấy JSON từ form, lọc TOEIC trace để debug.
+      Bước 2: Xây input_scores từ data, validate từng môn.
+      Bước 3: Gọi _xgb_predict_for_response(input_scores)
+              -> ra (nhãn, xác suất).
+      Bước 4: Phân loại graduation_type, is_graduated.
+      Bước 5: So sánh có/không TOEIC nếu là SV năm 4+.
+      Bước 6: Gọi LIME giải thích + sinh gợi ý.
+              Fallback rule-based nếu LIME lỗi.
+      Bước 7: Lưu lịch sử vào MySQL.
+      Bước 8: Trả về JSON cho frontend hiển thị.
+
+
+------------------------------------------------------------
+B.17 - DASHBOARD SINH VIÊN (238-504)
+------------------------------------------------------------
+
+   @app.route('/api/student_dashboard')
+   def api_student_dashboard():
+      -> API trả dữ liệu để vẽ DASHBOARD cá nhân.
+      Lấy 12 lần dự đoán gần nhất -> vẽ biểu đồ xu hướng
+      rủi ro trễ tốt nghiệp theo thời gian.
+      Có phân trang 5 dòng/trang cho bảng lịch sử.
+
+   Mỗi dòng dữ liệu hiển thị:
+      + Ngày dự đoán
+      + risk_pct (% rủi ro)
+      + status (Cao/TB/Thấp)
+      + top_label (nhãn xác suất cao nhất)
+      + delta (% thay đổi so với lần trước)
+
+
+============================================================
+NHỮNG CÂU GIẢNG VIÊN HAY HỎI VÀ CÁCH TRẢ LỜI
+============================================================
+
+1) "Vì sao chọn XGBoost mà không phải Random Forest /
+    Logistic Regression / Neural Network?"
+   -> XGBoost là gradient boosting - mô hình MẠNH NHẤT
+      cho dữ liệu dạng bảng (tabular), thường thắng các
+      cuộc thi Kaggle. Nhanh hơn Random Forest, chính xác
+      hơn Logistic Regression, không cần data lớn như NN.
+      Phù hợp với dataset cỡ vài trăm tới vài nghìn SV.
+
+2) "Vì sao chia thành 10 mô hình theo kỳ?"
+   -> Vì sinh viên ở các kỳ khác nhau có số môn khác
+      nhau. Mô hình kỳ 2 chỉ dùng ~5-10 môn cơ bản,
+      mô hình kỳ 10 dùng đủ 50+ môn. Nếu chỉ có 1 mô
+      hình thì SV năm 1 sẽ luôn bị dự đoán sai (do quá
+      nhiều môn = 0 - mất thông tin).
+
+3) "Vì sao dùng cả SMOTE và class_weight?"
+   -> SMOTE tạo mẫu giả ở mức DỮ LIỆU (data-level).
+      class_weight tăng phạt ở mức HÀM MẤT MÁT
+      (loss-level). 2 kỹ thuật bổ sung cho nhau, giúp
+      cân bằng dữ liệu mạnh hơn. Nhãn "Đình chỉ" rất ít
+      (~1-2% data), cần cả 2 mới đảm bảo mô hình học
+      được nhóm này.
+
+4) "Vì sao dùng LIME mà không phải SHAP?"
+   -> LIME đơn giản hơn, chạy nhanh hơn cho từng cá nhân
+      sinh viên, output dễ đọc (rule-based: "TOEIC <= 0
+      ảnh hưởng -0.23"). SHAP chính xác hơn về toán
+      nhưng nặng tính toán, khó giải thích cho user thường.
+
+5) "Vì sao lưu X_train_for_lime trong .pkl?"
+   -> LIME cần biết phân phối của dữ liệu huấn luyện
+      để sinh "neighborhood" xung quanh điểm cần giải
+      thích. Nếu không lưu, mỗi lần khởi động server
+      phải đọc lại CSV, chậm và phụ thuộc file CSV gốc.
+
+6) "Vì sao lưu trước SMOTE chứ không sau?"
+   -> Vì SMOTE tạo dữ liệu GIẢ. Nếu LIME dùng phân phối
+      có dữ liệu giả thì giải thích sẽ không phản ánh
+      đúng thực tế sinh viên.
+
+7) "Tại sao có ensemble (weighted average) chứ không
+    chọn 1 mô hình duy nhất?"
+   -> Trường hợp sinh viên "học vượt" (đã học môn của
+      kỳ sau) hoặc "học thiếu" (thiếu môn của kỳ hiện
+      tại): không có mô hình nào khớp 100%. Ensemble
+      cân bằng dự đoán giữa các mô hình gần phù hợp,
+      giảm sai lệch.
+
+8) "Bảo mật như thế nào?"
+   -> + Mật khẩu băm bằng werkzeug (PBKDF2).
+      + JWT với secret key bí mật.
+      + Session cookie HttpOnly, SameSite=Lax.
+      + Production yêu cầu HTTPS + Secure cookie.
+      + Parameterized SQL query (chống SQL injection).
+      + secure_filename cho file upload.
+      + Giới hạn 16MB upload.
+      + Phân quyền role student/teacher/admin.
+
+9) "Vì sao kết quả mỗi lần dự đoán đều giống nhau?"
+   -> random_state=42 ở mọi nơi (train_test_split, SMOTE,
+      XGBClassifier, LIME). Đảm bảo TÁI LẬP - quan trọng
+      cho đề tài học thuật.
+
+10) "Code có gì còn hạn chế?"
+   -> File app.py quá dài (6332 dòng) - nên tách module.
+   -> Có code chết (commented out) ở nhiều chỗ.
+   -> validate_predictions_sample và compare_with_baseline
+      ở predictor.py bị thụt nhầm vào hàm khác -> không
+      chạy. Nên tách ra ngoài.
+   -> Chưa dùng HTTPS bắt buộc.
+   -> Bảng prediction_history chưa có index trên cột mssv
+      -> chậm khi data lớn.
+
+============================================================
+KẾT THÚC
+============================================================

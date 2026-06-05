@@ -21,31 +21,12 @@
 
 <body>
     <div class="app-shell">
-        <aside class="app-sidebar" id="appSidebar">
-            <div class="sidebar-header">
-                <div class="sidebar-title">{{ _('CHỨC NĂNG') }}</div>
-                <button class="sidebar-toggle" type="button" id="sidebarToggle" aria-label="{{ _('Thu gọn/Mở rộng menu') }}">
-                    <i class="fas fa-th"></i>
-                </button>
-            </div>
-            <a class="sidebar-link" href="/">
-                <i class="fas fa-home"></i>
-                <span class="sidebar-text">{{ _('Trang chủ') }}</span>
-            </a>
-            <a class="sidebar-link active" href="#" aria-current="page">
-                <i class="fas fa-chart-pie"></i>
-                <span class="sidebar-text">{{ _('Dashboard hàng loạt') }}</span>
-            </a>
-            <a class="sidebar-link d-none" id="sidebarHistoryStudent" href="/history">
-                <i class="fas fa-history"></i>
-                <span class="sidebar-text">{{ _('Lịch sử (SV)') }}</span>
-            </a>
-        </aside>
+        {% with active='batch' %}{% include '_sidebar.html' %}{% endwith %}
 
         <div class="app-main">
             <nav class="navbar navbar-expand-lg navbar-light app-topbar">
                 <div class="container-fluid">
-                    <span class="navbar-brand"><i class="fas fa-triangle-exclamation me-2"></i>{{ _('Hệ thống cảnh báo sớm') }}</span>
+                    <span class="navbar-brand topbar-brand"><i class="fas fa-graduation-cap me-2"></i>{{ _('Dự đoán tốt nghiệp') }}</span>
                     <div class="ms-auto d-flex align-items-center gap-2">
                         {% include '_lang_switch.html' %}
                         <div class="btn-group">
@@ -84,42 +65,69 @@
             </nav>
 
             <div class="container-fluid main-container px-3 batch-dashboard">
-                <div class="dashboard-alert mb-3" role="status">
-                    <div class="dashboard-card dashboard-alert dashboard-alert--warning">
-                        <div class="dashboard-alert__icon" aria-hidden="true"><i class="fas fa-triangle-exclamation"></i></div>
-                        <div class="dashboard-alert__body">
-                            <div class="dashboard-alert__title">{{ _('Cảnh báo') }}</div>
-                            <div class="dashboard-alert__desc">
-                                {{ _('Kết quả hàng loạt:') }} <strong>{{ counts.high + counts.risk }}</strong> {{ _('sinh viên có nguy cơ trễ tốt nghiệp, cần can thiệp sớm.') }}
-                            </div>
-                            {% if payload.requested_lop %}
-                            <div class="dashboard-alert__reason text-muted">{{ _('Lớp:') }} <strong>{{ payload.requested_lop }}</strong></div>
-                            {% endif %}
-                        </div>
-                    </div>
-                </div>
-
                 <div class="batch-dashboard-layout">
                     <div class="batch-dashboard-layout__left">
-                        <div class="dashboard-card mb-3">
+                        <div class="dashboard-card stat-card mb-3">
                             <div class="dashboard-card__header">
                                 <div class="dashboard-card__title">{{ _('Tổng quan') }}</div>
                             </div>
                             <div class="dashboard-card__body">
-                                <div class="d-flex flex-wrap gap-2">
-                                    <span class="badge bg-danger">{{ counts.high }} {{ _('Cảnh báo cao') }}</span>
-                                    <span class="badge bg-warning text-dark">{{ counts.risk }} {{ _('Nguy cơ') }}</span>
-                                    <span class="badge bg-success">{{ counts.safe }} {{ _('An toàn') }}</span>
+                                <div class="stat-grid">
+                                    <div class="stat-tile stat-tile--danger">
+                                        <div class="stat-tile__icon"><i class="fas fa-circle-exclamation"></i></div>
+                                        <div class="stat-tile__body">
+                                            <div class="stat-tile__value">{{ counts.high }}</div>
+                                            <div class="stat-tile__label">{{ _('Cảnh báo cao') }}</div>
+                                        </div>
+                                    </div>
+                                    <div class="stat-tile stat-tile--warning">
+                                        <div class="stat-tile__icon"><i class="fas fa-clock"></i></div>
+                                        <div class="stat-tile__body">
+                                            <div class="stat-tile__value">{{ counts.risk }}</div>
+                                            <div class="stat-tile__label">{{ _('Nguy cơ') }}</div>
+                                        </div>
+                                    </div>
+                                    <div class="stat-tile stat-tile--success">
+                                        <div class="stat-tile__icon"><i class="fas fa-shield-halved"></i></div>
+                                        <div class="stat-tile__body">
+                                            <div class="stat-tile__value">{{ counts.safe }}</div>
+                                            <div class="stat-tile__label">{{ _('An toàn') }}</div>
+                                        </div>
+                                    </div>
                                     {% if counts.error %}
-                                    <span class="badge bg-secondary">{{ counts.error }} {{ _('Lỗi') }}</span>
+                                    <div class="stat-tile stat-tile--neutral">
+                                        <div class="stat-tile__icon"><i class="fas fa-circle-question"></i></div>
+                                        <div class="stat-tile__body">
+                                            <div class="stat-tile__value">{{ counts.error }}</div>
+                                            <div class="stat-tile__label">{{ _('Lỗi') }}</div>
+                                        </div>
+                                    </div>
                                     {% endif %}
                                 </div>
+                                <div class="text-muted small mt-3">{{ _('Tổng hợp theo nhóm sinh viên có nguy cơ cao') }}</div>
                             </div>
                         </div>
 
-                        <div class="dashboard-card">
+                        <!-- <div class="dashboard-card">
                             <div class="dashboard-card__header">
                                 <div class="dashboard-card__title">{{ _('Danh sách sinh viên cần can thiệp sớm') }}</div>
+                            </div> -->
+                                                    <div class="dashboard-card">
+                            <div class="dashboard-card__header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                <div class="dashboard-card__title">{{ _('Danh sách sinh viên cần can thiệp sớm') }}</div>
+                                <div class="batch-search position-relative">
+                                    <input type="text" id="batchSearchInput" class="form-control form-control-sm"
+                                           placeholder="{{ _('Tìm theo MSSV...') }}"
+                                           aria-label="{{ _('Tìm theo MSSV') }}"
+                                           autocomplete="off"
+                                           style="max-width: 220px;">
+                                    <div id="batchSearchResult" class="batch-search-result"
+                                         style="display:none; position:absolute; top:100%; right:0; z-index:1000;
+                                                background:#fff; border:1px solid #dee2e6; border-radius:6px;
+                                                box-shadow:0 4px 12px rgba(0,0,0,0.1); min-width:280px; max-width:360px;
+                                                padding:8px; margin-top:4px; max-height:300px; overflow-y:auto;">
+                                    </div>
+                                </div>
                             </div>
                             <div class="dashboard-card__body p-0">
                                 <div class="table-responsive">
@@ -140,42 +148,89 @@
                                 </div>
 
                                 {% if total_pages and total_pages > 1 %}
-                                <div class="p-3 d-flex justify-content-between align-items-center">
-                                                <div class="text-muted small">{{ _('Hiển thị') }} {{ page_size }} {{ _('sinh viên / trang — Tổng') }} {{ total_items }} {{ _('sinh viên') }}</div>
-                                    <div class="d-flex align-items-center gap-2">
-                                        <a class="btn btn-outline-secondary btn-sm {% if page <= 1 %}disabled{% endif %}"
-                                                         href="{{ url_for('batch_dashboard', batch_id=batch_id, page=page-1) }}">{{ _('Trang trước') }}</a>
-                                                     <span class="text-muted small">{{ _('Trang') }} {{ page }} / {{ total_pages }}</span>
-                                        <a class="btn btn-outline-secondary btn-sm {% if page >= total_pages %}disabled{% endif %}"
-                                                         href="{{ url_for('batch_dashboard', batch_id=batch_id, page=page+1) }}">{{ _('Trang sau') }}</a>
-                                    </div>
+                                <div class="p-3 d-flex justify-content-between align-items-center pager-row">
+                                    <div class="text-muted small">{{ _('Hiển thị') }} {{ page_size }} {{ _('sinh viên / trang — Tổng') }} {{ total_items }} {{ _('sinh viên') }}</div>
+                                    <nav class="pager" aria-label="Pagination">
+                                        {# Prev arrow #}
+                                        {% if page > 1 %}
+                                        <a class="pager__btn pager__btn--arrow" href="{{ url_for('batch_dashboard', batch_id=batch_id, page=page-1) }}" aria-label="{{ _('Trang trước') }}">«</a>
+                                        {% else %}
+                                        <span class="pager__btn pager__btn--arrow disabled" aria-disabled="true">«</span>
+                                        {% endif %}
+
+                                        {# Compact page list: 1 2 3 ... last #}
+                                        {% set window = 1 %}
+                                        {% set pages_to_show = [] %}
+                                        {% for p in range(1, total_pages + 1) %}
+                                            {% if p == 1 or p == total_pages or (p >= page - window and p <= page + window) %}
+                                                {% set _ = pages_to_show.append(p) %}
+                                            {% endif %}
+                                        {% endfor %}
+                                        {% set ns = namespace(prev=0) %}
+                                        {% for p in pages_to_show %}
+                                            {% if ns.prev and p - ns.prev > 1 %}
+                                                <span class="pager__ellipsis">…</span>
+                                            {% endif %}
+                                            {% if p == page %}
+                                                <span class="pager__btn pager__btn--active" aria-current="page">{{ p }}</span>
+                                            {% else %}
+                                                <a class="pager__btn" href="{{ url_for('batch_dashboard', batch_id=batch_id, page=p) }}">{{ p }}</a>
+                                            {% endif %}
+                                            {% set ns.prev = p %}
+                                        {% endfor %}
+
+                                        {# Next arrow #}
+                                        {% if page < total_pages %}
+                                        <a class="pager__btn pager__btn--arrow" href="{{ url_for('batch_dashboard', batch_id=batch_id, page=page+1) }}" aria-label="{{ _('Trang sau') }}">»</a>
+                                        {% else %}
+                                        <span class="pager__btn pager__btn--arrow disabled" aria-disabled="true">»</span>
+                                        {% endif %}
+                                    </nav>
                                 </div>
                                 {% else %}
-                                          <div class="p-3 text-muted small">{{ _('Hiển thị') }} {{ total_items }} {{ _('sinh viên') }}</div>
+                                <div class="p-3 text-muted small">{{ _('Hiển thị') }} {{ total_items }} {{ _('sinh viên') }}</div>
                                 {% endif %}
                             </div>
                         </div>
                     </div>
 
                     <div class="batch-dashboard-layout__right">
-                        <div class="dashboard-card mb-3">
+                        <div class="dashboard-card alert-panel alert-panel--danger mb-3">
+                            <div class="alert-panel__icon"><i class="fas fa-triangle-exclamation"></i></div>
+                            <div class="alert-panel__body">
+                                <div class="alert-panel__title">{{ _('Cảnh báo') }}</div>
+                                <div class="alert-panel__desc">
+                                    {{ _('Kết quả hàng loạt:') }}<br>
+                                    <strong class="alert-panel__metric">{{ counts.high + counts.risk }}</strong> {{ _('sinh viên có') }} <strong>{{ _('nguy cơ') }}</strong><br>
+                                    <strong>{{ _('không tốt nghiệp') }}</strong>, {{ _('cần can thiệp sớm.') }}
+                                </div>
+                                {% if payload.requested_lop %}
+                                <div class="alert-panel__meta">{{ _('Lớp:') }} <strong>{{ payload.requested_lop }}</strong></div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="dashboard-card reasons-card mb-3">
                             <div class="dashboard-card__header">
                                 <div class="dashboard-card__title">{{ _('Nguyên nhân cảnh báo cao') }}</div>
                             </div>
                             <div class="dashboard-card__body">
-                                <div class="row g-2 align-items-center">
-                                    <div class="col-7">
-                                        <ul class="mb-0" style="padding-left: 18px;">
-                                            <li>{{ _('Thiếu môn bắt buộc:') }} <strong id="rMiss">0</strong></li>
-                                            <li>{{ _('Chưa đạt TOEIC:') }} <strong id="rToeic">0</strong></li>
-                                            <li>{{ _('GPA thấp:') }} <strong id="rGpa">0</strong></li>
-                                        </ul>
-                                    </div>
-                                    <div class="col-5">
-                                        <canvas id="reasonsChart" height="140"></canvas>
-                                    </div>
+                                <div class="reasons-chart-wrap">
+                                    <canvas id="reasonsChart"></canvas>
                                 </div>
-                                <div class="text-muted small mt-2">{{ _('Tổng hợp theo nhóm sinh viên có nguy cơ cao (hoặc toàn bộ nếu không có nhóm cao).') }}</div>
+                                <ul class="reasons-list">
+                                    <li class="reasons-list__item">
+                                        <span class="reasons-list__dot reasons-list__dot--miss"></span>
+                                        <span class="reasons-list__label">{{ _('Thiếu môn bắt buộc:') }} <strong id="rMiss">0</strong></span>
+                                        <span class="reasons-list__pct" id="rMissPct">0%</span>
+                                    </li>
+                                    <li class="reasons-list__item">
+                                        <span class="reasons-list__dot reasons-list__dot--toeic"></span>
+                                        <span class="reasons-list__label">{{ _('Chưa đạt TOEIC:') }} <strong id="rToeic">0</strong></span>
+                                        <span class="reasons-list__pct" id="rToeicPct">0%</span>
+                                    </li>
+                                </ul>
+                                <div class="text-muted small mt-2">{{ _('Tổng hợp theo nhóm sinh viên có nguy cơ cao.') }}</div>
                             </div>
                         </div>
                     </div>
@@ -279,30 +334,35 @@
             const total = window.__BATCH_REASONS_TOTAL__ || {};
             const miss = Number(total['Thiếu môn bắt buộc'] || 0);
             const toeic = Number(total['Chưa đạt TOEIC'] || 0);
-            const gpa = Number(total['GPA thấp'] || 0);
+            const sumReasons = miss + toeic;
+            const missPct = sumReasons > 0 ? (miss / sumReasons * 100) : 0;
+            const toeicPct = sumReasons > 0 ? (toeic / sumReasons * 100) : 0;
             document.getElementById('rMiss').textContent = String(Math.round(miss));
             document.getElementById('rToeic').textContent = String(Math.round(toeic));
-            document.getElementById('rGpa').textContent = String(Math.round(gpa));
+            const _missPctEl = document.getElementById('rMissPct');
+            const _toeicPctEl = document.getElementById('rToeicPct');
+            if (_missPctEl) _missPctEl.textContent = missPct.toFixed(1) + '%';
+            if (_toeicPctEl) _toeicPctEl.textContent = toeicPct.toFixed(1) + '%';
 
             const ctx = document.getElementById('reasonsChart');
             if (ctx) {
-                const css = getComputedStyle(document.documentElement);
-                const cWarning = (css.getPropertyValue('--bs-warning') || '').trim();
-                const cInfo = (css.getPropertyValue('--bs-info') || '').trim();
-                const cSecondary = (css.getPropertyValue('--bs-secondary') || '').trim();
+                const COLOR_MISS = '#3b82f6';   // blue
+                const COLOR_TOEIC = '#fbbf24';  // amber
                 new Chart(ctx, {
                     type: 'doughnut',
                     data: {
-                        labels: ['Thiếu môn', 'TOEIC', 'GPA thấp'],
+                        labels: ['Thiếu môn bắt buộc', 'Chưa đạt TOEIC'],
                         datasets: [{
-                            data: [miss, toeic, gpa],
-                            backgroundColor: [cWarning || '#f0ad4e', cInfo || '#5bc0de', cSecondary || '#6c757d'],
+                            data: [miss, toeic],
+                            backgroundColor: [COLOR_MISS, COLOR_TOEIC],
                             borderWidth: 0,
                         }]
                     },
                     options: {
                         plugins: { legend: { display: false } },
-                        cutout: '68%'
+                        cutout: '70%',
+                        responsive: true,
+                        maintainAspectRatio: false,
                     }
                 });
             }
@@ -346,7 +406,7 @@
                 colName: {{ _('Họ tên')|tojson }},
                 colStudentId: {{ _('MSSV')|tojson }},
                 colClass: {{ _('Lớp')|tojson }},
-                colRiskDelayPct: {{ _('Nguy cơ trễ (%%)')|tojson }},
+                colRiskDelayPct: {{ _('Nguy cơ không tốt nghiệp (%%)')|tojson }},
                 colRiskPct: {{ _('Nguy cơ (%%)')|tojson }},
                 colWarningLevel: {{ _('Mức cảnh báo')|tojson }},
                 colPredictionResult: {{ _('Kết quả dự đoán')|tojson }},
@@ -354,7 +414,7 @@
                 batchSummaryTitle: {{ _('TỔNG KẾT DỰ ĐOÁN')|tojson }},
                 totalStudentsLabel: {{ _('Tổng số sinh viên:')|tojson }},
                 eligibleLabel: {{ _('Đủ điều kiện tốt nghiệp:')|tojson }},
-                riskLabel: {{ _('Nguy cơ trễ hạn:')|tojson }},
+                riskLabel: {{ _('Nguy cơ không tốt nghiệp:')|tojson }},
                 ineligibleLabel: {{ _('Không đủ điều kiện:')|tojson }},
                 noDataRow: {{ _('Không có dữ liệu.')|tojson }},
                 viewDetail: {{ _('Chi tiết')|tojson }},
@@ -621,8 +681,87 @@
                     </td>
                     <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="${detailUrl}">${I18N.viewDetail}</a></td>
                 `;
+            //     tbody.appendChild(tr);
+            // });
                 tbody.appendChild(tr);
             });
+
+            // === Tìm kiếm theo MSSV (toàn batch) ===
+            const searchInput = document.getElementById('batchSearchInput');
+            const searchResultBox = document.getElementById('batchSearchResult');
+
+            if (searchInput && searchResultBox) {
+                let _fullResultsCache = null;
+                let _searchTimer = null;
+
+                async function getFullResults() {
+                    if (_fullResultsCache) return _fullResultsCache;
+                    const fullPayload = await fetchFullBatchPayload();
+                    _fullResultsCache = (fullPayload && Array.isArray(fullPayload.results)) ? fullPayload.results : [];
+                    return _fullResultsCache;
+                }
+
+                async function doSearch(query) {
+                    const q = String(query || '').trim();
+                    if (!q) {
+                        searchResultBox.style.display = 'none';
+                        searchResultBox.innerHTML = '';
+                        return;
+                    }
+
+                    const allResults = await getFullResults();
+                    const matched = allResults.filter(r => {
+                        if (!r || typeof r !== 'object') return false;
+                        const info = r.student_info || {};
+                        const sid = String(info.student_id || r.mssv || '');
+                        return sid.includes(q);
+                    });
+
+                    if (matched.length === 0) {
+                        searchResultBox.style.display = 'block';
+                        searchResultBox.innerHTML = '<div class="text-muted small p-2">{{ _("Không tìm thấy sinh viên với MSSV này") }}</div>';
+                        return;
+                    }
+
+                    const items = matched.slice(0, 5).map(r => {
+                        const info = r.student_info || {};
+                        const sid = String(info.student_id || r.mssv || '');
+                        const name = String(info.name || '-');
+                        const riskPct = (r.risk_pct != null) ? r.risk_pct : '-';
+                        const url = `/batch_dashboard/{{ batch_id }}/detail/${encodeURIComponent(sid)}?page={{ page }}`;
+                        return `<a href="${url}" class="d-block text-decoration-none p-2 border-bottom" style="color:#212529;">
+                                    <strong>${sid}</strong> — ${name}
+                                    <span class="text-muted small d-block">{{ _('Nguy cơ') }}: ${riskPct}%</span>
+                                </a>`;
+                    }).join('');
+
+                    const moreNote = (matched.length > 5)
+                        ? `<div class="text-muted small p-2">… {{ _('và') }} ${matched.length - 5} {{ _('kết quả khác') }}</div>`
+                        : '';
+                    searchResultBox.style.display = 'block';
+                    searchResultBox.innerHTML = items + moreNote;
+                }
+
+                searchInput.addEventListener('input', function () {
+                    clearTimeout(_searchTimer);
+                    const val = this.value;
+                    _searchTimer = setTimeout(() => doSearch(val), 300);
+                });
+
+                // Đóng dropdown khi click ra ngoài
+                document.addEventListener('click', function (e) {
+                    if (!searchInput.contains(e.target) && !searchResultBox.contains(e.target)) {
+                        searchResultBox.style.display = 'none';
+                    }
+                });
+
+                // Mở lại dropdown khi focus vào input (nếu có nội dung)
+                searchInput.addEventListener('focus', function () {
+                    if (this.value.trim() && searchResultBox.innerHTML.trim()) {
+                        searchResultBox.style.display = 'block';
+                    }
+                });
+            }
 
             // Export buttons
             const excelBtn = document.getElementById('exportExcelBtn');

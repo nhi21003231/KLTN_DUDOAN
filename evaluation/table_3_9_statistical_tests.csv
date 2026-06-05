@@ -1,0 +1,6 @@
+﻿So sanh,Mean diff,Wilcoxon p-value,t-test p-value,Ket luan
+XGBoost vs CatBoost,-0.0032,0.6719,0.7248,Khong co y nghia thong ke
+XGBoost vs Decision Tree,0.1165,0.002,0.0,Khac biet co y nghia
+XGBoost vs Logistic Regression,-0.0006,0.9297,0.9246,Khong co y nghia thong ke
+XGBoost vs Random Forest,0.0114,0.1602,0.098,Khong co y nghia thong ke
+XGBoost vs SVM,0.0133,0.1797,0.137,Khong co y nghia thong ke

@@ -1,0 +1,28 @@
+{
+  "data_file": "ki10.csv",
+  "n_samples": 787,
+  "n_features": 22,
+  "n_classes": 5,
+  "class_distribution": {
+    "5": 275,
+    "2": 267,
+    "3": 116,
+    "4": 105,
+    "1": 24
+  },
+  "n_runs": 10,
+  "test_size": 0.2,
+  "alpha": 0.05,
+  "output_files": [
+    "classification_report.txt",
+    "fig_3_2_confusion_matrix.png",
+    "fig_3_3_feature_importance.png",
+    "fig_3_4_lime_sample.html",
+    "fig_3_4_lime_sample.png",
+    "runs_no_smote.csv",
+    "runs_smote.csv",
+    "table_3_7_no_smote.csv",
+    "table_3_8_smote.csv",
+    "table_3_9_statistical_tests.csv"
+  ]
+}

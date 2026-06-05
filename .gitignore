@@ -27,3 +27,11 @@ uploads/
 # Optional: if you don't want to commit trained model bundles
 # models/xgb_splits/*.pkl
 # models/xgb_splits/*.joblib
+.venv/
+uploads/
+__pycache__/
+*.pyc
+.DS_Store
+*.tar.gz
+.env
+catboost_info/

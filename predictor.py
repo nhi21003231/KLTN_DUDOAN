@@ -14,6 +14,7 @@ class XGBoostGraduationFramework:
         self.xgb_model = None
         self.label_encoder = None
         self.subject_columns = None
+        self.X_train_for_lime = None  # Training features dùng cho LIME explainer
         self.score_ranges = [0, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 3.8, 4.0]
         self.subject_score_constraints = {
             'KLTN': [1.5, 2.0, 2.5, 3.0, 3.5, 3.8, 4.0]
@@ -29,14 +30,70 @@ class XGBoostGraduationFramework:
         self.subject_columns = [col for col in df.columns if col not in exclude_cols]
         return df
 
-    def train_xgboost(self, df):
+    def train_xgboost(
+        self,
+        df,
+        use_smote: bool = True,
+        use_class_weight: bool = True,
+        smote_k_neighbors: int = 3,
+    ):
         X = df[self.subject_columns]
         y = df['Loai_tot_nghiep']
         self.label_encoder = LabelEncoder()
         y_encoded = self.label_encoder.fit_transform(y)
-        X_train, X_test, y_train, y_test = train_test_split(X, y_encoded, test_size=0.2, random_state=42)
-        self.xgb_model = XGBClassifier(n_estimators=100, random_state=42, use_label_encoder=False, eval_metric='mlogloss')
-        self.xgb_model.fit(X_train, y_train)
+
+        # Stratify to keep class proportions in train/test
+        X_train, X_test, y_train, y_test = train_test_split(
+            X,
+            y_encoded,
+            test_size=0.2,
+            random_state=42,
+            stratify=y_encoded if len(np.unique(y_encoded)) > 1 else None,
+        )
+        # Lưu X_train gốc (trước SMOTE) để dùng cho LIME explainer.
+        # Lưu trước SMOTE để distribution phản ánh data thật, không bị nhân bản.
+        self.X_train_for_lime = X_train.copy() if hasattr(X_train, 'copy') else np.array(X_train)
+
+        if use_smote:
+            try:
+                from imblearn.over_sampling import SMOTE
+
+                # Ensure k_neighbors < min_class_count
+                class_counts = pd.Series(y_train).value_counts()
+                min_class_count = int(class_counts.min()) if not class_counts.empty else 0
+                if min_class_count >= 2:
+                    k_neighbors = min(smote_k_neighbors, min_class_count - 1)
+                    smote = SMOTE(random_state=42, k_neighbors=k_neighbors)
+                    X_train, y_train = smote.fit_resample(X_train, y_train)
+                else:
+                    print("⚠️ SMOTE bị bỏ qua vì lớp nhỏ nhất có < 2 mẫu.")
+            except Exception as e:
+                print(f"⚠️ Không thể áp dụng SMOTE: {e}")
+
+        sample_weight = None
+        if use_class_weight:
+            try:
+                from sklearn.utils.class_weight import compute_sample_weight
+
+                sample_weight = compute_sample_weight(class_weight='balanced', y=y_train)
+            except Exception as e:
+                print(f"⚠️ Không thể tính class_weight: {e}")
+
+        self.xgb_model = XGBClassifier(
+            n_estimators=100,
+            # learning_rate=0.1,         # tốc độ học
+            # max_depth=6,               # độ sâu tối đa của mỗi cây
+            # subsample=0.8,             # tỷ lệ mẫu sử dụng cho mỗi cây
+            # colsample_bytree=0.8,      # tỷ lệ đặc trưng sử dụng cho mỗi cây
+            random_state=42,
+            use_label_encoder=False,
+            eval_metric='mlogloss',
+        )
+        if sample_weight is not None:
+            self.xgb_model.fit(X_train, y_train, sample_weight=sample_weight)
+        else:
+            self.xgb_model.fit(X_train, y_train)
+
         accuracy = self.xgb_model.score(X_test, y_test)
         print(f"Độ chính xác XGBoost: {accuracy:.4f}")
         return accuracy
@@ -64,11 +121,18 @@ class XGBoostGraduationFramework:
         model_dir = os.path.dirname(model_path)
         if model_dir:
             os.makedirs(model_dir, exist_ok=True)
+        # joblib.dump({
+        #     'xgb_model': self.xgb_model,
+        #     'label_encoder': self.label_encoder,
+        #     'subject_columns': self.subject_columns
+        # }, model_path)
         joblib.dump({
             'xgb_model': self.xgb_model,
             'label_encoder': self.label_encoder,
-            'subject_columns': self.subject_columns
+            'subject_columns': self.subject_columns,
+            'X_train_for_lime': getattr(self, 'X_train_for_lime', None),
         }, model_path)
+
 #dùng cho windown nhí note
     # def load_model(self, model_path):
     #     try:
@@ -165,6 +229,7 @@ class XGBoostMultiModelPredictor:
                 fw.xgb_model = model_data.get('xgb_model')
                 fw.label_encoder = model_data.get('label_encoder')
                 fw.subject_columns = model_data.get('subject_columns')
+                fw.X_train_for_lime = model_data.get('X_train_for_lime')
                 if fw.xgb_model is None or fw.label_encoder is None or not fw.subject_columns:
                     continue
                 name = os.path.splitext(fname)[0]
@@ -212,41 +277,55 @@ class XGBoostMultiModelPredictor:
         if not self.models:
             return None
 
-        # If the user provided enough subjects for multiple split models,
-        # run ALL those models and ensemble probabilities (mean).
-        fully_matching = []
+        # Weighted ensemble by overlap ratios (handles học vượt/thiếu môn)
+        # Score balances: how much a model's subjects are covered AND
+        # how much of user's input is explained by that model.
+        keys = set(input_scores.keys())
+        candidates = []
+
         for _, fw in self.models.items():
             req = fw.subject_columns or []
-            if req and all(subject in input_scores for subject in req):
-                fully_matching.append(fw)
+            if not req:
+                continue
+            req_set = set(req)
+            overlap = len(req_set & keys)
+            if overlap <= 0:
+                continue
+            ratio_req = overlap / len(req_set)
+            ratio_keys = overlap / len(keys) if keys else 0.0
+            score = ratio_req * ratio_keys
+            candidates.append((score, ratio_req, ratio_keys, fw))
 
-        if fully_matching:
-            agg = {}
-            used = 0
-            for fw in fully_matching:
-                out = fw.predict(input_scores)
-                if not out:
-                    continue
-                _, probs = out
-                if not probs:
-                    continue
-                for label, p in probs.items():
-                    agg[label] = agg.get(label, 0.0) + float(p)
-                used += 1
-
-            if used == 0:
-                return None
-
-            probabilities = {k: v / used for k, v in agg.items()}
-            prediction = max(probabilities, key=lambda k: probabilities[k]) if probabilities else None
-            return prediction, probabilities
-
-        # Otherwise: user input is partial -> pick the best single model
-        picked = self._pick_best_model(input_scores)
-        if not picked:
+        if not candidates:
             return None
-        _, fw = picked
-        return fw.predict(input_scores)
+
+        best_score = max(c[0] for c in candidates)
+        # Keep only models close to the best (avoid wrong semester dominance)
+        keep = [c for c in candidates if c[0] >= best_score * 0.85]
+        if not keep:
+            keep = [max(candidates, key=lambda c: c[0])]
+
+        weighted_agg = {}
+        total_weight = 0.0
+        for score, _, _, fw in keep:
+            out = fw.predict(input_scores)
+            if not out:
+                continue
+            _, probs = out
+            if not probs:
+                continue
+            # Square to penalize low-coverage models more strongly
+            weight = float(score) ** 2
+            for label, p in probs.items():
+                weighted_agg[label] = weighted_agg.get(label, 0.0) + float(p) * weight
+            total_weight += weight
+
+        if total_weight <= 0:
+            return None
+
+        probabilities = {k: v / total_weight for k, v in weighted_agg.items()}
+        prediction = max(probabilities, key=lambda k: probabilities[k]) if probabilities else None
+        return prediction, probabilities
 
     # Validation helpers (same behavior as XGBoostGraduationFramework)
     def validate_score(self, subject, score):
@@ -289,6 +368,9 @@ def train_and_save_xgboost_splits(
     splits_dir: Optional[str] = None,
     models_dir: Optional[str] = None,
     save_individual: bool = False,
+    use_smote: bool = True,
+    use_class_weight: bool = True,
+    smote_k_neighbors: int = 3,
 ):
     """Train 1 XGBoost model per CSV in splits_dir and save all models.
 
@@ -334,7 +416,12 @@ def train_and_save_xgboost_splits(
         print(f"\n==> Train split '{name}': {os.path.basename(csv_path)}")
         print(f"   Số bản ghi: {len(df)}")
         print(f"   Môn: {fw.subject_columns}")
-        accuracy = fw.train_xgboost(df)
+        accuracy = fw.train_xgboost(
+            df,
+            use_smote=use_smote,
+            use_class_weight=use_class_weight,
+            smote_k_neighbors=smote_k_neighbors,
+        )
 
         if save_individual:
             model_path = os.path.join(models_dir, f"{name}.pkl")
@@ -385,12 +472,20 @@ def train_and_save_xgboost_splits(
             'metrics': metrics_rows,
             'models': {},
         }
+        # for name, fw in bundle.models.items():
+        #     payload['models'][name] = {
+        #         'xgb_model': fw.xgb_model,
+        #         'label_encoder': fw.label_encoder,
+        #         'subject_columns': fw.subject_columns,
+        #     }
         for name, fw in bundle.models.items():
             payload['models'][name] = {
                 'xgb_model': fw.xgb_model,
                 'label_encoder': fw.label_encoder,
                 'subject_columns': fw.subject_columns,
-            }
+                'X_train_for_lime': getattr(fw, 'X_train_for_lime', None),
+    }
+
 
         joblib.dump(payload, bundle_path)
         print(f"📦 Đã lưu bundle model: {bundle_path}")
@@ -443,6 +538,16 @@ def load_xgboost_splits_bundle(bundle_path: Optional[str] = None):
         return None
 
     bundle = XGBoostMultiModelPredictor()
+    # for name, model_data in models_obj.items():
+    #     if not isinstance(model_data, dict):
+    #         continue
+    #     fw = XGBoostGraduationFramework()
+    #     fw.xgb_model = model_data.get('xgb_model')
+    #     fw.label_encoder = model_data.get('label_encoder')
+    #     fw.subject_columns = model_data.get('subject_columns')
+    #     if fw.xgb_model is None or fw.label_encoder is None or not fw.subject_columns:
+    #         continue
+    #     bundle.add_model(str(name), fw)
     for name, model_data in models_obj.items():
         if not isinstance(model_data, dict):
             continue
@@ -450,6 +555,7 @@ def load_xgboost_splits_bundle(bundle_path: Optional[str] = None):
         fw.xgb_model = model_data.get('xgb_model')
         fw.label_encoder = model_data.get('label_encoder')
         fw.subject_columns = model_data.get('subject_columns')
+        fw.X_train_for_lime = model_data.get('X_train_for_lime')  # Có thể None nếu bundle cũ
         if fw.xgb_model is None or fw.label_encoder is None or not fw.subject_columns:
             continue
         bundle.add_model(str(name), fw)

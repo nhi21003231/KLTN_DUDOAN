@@ -7,25 +7,11 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/history.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
 </head>
 <body>
 <div class="app-shell">
-    <aside class="app-sidebar" id="appSidebar">
-        <div class="sidebar-header">
-            <div class="sidebar-title">{{ _('CHỨC NĂNG') }}</div>
-            <button class="sidebar-toggle" type="button" id="sidebarToggle" aria-label="{{ _('Thu gọn/Mở rộng menu') }}">
-                <i class="fas fa-th"></i>
-            </button>
-        </div>
-        <a class="sidebar-link" href="/">
-            <i class="fas fa-home"></i>
-            <span class="sidebar-text">{{ _('Trang chủ') }}</span>
-        </a>
-        <a class="sidebar-link active" href="/history">
-            <i class="fas fa-history"></i>
-            <span class="sidebar-text">{{ _('Lịch sử dự đoán') }}</span>
-        </a>
-    </aside>
+    {% with active='history' %}{% include '_sidebar.html' %}{% endwith %}
 
     <div class="app-main">
         <nav class="navbar navbar-expand-lg navbar-light app-topbar">

@@ -1,0 +1,984 @@
+================================================================================
+                NHÍ NOTE - HƯỚNG DẪN ĐỌC TOÀN BỘ DỰ ÁN XGBOOST
+                Dự án: Dự đoán xếp loại tốt nghiệp sinh viên HTTT
+                Tài liệu giải thích chi tiết 3 file chính:
+                  (1) predictor.py
+                  (2) app.py
+                  (3) test/out_of_sample_validation.ipynb
+================================================================================
+
+MỤC LỤC
+--------------------------------------------------------------------------------
+PHẦN A. TỔNG QUAN HỆ THỐNG
+PHẦN B. GIẢI THÍCH FILE predictor.py (từng dòng / từng class / từng method)
+PHẦN C. GIẢI THÍCH FILE app.py (từng route / từng hàm)
+PHẦN D. GIẢI THÍCH NOTEBOOK out_of_sample_validation.ipynb (từng cell)
+PHẦN E. KẾT QUẢ CHẠY NOTEBOOK (số liệu thực tế)
+PHẦN F. CÂU HỎI HỘI ĐỒNG CÓ THỂ HỎI + TRẢ LỜI (kèm chỉ rõ DÒNG nào trong CODE)
+================================================================================
+
+
+================================================================================
+PHẦN A. TỔNG QUAN HỆ THỐNG
+================================================================================
+- Bài toán: Dự đoán "Loai_tot_nghiep" (Xếp loại tốt nghiệp) cho sinh viên ngành
+  Hệ thống Thông tin, dựa trên điểm các môn (22 môn + TOEIC pass/fail + KLTN).
+- Mô hình: XGBoost Classifier (đa lớp - multi-class).
+- Chiến lược huấn luyện: 1 mô hình cho mỗi học kỳ (ki1..ki10) → tổng cộng 10 mô
+  hình con, được lưu chung thành 1 bundle pkl. Khi dự đoán, hệ thống tự chọn
+  hoặc weighted-ensemble các mô hình phù hợp với số môn người dùng nhập.
+- Triển khai:
+    + predictor.py: chứa mô hình + logic train/predict.
+    + app.py: web server Flask (đăng nhập, quản lý user, dự đoán đơn lẻ /
+      hàng loạt, lịch sử, dashboard).
+    + test/out_of_sample_validation.ipynb: kiểm thử ngoài mẫu trên 177 sinh
+      viên khóa 16-17.
+- Dữ liệu:
+    + Tập huấn luyện: 787 sinh viên khóa 2013-2019 (loaitn_vovannhi_787.csv).
+    + Tập kiểm thử OOS: 177 sinh viên (sinh_vien_chung_nhan.csv).
+- 5 nhãn (lớp) đầu ra:
+    EXC      = Đã tốt nghiệp - Giỏi
+    GOOD     = Đã tốt nghiệp - Khá
+    AVG      = Đã tốt nghiệp - Trung bình
+    TOEIC_D  = Vượt quá thời hạn tốt nghiệp do không đạt TOEIC
+    COURSE_D = Vượt quá thời hạn tốt nghiệp do không hoàn thành môn học
+
+
+================================================================================
+PHẦN B. GIẢI THÍCH FILE predictor.py (657 dòng)
+================================================================================
+
+------------------------------------------------------------
+B.1. IMPORT & CHUẨN BỊ (dòng 1-10)
+------------------------------------------------------------
+Dòng 1:  from xgboost import XGBClassifier
+         → Lấy lớp XGBClassifier - mô hình XGBoost cho bài toán phân loại.
+Dòng 2:  from sklearn.model_selection import train_test_split
+         → Hàm chia tập train/test 80-20.
+Dòng 3:  from sklearn.preprocessing import LabelEncoder
+         → Mã hóa nhãn chuỗi (Vd "Khá", "Giỏi") thành số 0,1,2... để XGBoost
+           huấn luyện.
+Dòng 4:  import pandas as pd          → đọc/xử lý CSV.
+Dòng 5:  import numpy as np           → tính toán mảng số.
+Dòng 6:  import joblib                → lưu/đọc mô hình ra file .pkl.
+Dòng 7:  import os                    → thao tác file/đường dẫn.
+Dòng 8:  from typing import Optional  → khai báo kiểu dữ liệu None hoặc str.
+Dòng 9:  import json                  → đọc/ghi metrics_library.json.
+Dòng 10: import re                    → biểu thức chính quy (sort ki1..ki10).
+
+
+------------------------------------------------------------
+B.2. CLASS XGBoostGraduationFramework (dòng 12-175)
+------------------------------------------------------------
+=== Hàm __init__ (dòng 13-20) ===
+Dòng 14:  self.xgb_model = None        → Đối tượng XGBoost (chưa khởi tạo).
+Dòng 15:  self.label_encoder = None    → Encoder mã hóa nhãn.
+Dòng 16:  self.subject_columns = None  → Danh sách các cột môn học.
+Dòng 17:  self.score_ranges = [0, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 3.8, 4.0]
+         → Tập điểm hợp lệ (theo thang 4) - dùng để validate khi người dùng
+           nhập điểm trên web.
+Dòng 18-20: self.subject_score_constraints
+         → Ràng buộc đặc biệt cho môn KLTN (Khóa luận tốt nghiệp): chỉ
+           được phép nhận giá trị từ 1.5 đến 4.0 (không có 0 hay 1.0).
+
+=== Method load_data (dòng 22-30) ===
+Đọc file CSV vào DataFrame, có 2 lớp xử lý encoding:
+  Dòng 24-25: thử utf-8-sig (chuẩn cho file Vietnamese có BOM).
+  Dòng 26-27: nếu lỗi → fallback đọc lại không chỉ định encoding.
+Dòng 28: exclude_cols = ['Xếp loại','Trạng thái','Loai_tot_nghiep','nhan']
+         → Bỏ các cột nhãn, chỉ giữ cột môn học làm feature.
+Dòng 29: subject_columns = ... → lưu lại danh sách môn để dùng cho train/predict.
+Dòng 30: return df.
+
+=== Method train_xgboost (dòng 32-95) ===
+Dòng 32-38: Định nghĩa hàm với 3 tham số kỹ thuật:
+   use_smote (True): có dùng SMOTE để cân bằng class hay không.
+   use_class_weight (True): có dùng class_weight balanced khi fit hay không.
+   smote_k_neighbors (3): k láng giềng cho SMOTE.
+Dòng 39-40: Tách X (điểm các môn) và y (nhãn).
+Dòng 41-42: LabelEncoder chuyển nhãn text → số (vd "Giỏi"=0, "Khá"=1...).
+Dòng 44-51: train_test_split với:
+   test_size=0.2 (chia 80% train, 20% test).
+   random_state=42 (kết quả tái lập được).
+   stratify=y_encoded (giữ tỉ lệ class giống nhau giữa train/test).
+Dòng 53-67: SMOTE (Synthetic Minority Over-sampling) - tạo thêm mẫu cho
+   class hiếm. Quan trọng: chỉ áp dụng khi lớp nhỏ nhất có ≥ 2 mẫu (vì SMOTE
+   cần ít nhất 2 mẫu cùng class). k_neighbors được giảm xuống nếu cần.
+Dòng 69-76: compute_sample_weight('balanced') - tính trọng số cho từng mẫu
+   để cân bằng class (lớp ít sẽ có weight cao hơn).
+Dòng 78-87: KHỞI TẠO XGBoost với hyperparameter:
+   n_estimators=100  → 100 cây quyết định.
+   random_state=42   → reproducible.
+   eval_metric='mlogloss' → metric đa lớp.
+   use_label_encoder=False → tránh warning XGBoost mới.
+   (các tham số khác như learning_rate, max_depth được comment để
+    dùng giá trị mặc định.)
+Dòng 88-91: gọi self.xgb_model.fit(...) - HUẤN LUYỆN MÔ HÌNH.
+Dòng 93-94: accuracy = self.xgb_model.score(X_test, y_test) - tính độ chính
+   xác trên tập test.
+
+=== Method predict (dòng 97-107) ===
+Dòng 100: Tạo mảng numpy 1 hàng x N môn, khởi tạo bằng 0.
+Dòng 101-102: Điền điểm vào đúng vị trí cột. Môn nào không có → để 0.
+Dòng 103: gọi self.xgb_model.predict() → trả về NHÃN ENCODED (số).
+Dòng 104: dùng label_encoder.inverse_transform → CHUYỂN VỀ TÊN GỐC.
+Dòng 105: predict_proba → trả về XÁC SUẤT cho từng nhãn.
+Dòng 106: tạo dict {tên_nhãn: xác_suất} để dễ đọc.
+Dòng 107: trả (prediction, probabilities).
+
+=== Method save_model & load_model (dòng 116-147) ===
+Dòng 116-124: save_model: dùng joblib.dump để lưu dict 3 thành phần
+   (xgb_model, label_encoder, subject_columns) vào file .pkl. Có
+   os.makedirs(..., exist_ok=True) để tự tạo thư mục nếu chưa có.
+Dòng 137-147: load_model: làm ngược lại, nạp pkl về dict, gán vào self.
+   try/except trả False nếu lỗi.
+
+=== Method validate_score / get_valid_scores / get_score_validation_message
+    (dòng 149-175) ===
+- validate_score(subject, score): check điểm có hợp lệ không.
+  Dòng 150-151: TOEIC chỉ nhận 0 hoặc 1 (không đạt / đạt).
+  Dòng 152-153: KLTN dùng tập riêng (1.5-4.0).
+  Dòng 154-155: các môn khác dùng self.score_ranges (0,1.0..4.0).
+- get_valid_scores: trả tập điểm hợp lệ tương ứng (dùng để render dropdown
+  trên UI).
+- get_score_validation_message: trả về thông báo lỗi tiếng Việt thân thiện
+  khi điểm không hợp lệ.
+
+
+------------------------------------------------------------
+B.3. CLASS XGBoostMultiModelPredictor (dòng 178-345)
+   → BUNDLE chứa 10 model con (mỗi học kỳ 1 model).
+------------------------------------------------------------
+=== __init__ (dòng 185-193) ===
+- self.models = {} (dict: name → XGBoostGraduationFramework instance).
+- self.subject_columns = [] (UNION của tất cả môn → để UI render đủ ô nhập).
+
+=== _rebuild_union_subjects (dòng 195-200) ===
+Hợp nhất subject_columns của TẤT CẢ 10 model thành một danh sách sắp xếp.
+
+=== add_model (dòng 202-204) ===
+Thêm một model con vào bundle và update union.
+
+=== load_models (dòng 206-230) ===
+Quét thư mục, đọc tất cả file .pkl, mỗi pkl trở thành 1 model con.
+
+=== _pick_best_model (dòng 232-260) ===
+Chọn model tốt nhất cho input bằng cách:
+  Dòng 237-245: Ưu tiên model nào có ĐỦ môn (all required subjects present).
+                Nếu nhiều thì chọn model có nhiều môn nhất (thông tin
+                phong phú hơn).
+  Dòng 247-260: Nếu không có model nào đủ → chọn model có overlap cao nhất.
+
+=== predict (dòng 262-316) - QUAN TRỌNG ===
+Logic dự đoán bằng WEIGHTED ENSEMBLE:
+  Dòng 271-285: Với mỗi model, tính 2 tỷ số:
+    ratio_req  = overlap / số môn của model         (model có được phủ?)
+    ratio_keys = overlap / số môn người dùng nhập   (input có được giải thích?)
+    score      = ratio_req × ratio_keys             (cân đối 2 chiều)
+  Dòng 290-294: Chỉ GIỮ các model có score ≥ 85% best_score (loại model
+                kém phù hợp ra).
+  Dòng 296-309: Với mỗi model đủ tiêu chí:
+                weight = score^2 (bình phương để PHẠT model phủ thấp).
+                Cộng dồn (xác suất × weight) cho từng nhãn.
+  Dòng 311-316: Chuẩn hoá lại tổng = 1 → chọn nhãn có xác suất cao nhất.
+
+=== validate_score, get_valid_scores, get_score_validation_message
+    (dòng 319-345) ===
+Y hệt class XGBoostGraduationFramework để đảm bảo UI dùng đồng nhất.
+
+
+------------------------------------------------------------
+B.4. CÁC HÀM TIỆN ÍCH NGOÀI CLASS (dòng 348-532)
+------------------------------------------------------------
+=== train_and_save_xgboost (dòng 348-352) ===
+Đã DEPRECATED - chỉ raise lỗi gợi ý dùng phiên bản splits.
+
+=== train_and_save_xgboost_splits (dòng 355-479) - HÀM TRAIN CHÍNH ===
+Train MỘT model XGBoost cho MỖI file CSV trong thư mục splits/.
+- Dòng 372-374: Mặc định:
+    splits_dir = ./splits/
+    models_dir = ./models/xgb_splits/
+- Dòng 381-388: _split_sort_key: sắp xếp ki1, ki2, ..., ki10 đúng thứ tự số
+  (không phải lexicographic).
+- Dòng 400-427: Với mỗi CSV: load_data → train_xgboost → add vào bundle.
+  Lưu metrics (n_rows, n_features, accuracy) vào list.
+- Dòng 430-450: Lưu metrics_library.json + .csv cho dễ tra cứu.
+- Dòng 452-473: ĐÓNG GÓI tất cả 10 model con vào 1 file bundle
+  xgb_splits_bundle.pkl (dạng dict {'models':{...}, 'metrics':[...]}).
+
+=== load_xgboost_splits_models (dòng 482-502) ===
+Trình tự nạp model:
+  1. Nếu được truyền 1 file .pkl cụ thể → load bundle.
+  2. Nếu thư mục có xgb_splits_bundle.pkl → load bundle.
+  3. Fallback: load từng .pkl trong thư mục.
+
+=== load_xgboost_splits_bundle (dòng 505-532) ===
+Đọc file bundle pkl → tách thành dict models → bọc vào
+XGBoostMultiModelPredictor và trả về.
+
+------------------------------------------------------------
+B.5. ENTRYPOINT (dòng 534-657)
+------------------------------------------------------------
+Dòng 534-536: chạy file trực tiếp → train_and_save_xgboost_splits().
+Dòng 538-657: HAI HÀM "DEAD CODE" validate_predictions_sample &
+compare_with_baseline. Đây là code thừa (indent sai - thuộc class nào không
+rõ) - không được sử dụng trong production. Chỉ tham khảo cách so sánh với
+baseline.
+
+
+================================================================================
+PHẦN C. GIẢI THÍCH FILE app.py (5653 dòng, Flask web app)
+================================================================================
+
+------------------------------------------------------------
+C.1. KHAI BÁO MODULE & APP (dòng 1-50)
+------------------------------------------------------------
+Dòng 2:  from __future__ import annotations
+         → cho phép syntax type hint mới trên Python 3.7+.
+Dòng 3:  import mysql.connector       → driver MySQL.
+Dòng 4:  from flask import ...        → các tiện ích Flask (render_template,
+         request, jsonify, send_file, redirect, url_for, session, abort).
+Dòng 5:  from flask_babel import Babel, gettext as _
+         → đa ngôn ngữ (vi/en).
+Dòng 6:  flask_jwt_extended           → quản lý JWT token.
+Dòng 7:  werkzeug.security            → hash & verify mật khẩu.
+Dòng 14: werkzeug.utils.secure_filename → chống path traversal.
+Dòng 19: from predictor import XGBoostGraduationFramework
+         → IMPORT MÔ HÌNH từ predictor.py.
+
+Dòng 21-22: app = Flask(__name__); MAX_CONTENT_LENGTH = 16MB.
+Dòng 23:    UPLOAD_FOLDER lấy từ env var, mặc định "uploads".
+Dòng 26-27: JWT_SECRET_KEY & FLASK_SECRET_KEY: bắt buộc đặt qua env trên prod.
+Dòng 30-31: Cookie hardening (HTTPONLY, SameSite=Lax).
+Dòng 33-44: Ở production, ép phải có HTTPS và secret thật, fail-fast.
+
+------------------------------------------------------------
+C.2. I18N (đa ngôn ngữ) (dòng 46-108)
+------------------------------------------------------------
+Dòng 48-50: cấu hình thư mục translations (vi/en).
+Dòng 55-61: select_locale: ưu tiên ngôn ngữ lưu trong session, fallback
+            Accept-Language, mặc định 'vi'.
+Dòng 68-73: @before_request: nếu URL có ?lang=vi/en thì lưu vào session.
+Dòng 76-99: _url_for_lang: build URL hiện tại với param lang đã đổi → dùng
+            cho nút chuyển ngôn ngữ.
+Dòng 102-108: inject context cho template (current_lang, supported_langs).
+Dòng 111-117: inject thông tin user (role, name) vào template.
+
+------------------------------------------------------------
+C.3. TIỆN ÍCH BATCH (dòng 120-156)
+------------------------------------------------------------
+Dòng 120-124: _batch_results_dir() → ./uploads/batch_results/
+Dòng 133-135: _new_batch_id → timestamp + random hex (đảm bảo unique).
+Dòng 138-156: lưu / nạp payload kết quả dự đoán hàng loạt dưới dạng JSON.
+
+------------------------------------------------------------
+C.4. RISK & REASON BREAKDOWN (dòng 159-208)
+------------------------------------------------------------
+Dòng 159-168: _risk_level_from_pct: phân loại:
+   >=70%  → 'Cao'
+   >=40%  → 'Trung bình'
+   <40%   → 'Thấp'
+Dòng 171-208: _reason_breakdown_from_probs:
+   Chia tổng xác suất rủi ro thành 3 nhóm:
+   - 'Thiếu môn bắt buộc'
+   - 'Chưa đạt TOEIC'
+   - 'GPA thấp' (đã được tắt - chỉ giữ 2 nhóm trên)
+   Dòng 188-200: ánh xạ từ label gốc → nhóm rủi ro.
+
+------------------------------------------------------------
+C.5. KIỂM SOÁT TOEIC THEO KHÓA (dòng 211-223)
+------------------------------------------------------------
+_allow_toeic_comparison_for_mssv: lấy 2 số đầu MSSV (vd 19,20,21 = khóa
+2019,2020,2021). Chỉ cho phép so sánh "có TOEIC" vs "không TOEIC" với
+sinh viên năm 4+ (cohort ≤ 21).
+
+------------------------------------------------------------
+C.6. API /api/student_dashboard (dòng 235-501)
+------------------------------------------------------------
+Trả dữ liệu cho dashboard sinh viên (chart trend + bảng lịch sử + thẻ
+cảnh báo notice).
+Dòng 245-251: lấy MSSV từ session, fallback JWT.
+Dòng 256-281: phân trang (page, page_size mặc định 5).
+Dòng 282-348: query 3 dataset:
+   - trend_rows_desc (12 record cho biểu đồ)
+   - table_rows_desc (5 record cho bảng + 1 row newer để tính delta)
+   - recent_rows_desc (10 record cho summary).
+Dòng 351-396: helper format date, parse probabilities, top label.
+Dòng 398-475: build trend / history / recent từ data DB.
+Dòng 478-489: notice cảnh báo (so sánh dự đoán gần nhất với cũ).
+
+------------------------------------------------------------
+C.7. AVATAR (dòng 504-524)
+------------------------------------------------------------
+Quản lý ảnh đại diện. Dùng secure_filename để tránh path traversal,
+chỉ chấp nhận đuôi .png/.jpg/.jpeg/.webp.
+
+------------------------------------------------------------
+C.8. MYSQL HELPERS (dòng 526-1300)
+------------------------------------------------------------
+Dòng 526-560: cấu hình MySQL (host/port/user/password/database
+   - thử lần lượt các DB name 'SinhVien','sinhvien').
+Dòng 563-575: _verify_password: chấp nhận cả plaintext (legacy) và hash.
+Dòng 578-1110: CRUD users / teacher_profiles:
+   - _mysql_get_user_by_username, _mysql_user_exists
+   - _mysql_create_user (hash mật khẩu trước khi insert)
+   - _mysql_update_user / _mysql_delete_user
+   - _mysql_update_password / _mysql_validate_password_policy
+     (≥8 ký tự, ít nhất 1 chữ thường, 1 hoa, 1 số, 1 ký tự đặc biệt)
+   - _mysql_get_student_fullname, _mysql_get_teacher_fullname
+   - _mysql_upsert_teacher_profile (homeroom_classes JSON).
+Dòng 1112-1300: cấu trúc bảng sinhvien_scores (thêm cột Lop, Nganh nếu
+chưa có), CRUD classes, _mysql_ensure_student_scores_row,
+_mysql_upsert_student_scores (lưu điểm).
+
+------------------------------------------------------------
+C.9. AUTH (đăng nhập / đăng ký / đổi mật khẩu) (dòng 1695-1900)
+------------------------------------------------------------
+Dòng 1695-1710:  /register POST: tạo tài khoản student mới.
+Dòng 1711-1742:  /login POST: kiểm tra username/password, set session,
+                 phát hành JWT token.
+Dòng 1744-1786:  /login_teacher GET/POST: đăng nhập riêng cho giảng viên/admin.
+Dòng 1788-1855:  /change_password GET/POST: đổi mật khẩu (kiểm tra
+                 policy ở dòng 626-648).
+Dòng 1857-1870:  /scores GET/POST: SV xem & cập nhật điểm của chính mình.
+
+------------------------------------------------------------
+C.10. CORE PREDICTION (dòng 1968-2253) - PHẦN QUAN TRỌNG NHẤT
+------------------------------------------------------------
+=== _teacher_guard_json (dòng 1938-1949) ===
+Trả lỗi 401/403 nếu không phải teacher/admin.
+
+=== _teacher_require_allowed_class (dòng 1950-1967) ===
+Kiểm tra giảng viên chỉ được phép thao tác lớp mình chủ nhiệm.
+
+=== /api/teacher/student/<mssv> (dòng 1968-2004) ===
+Trả thông tin sinh viên cho UI giảng viên.
+
+=== _predict_student_by_mssv_core (dòng 2005-2199) - TRÁI TIM ===
+Hàm core dự đoán cho 1 sinh viên cụ thể, tổng hợp điểm từ DB + điểm
+ghi đè do giảng viên/SV tự nhập.
+   Dòng 2013-2029: _normalize_subject_key: chuẩn hoá tên môn (case-insensitive,
+                   map về tên trong subject_columns).
+   Dòng 2035-2038: lấy thông tin sinh viên từ DB → 404 nếu không có.
+   Dòng 2043-2067: ĐỌC ĐIỂM TỪ DB - validate qua predictor.validate_score.
+                   TOEIC dùng _coerce_toeic_pass_value (chuẩn hoá về 0/1).
+   Dòng 2069-2092: GHI ĐÈ điểm bổ sung do người dùng nhập (nếu có).
+   Dòng 2103-2104: nếu không có điểm hợp lệ → 400 "Không có điểm hợp lệ".
+   Dòng 2107-2110: GỌI _xgb_predict_for_response (xem dòng 2358) → trả về
+                   (label, probs, max_label, max_prob).
+   Dòng 2112-2126: NẾU TOEIC=1 nhưng model dự đoán nhãn "thiếu TOEIC" →
+                   ép chuyển sang nhãn tốt nhất KHÔNG-thiếu-TOEIC (vì
+                   sinh viên đã đạt TOEIC rồi).
+   Dòng 2128-2153: ÁNH XẠ label gốc → graduation_type:
+       'Giỏi', 'Khá', 'Trung bình', 'Đình chỉ', 'Không hoàn thành',
+       'Thiếu TOEIC'.
+   Dòng 2155-2157: Tính toeic_comparison (chỉ với khóa ≤21).
+   Dòng 2159-2169: Đóng gói response.
+   Dòng 2171-2174: GỢI Ý CẢI THIỆN qua _build_future_attention_suggestions
+                   (xem dòng 2590).
+   Dòng 2176-2197: LƯU LỊCH SỬ vào MySQL (best-effort).
+
+=== /api/predict_student POST (dòng 2201-2215) ===
+Endpoint công khai để dự đoán 1 sinh viên theo MSSV.
+
+=== /api/teacher/predict_student POST (dòng 2218-2253) ===
+Bản dành cho giảng viên, có kiểm tra quyền lớp chủ nhiệm.
+
+=== Khởi tạo PREDICTOR (dòng 2257-2283) ===
+Dòng 2268: predictor = XGBoostGraduationFramework()
+Dòng 2271-2283: cố nạp bundle từ ./models/xgb_splits/. Nếu không có →
+   tự train từ ./splits/ → lưu lại.
+
+------------------------------------------------------------
+C.11. CÁC HÀM XỬ LÝ NHÃN & GỢI Ý (dòng 2331-2811)
+------------------------------------------------------------
+=== _coerce_toeic_pass_value (dòng 2331-2355) ===
+Chuẩn hoá điểm TOEIC từ nhiều định dạng (1/0, '1'/'0', '1.0', 'đạt',
+'không đạt', 'pass'/'fail', bool, float MySQL) → 1 / 0 / None.
+
+=== _xgb_predict_for_response (dòng 2358-2372) ===
+Wrapper an toàn: gọi predictor.predict, chuyển types về JSON-safe
+(float thường), tính max_label & max_prob.
+
+=== _is_graduated_label / _is_toeic_missing_label (dòng 2375-2390) ===
+Hai hàm kiểm tra loại nhãn dựa trên keyword tiếng Việt/không dấu.
+
+=== _compute_toeic_comparison (dòng 2393-2461) ===
+Chạy mô hình 2 lần: 1 lần giả định TOEIC=1, 1 lần bỏ TOEIC, so sánh
+xác suất + có giúp tốt nghiệp hay không → trả về dict để UI hiển thị.
+
+=== _label_rank (dòng 2464-2488) ===
+Xếp hạng nhãn (cao hơn = tốt hơn):
+   0 = chưa tốt nghiệp / đình chỉ / quá hạn
+   1 = Tốt nghiệp Trung bình
+   2 = Tốt nghiệp Khá
+   3 = Tốt nghiệp Giỏi
+
+=== _pick_target_label (dòng 2491-2506) ===
+Pick MỤC TIÊU kế tiếp:
+   Chưa tốt nghiệp → 'Tốt nghiệp - Trung bình'
+   Trung bình     → 'Tốt nghiệp - Khá'
+   Khá            → 'Tốt nghiệp - Giỏi'
+   Giỏi           → None.
+
+=== _build_future_attention_suggestions (dòng 2590-2760) ===
+Sinh GỢI Ý CẢI THIỆN cho sinh viên:
+   Dòng 2592: target = pick mục tiêu kế tiếp.
+   Dòng 2618-2638: hàm phụ add_candidate tạo "kịch bản giả lập":
+       sửa 1 môn → dự đoán lại → tính cost_steps & probability tới target.
+   Dòng 2642-2649: nếu TOEIC=0 hoặc thiếu → kịch bản "đạt TOEIC".
+   Dòng 2651-2665: với mỗi môn, thử tăng điểm theo bước +0.5 (max 3 bước).
+   Dòng 2667-2711: TÌM kịch bản TỐI ƯU:
+       Ưu tiên 1: kịch bản 1 môn nào ĐẠT được target → chọn cost thấp nhất.
+       Ưu tiên 2: thử kết hợp 2 môn (top-8 ứng viên).
+       Fallback: kịch bản tăng rank_gain nhiều nhất.
+   Dòng 2713-2745: format lại suggestions cho UI hiển thị.
+
+------------------------------------------------------------
+C.12. RISK & NOTICE (dòng 2814-3038)
+------------------------------------------------------------
+=== _is_delay_risk_label (dòng 2814-2830) ===
+Trả True nếu label là "vượt quá", "đình chỉ", "không hoàn thành",
+hoặc "thiếu TOEIC".
+
+=== _compute_delay_risk (dòng 2833-2863) ===
+Cộng dồn xác suất của các nhãn rủi ro → ra giá trị [0,1].
+Dùng cho thẻ "Nguy cơ trễ tốt nghiệp" trên dashboard.
+
+=== _compute_prediction_notice (dòng 2866-2995) ===
+So sánh risk_pct mới với cũ:
+   Tăng quá 0.05 → cảnh báo "Cảnh báo học tập!" (warning).
+   Giảm quá 0.05 → "Bạn đã tiến bộ hơn!" (success).
+   Không đổi rõ rệt → thông báo trung tính.
+Còn thêm thông tin về môn vừa được bổ sung.
+
+=== _get_latest_prediction_notice_for_student (dòng 2996-3038) ===
+Lấy 2 record mới nhất của sinh viên → gọi _compute_prediction_notice.
+
+------------------------------------------------------------
+C.13. ROUTES CHÍNH (dòng 3040-5644)
+------------------------------------------------------------
+Dòng 3040-3044: /              → trang chủ (form dự đoán) - mọi role dùng được.
+Dòng 3047-3053: /dashboard     → redirect /history.
+Dòng 3056-3062: /admin         → trang admin landing.
+Dòng 3065-3448: /admin/users   → CRUD users (tạo / sửa / xóa / reset mật khẩu /
+                                 import CSV hàng loạt). Dòng 3156-3330 là
+                                 logic import bulk CSV.
+Dòng 3451-3477: /admin/users/sample_csv → tải CSV mẫu để import.
+Dòng 3480-3644: /admin/users/<id>/edit → form chỉnh sửa user.
+Dòng 3645-3758: /admin/homeroom → quản lý phân công lớp chủ nhiệm.
+Dòng 3759-3808: /admin/homeroom/manage → trang chi tiết.
+Dòng 3810-4186: /admin/scores  → admin quản lý điểm (xem / sửa / import CSV).
+Dòng 4187-4199: /admin/batch   → trang lịch sử batch dự đoán.
+Dòng 4201-4231: /admin/scores/sample_csv → tải mẫu nhập điểm.
+
+==== /predict POST (dòng 4233-4369) - ENDPOINT DỰ ĐOÁN ĐƠN ====
+Dòng 4236-4247: log debug TOEIC (TOEIC_TRACE).
+Dòng 4249-4271: parse input_scores từ JSON, validate (TOEIC dùng coerce).
+Dòng 4279-4280: nếu không có điểm hợp lệ → trả lỗi.
+Dòng 4286: GỌI _xgb_predict_for_response → label, probs.
+Dòng 4288-4314: map label → graduation_type / is_graduated.
+Dòng 4316-4319: tính toeic_comparison (nếu khóa hợp lệ).
+Dòng 4321-4330: đóng gói response.
+Dòng 4333-4335: gọi _build_future_attention_suggestions → gợi ý môn cần học.
+Dòng 4338-4364: nếu user đang login → save_prediction_history + notice.
+
+==== Các route khác (dòng 4371-5644) ====
+- /get_subjects                  : danh sách môn (UI render form).
+- /api/classes                   : list/create lớp.
+- /api/class/<lop>/students      : list SV trong 1 lớp.
+- /batch_predict_students        : DỰ ĐOÁN HÀNG LOẠT theo MSSV list / theo lớp.
+- /batch_predict                 : DỰ ĐOÁN HÀNG LOẠT từ FILE upload (CSV/Excel).
+- /download_sample               : tải CSV mẫu để batch.
+- /batch_dashboard/<batch_id>    : trang dashboard kết quả batch.
+- /batch_dashboard/<id>/detail/<sid> : chi tiết 1 SV trong batch.
+- /batch_dashboard/<id>/download : tải về CSV kết quả.
+- /profile, /api/me              : xem thông tin user.
+- /api/profile/teacher           : xem/sửa profile teacher.
+- /avatar/<username>, /api/avatar: avatar.
+- /history                       : DASHBOARD sinh viên.
+- /history/<id>                  : chi tiết 1 lần dự đoán + so sánh với lần trước.
+- /logout                        : đăng xuất, redirect login phù hợp.
+
+Dòng 5646-5653: ENTRYPOINT
+- if __name__ == '__main__': app.run(debug, host, port).
+- HOST mặc định 0.0.0.0, PORT mặc định 5000 - cấu hình qua env var.
+
+================================================================================
+PHẦN D. GIẢI THÍCH NOTEBOOK out_of_sample_validation.ipynb
+================================================================================
+
+Mục đích: KIỂM THỬ MÔ HÌNH TRÊN DỮ LIỆU NGOÀI MẪU (out-of-sample) - tức
+177 sinh viên khóa 16-17, HOÀN TOÀN ĐỘC LẬP với 787 mẫu đã huấn luyện.
+
+------------------------------------------------------------
+Cell 0 (markdown) - Tiêu đề & mục tiêu
+------------------------------------------------------------
+Mô tả: đánh giá mô hình XGBoost đã train (xgb_splits_bundle.pkl) trên
+177 sinh viên K16-17. Đầu ra:
+   - Accuracy tổng
+   - Bảng 4.20 (Precision/Recall/F1/Support cho 5 lớp)
+   - Macro avg & Weighted avg
+   - Confusion matrix.
+
+------------------------------------------------------------
+Cell 1 (code) - Import & setup đường dẫn
+------------------------------------------------------------
+- import numpy, pandas, matplotlib, sklearn.metrics.
+- Thêm thư mục cha vào sys.path (vì notebook nằm trong test/).
+- from predictor import load_xgboost_splits_bundle.
+- Định nghĩa 3 đường dẫn:
+    BUNDLE_PATH = ../models/xgb_splits/xgb_splits_bundle.pkl
+    TEST_CSV    = ../sinh_vien_chung_nhan.csv
+    OUT_DIR     = ../test/results_out_of_sample/
+- os.makedirs(OUT_DIR, exist_ok=True): tạo thư mục lưu kết quả.
+
+------------------------------------------------------------
+Cell 2 (markdown) - Giới thiệu bundle 10 model
+------------------------------------------------------------
+Giải thích: bundle có 10 model ki1..ki10. Dữ liệu test có đủ 22 môn nên
+ensemble sẽ ưu tiên model ki10 (đủ 22 môn).
+
+------------------------------------------------------------
+Cell 3 (code) - Nạp bundle
+------------------------------------------------------------
+bundle = load_xgboost_splits_bundle(BUNDLE_PATH)
+assert bundle ≠ None ⇒ Nạp được 10 model: ki1..ki10.
+Union subjects = 22 môn (toàn bộ chương trình).
+
+------------------------------------------------------------
+Cell 4 (markdown) - Mapping nhãn
+------------------------------------------------------------
+Bảng mapping label gốc → label rút gọn:
+   Đã tốt nghiệp - Giỏi        → EXC
+   Đã tốt nghiệp - Khá         → GOOD
+   Đã tốt nghiệp - Trung bình  → AVG
+   Vượt quá thời hạn ... toeic → TOEIC_D
+   Vượt quá thời hạn ... môn   → COURSE_D
+
+------------------------------------------------------------
+Cell 5 (code) - Đọc dữ liệu test, mapping
+------------------------------------------------------------
+- FULL_TO_SHORT: dict mapping.
+- LABEL_ORDER: ['EXC','GOOD','AVG','TOEIC_D','COURSE_D'] - thứ tự cố định
+  để tránh sklearn xáo trộn.
+- df_test = pd.read_csv(TEST_CSV, encoding='utf-8-sig').
+- df_test['Nhãn'].value_counts() ⇒ phân phối nhãn:
+    Khá        72
+    TOEIC_D    52
+    Giỏi       36
+    COURSE_D   15
+    Trung bình  2
+    TỔNG: 177.
+
+------------------------------------------------------------
+Cell 6 (markdown) - Bắt đầu dự đoán 177 SV
+------------------------------------------------------------
+
+------------------------------------------------------------
+Cell 7 (code) - Vòng lặp dự đoán
+------------------------------------------------------------
+SUBJECT_COLS = giao của bundle.subject_columns và cột của file test (22 môn).
+Vòng for idx, row in df_test.iterrows():
+   - lấy true label, map sang dạng rút gọn.
+   - build input_scores dict cho 22 môn (NaN → 0.0).
+   - gọi bundle.predict(input_scores) → (pred_full, probs).
+   - tính top_prob (xác suất cao nhất).
+   - lưu record vào list.
+Output:
+   - Lưu detailed_predictions.csv (177 dòng, các cột: MSSV, Họ tên, true,
+     pred, correct, top_prob).
+   - Số dự đoán sai: 31 / 177 (tức 146 đúng).
+   - Phân bố nhãn SAI:
+       EXC      → 16 (bị nhầm sang GOOD)
+       COURSE_D → 13 (bị nhầm sang TOEIC_D)
+       AVG      →  2 (bị nhầm sang GOOD).
+
+------------------------------------------------------------
+Cell 8 (markdown) - Bảng 4.19 - Accuracy tổng
+------------------------------------------------------------
+
+------------------------------------------------------------
+Cell 9 (code) - Tính accuracy
+------------------------------------------------------------
+acc = accuracy_score(y_true, y_pred) = 0.8249 = 82.49%.
+
+------------------------------------------------------------
+Cell 10 (markdown) - Bảng 4.20 Precision/Recall/F1
+------------------------------------------------------------
+
+------------------------------------------------------------
+Cell 11 (code) - Bảng 4.20 chi tiết
+------------------------------------------------------------
+Gọi precision_recall_fscore_support với labels=LABEL_ORDER.
+Thêm 2 dòng tổng kết: Macro avg & Weighted avg.
+Lưu bảng vào bang_4_20.csv.
+
+------------------------------------------------------------
+Cell 12-13 (markdown+code) - Classification report đầy đủ
+------------------------------------------------------------
+Dùng classification_report của sklearn, in ra & lưu vào
+classification_report.txt.
+
+------------------------------------------------------------
+Cell 14-15 (markdown+code) - Confusion matrix
+------------------------------------------------------------
+cm = confusion_matrix(y_true, y_pred, labels=LABEL_ORDER) → ma trận 5x5.
+Plot heatmap màu xanh ('Blues'), ghi số trên ô. Lưu confusion_matrix.png.
+
+------------------------------------------------------------
+Cell 16-17 (markdown+code) - Lưu chi tiết (Phụ lục 5)
+------------------------------------------------------------
+Lưu detail file: predictions_detail.csv.
+In ra 4 đường dẫn file output:
+   • predictions_detail.csv
+   • bang_4_20.csv
+   • classification_report.txt
+   • confusion_matrix.png
+
+
+================================================================================
+PHẦN E. KẾT QUẢ CHẠY NOTEBOOK (số liệu thực tế)
+================================================================================
+
+--------------------------------------------------------------------------------
+E.1. DỮ LIỆU
+--------------------------------------------------------------------------------
+- Bundle: 10 model (ki1..ki10), union 22 môn.
+- Test set: 177 sinh viên K16-17, file sinh_vien_chung_nhan.csv.
+- Phân phối nhãn thực tế:
+      Khá (GOOD)       72   (40.7%)
+      TOEIC_D          52   (29.4%)
+      Giỏi (EXC)       36   (20.3%)
+      COURSE_D         15   ( 8.5%)
+      Trung bình (AVG)  2   ( 1.1%)
+      ---
+      TỔNG            177
+
+--------------------------------------------------------------------------------
+E.2. KẾT QUẢ TỔNG (Bảng 4.19)
+--------------------------------------------------------------------------------
+- Số SV dự đoán: 177
+- ACCURACY OUT-OF-SAMPLE: 82.49 %  (146 đúng / 31 sai)
+
+--------------------------------------------------------------------------------
+E.3. BẢNG 4.20 (Precision / Recall / F1 / Support)
+--------------------------------------------------------------------------------
+         Lớp     Precision  Recall  F1-score  Support
+         EXC       1.0000   0.5556  0.7143      36
+         GOOD      0.8000   1.0000  0.8889      72
+         AVG       0.0000   0.0000  0.0000       2
+         TOEIC_D   0.8000   1.0000  0.8889      52
+         COURSE_D  1.0000   0.1333  0.2353      15
+       --------
+       Macro avg   0.7200   0.5378  0.5455     177
+    Weighted avg   0.8486   0.8249  0.7879     177
+
+--------------------------------------------------------------------------------
+E.4. PHÂN TÍCH LỖI
+--------------------------------------------------------------------------------
+- 16/36 EXC bị dự đoán nhầm thành GOOD (44% recall mất).
+  → Mô hình bảo thủ ở mức cao nhất.
+- 13/15 COURSE_D bị nhầm thành TOEIC_D.
+  → Mô hình khó phân biệt "không hoàn thành môn" với "thiếu TOEIC" khi
+    cả hai đều xuất hiện cùng lúc trong dữ liệu sinh viên.
+- 2/2 AVG đều dự đoán sai (sang GOOD).
+  → Class quá hiếm (chỉ 2 mẫu) ⇒ khó học.
+- Hai class chiếm đa số (GOOD, TOEIC_D) được dự đoán Recall = 100%.
+
+--------------------------------------------------------------------------------
+E.5. FILE OUTPUT (ghi tại test/results_out_of_sample/)
+--------------------------------------------------------------------------------
+- detailed_predictions.csv   - 177 dòng chi tiết.
+- predictions_detail.csv     - bản dump tương đương (Phụ lục 5).
+- bang_4_20.csv              - bảng precision/recall/f1 5 lớp + 2 dòng avg.
+- classification_report.txt  - bản text của sklearn.
+- confusion_matrix.png       - heatmap ma trận nhầm lẫn.
+
+
+================================================================================
+PHẦN F. CÂU HỎI HỘI ĐỒNG CÓ THỂ HỎI + TRẢ LỜI
+================================================================================
+(Mỗi câu trả lời chỉ rõ DÒNG nào trong CODE để minh chứng.)
+
+--------------------------------------------------------------------------------
+F.1. CÂU HỎI VỀ DỮ LIỆU & TIỀN XỬ LÝ
+--------------------------------------------------------------------------------
+Q1. "Em chia tập train/test theo tỉ lệ nào? Có stratify không?"
+A1. Chia 80/20, có stratify để giữ tỉ lệ nhãn:
+    → predictor.py dòng 45-51.
+    test_size=0.2, random_state=42, stratify=y_encoded.
+
+Q2. "Em xử lý mất cân bằng lớp như thế nào?"
+A2. Hai chiến lược kết hợp:
+    (a) SMOTE oversampling (predictor.py dòng 53-67) - chỉ khi class hiếm
+        có ≥ 2 mẫu, k_neighbors tự co theo min_class_count.
+    (b) sample_weight = compute_sample_weight('balanced')
+        (predictor.py dòng 69-76).
+
+Q3. "Cột nào được dùng làm feature, cột nào làm label?"
+A3. predictor.py dòng 28-29 (exclude_cols):
+    Label = 'Loai_tot_nghiep'.
+    Bỏ thêm 'Xếp loại', 'Trạng thái', 'nhan'.
+    Tất cả cột còn lại = subject_columns.
+
+Q4. "TOEIC khác môn khác chỗ nào?"
+A4. TOEIC là cột nhị phân (0/1 = không đạt / đạt), không phải thang điểm 4:
+    → predictor.py dòng 150-151 (validate_score: TOEIC ∈ {0,1}).
+    → app.py dòng 2331-2355 (_coerce_toeic_pass_value: chấp nhận
+      'đạt'/'dat'/'1'/'pass'/True/1.0 → 1; ngược lại 0; None nếu không hiểu).
+
+Q5. "KLTN tại sao khác?"
+A5. predictor.py dòng 18-20:
+    KLTN có constraint riêng: chỉ nhận [1.5, 2.0, 2.5, 3.0, 3.5, 3.8, 4.0]
+    (không có 0 vì KLTN bắt buộc phải đạt mới được tốt nghiệp).
+
+Q6. "File CSV encoding gì?"
+A6. predictor.py dòng 23-27: thử utf-8-sig (chuẩn cho file VN có BOM
+    do Excel xuất), fallback sang encoding mặc định.
+
+--------------------------------------------------------------------------------
+F.2. CÂU HỎI VỀ MÔ HÌNH XGBoost
+--------------------------------------------------------------------------------
+Q7. "Hyperparameter của XGBoost là gì?"
+A7. predictor.py dòng 78-87:
+    n_estimators=100 (100 cây), random_state=42, eval_metric='mlogloss'
+    (đa lớp), use_label_encoder=False.
+    Các tham số khác (learning_rate, max_depth, subsample, colsample_bytree)
+    được comment - dùng giá trị mặc định của XGBoost.
+
+Q8. "Tại sao chọn XGBoost mà không phải Random Forest hay Neural Network?"
+A8. XGBoost mạnh với dữ liệu tabular (bảng), training nhanh, ít cần
+    tuning, hỗ trợ class_weight, có regularization tự nhiên (L1+L2).
+    Random Forest cũng tốt nhưng XGBoost thường vượt trội trên data
+    nhỏ-vừa (787 mẫu) nhờ boosting tuần tự. Neural Network cần data
+    lớn hơn để vượt qua XGBoost.
+
+Q9. "Em huấn luyện bao nhiêu model?"
+A9. 10 model XGBoost - mỗi model 1 file ki<n>.csv tương ứng học kỳ thứ n.
+    → predictor.py dòng 355-479 (train_and_save_xgboost_splits).
+    Lý do: SV ở kỳ khác nhau có số môn khác nhau ⇒ feature space khác.
+
+Q10. "Khi predict thì 10 model được kết hợp thế nào?"
+A10. Weighted ensemble theo overlap subjects:
+    → predictor.py dòng 262-316 (predict).
+    Công thức: score = ratio_req × ratio_keys, weight = score^2.
+    Chỉ giữ model có score ≥ 85% best_score (dòng 290-294).
+    Tổng hợp xác suất rồi chọn label cao nhất.
+
+Q11. "Tại sao bình phương score (weight = score^2)?"
+A11. predictor.py dòng 306: để PHẠT MẠNH model có overlap thấp - tránh
+    trường hợp model kỳ 1 (1 môn) ảnh hưởng kết quả khi SV nhập 20 môn.
+
+Q12. "LabelEncoder hoạt động thế nào? Có vấn đề khi label chưa từng
+      thấy?"
+A12. predictor.py dòng 41-42: fit_transform map text → số nguyên.
+    Trong predict (dòng 104): inverse_transform map ngược về text.
+    Nếu xuất hiện label mới ở predict → sẽ lỗi, nhưng do dùng
+    classifier nên predict luôn trả label đã thấy trong train.
+
+--------------------------------------------------------------------------------
+F.3. CÂU HỎI VỀ KIỂM THỬ NGOÀI MẪU
+--------------------------------------------------------------------------------
+Q13. "Em đánh giá mô hình thế nào ngoài tập huấn luyện?"
+A13. Dùng OUT-OF-SAMPLE VALIDATION: kiểm thử trên 177 sinh viên K16-17
+    HOÀN TOÀN ĐỘC LẬP (không tham gia training).
+    → Notebook out_of_sample_validation.ipynb (cell 1-17).
+    Accuracy: 82.49%.
+
+Q14. "Tại sao Accuracy không phải 100%? 31 dự đoán sai phân bố thế nào?"
+A14. Bảng phân tích (Cell 7):
+    - 16 SV nhãn 'Giỏi' bị dự đoán thành 'Khá'.
+    - 13 SV 'không hoàn thành môn' bị nhầm thành 'thiếu TOEIC'.
+    - 2 SV 'Trung bình' bị nhầm thành 'Khá'.
+    Nguyên nhân chính: dữ liệu 787 mẫu MẤT CÂN BẰNG (Giỏi 16, AVG 2 rất
+    hiếm) ⇒ mô hình bảo thủ và 'kéo' về class đa số.
+
+Q15. "Bảng 4.20 (precision/recall) ý nghĩa thế nào?"
+A15. Notebook cell 11:
+    - EXC: Precision=1.0 (mọi lần dự đoán EXC đều đúng) nhưng Recall=0.56
+      (chỉ phát hiện 56% SV thực sự là EXC).
+    - GOOD & TOEIC_D: Recall=1.0 (phát hiện 100%) nhưng Precision=0.8
+      (1 trong 5 lần dự đoán bị sai dương).
+    - COURSE_D: Precision=1.0 nhưng Recall chỉ 0.13 (mô hình thận trọng).
+    - AVG: P=R=0 do quá ít mẫu test (chỉ 2 SV, model không bao giờ chọn).
+
+Q16. "Macro avg vs Weighted avg khác nhau gì?"
+A16. Macro avg = trung bình SỐ HỌC trên 5 lớp (không quan tâm số mẫu).
+    Weighted avg = trung bình có TRỌNG SỐ theo support của từng lớp.
+    Vì AVG support=2 rất nhỏ nên macro bị kéo xuống mạnh (0.54),
+    weighted vẫn 0.78 vì lớp lớn dự đoán tốt.
+
+Q17. "Số 0.85 (85%) trong predictor có ý nghĩa gì?"
+A17. predictor.py dòng 292: threshold giữ lại model "gần tốt nhất".
+    Cụ thể: chỉ giữ model có score ≥ 85% best_score ⇒ tránh model
+    không phù hợp pha loãng kết quả ensemble.
+
+Q18. "Tại sao em dùng utf-8-sig khi đọc CSV?"
+A18. Vì file CSV xuất từ Excel ở VN thường có BOM (Byte Order Mark) ở
+    đầu. utf-8-sig sẽ tự bỏ BOM ⇒ tránh tên cột bị '﻿MSSV'.
+    → predictor.py dòng 24-27, app.py dòng 3169-3174.
+
+--------------------------------------------------------------------------------
+F.4. CÂU HỎI VỀ HỆ THỐNG WEB (app.py)
+--------------------------------------------------------------------------------
+Q19. "Hệ thống có những loại tài khoản gì?"
+A19. 3 role:
+    student / teacher / admin.
+    → app.py dòng 1322-1786 (login_page, login, login_teacher).
+    → Bảng users trong MySQL có cột role.
+
+Q20. "Sinh viên dự đoán bằng cách nào?"
+A20. Hai luồng:
+    (a) Form điểm trên trang chủ → POST /predict (app.py dòng 4233-4369).
+    (b) Tự nhập điểm vào DB rồi gọi /api/predict_student (app.py 2201).
+    → Backend dùng predictor.predict (app.py 2358 _xgb_predict_for_response).
+
+Q21. "Giảng viên xem được toàn bộ sinh viên không?"
+A21. KHÔNG. Có cơ chế HOMEROOM (lớp chủ nhiệm):
+    → app.py dòng 1413-1428 (_teacher_allowed_classes).
+    → app.py dòng 1950-1967 (_teacher_require_allowed_class).
+    Teacher chỉ thao tác được trên lớp mình chủ nhiệm; Admin xem tất cả.
+
+Q22. "Mật khẩu lưu thế nào?"
+A22. Hash bằng werkzeug.security.generate_password_hash (PBKDF2 mặc định).
+    → app.py dòng 7 (import), 602, 1043, 1078, 3394.
+    Verify chấp nhận CẢ plaintext (legacy) lẫn hash:
+    → app.py dòng 563-575 (_verify_password).
+    Policy: ≥8 ký tự, có chữ hoa/thường/số/ký tự đặc biệt:
+    → app.py dòng 626-648.
+
+Q23. "Hệ thống có chống XSS / CSRF / SQL injection không?"
+A23. - SQL: dùng PREPARED STATEMENT (mysql.connector với %s) ⇒ an toàn.
+       VD app.py dòng 583, 1018, 1043, 4438.
+    - Cookie: HTTPONLY=True, SameSite=Lax (app.py 30-31).
+    - File upload: secure_filename (app.py 139, 513).
+    - Production: ép HTTPS, fail-fast nếu thiếu secret (app.py 33-44).
+    - Allowlist extension cho upload (app.py 2260).
+
+Q24. "Sinh viên K15 và K22 có gì khác?"
+A24. So sánh TOEIC chỉ bật cho khóa ≤ 21 (năm 4+):
+    → app.py dòng 211-223 (_allow_toeic_comparison_for_mssv).
+    Lý do: SV năm 1-2 chưa có dữ liệu TOEIC thực, so sánh không ý nghĩa.
+
+Q25. "Khi dự đoán xong, hệ thống lưu gì?"
+A25. Bảng prediction_history (MySQL):
+    → app.py dòng 1642-1693 (save_prediction_history).
+    Cột: mssv, input_data (JSON), prediction_result (JSON),
+          prediction_with_toeic, analysis_result, analysis_summary,
+          timestamp.
+
+Q26. "Tính 'Nguy cơ trễ tốt nghiệp' thế nào?"
+A26. Cộng tổng xác suất của các nhãn rủi ro (vượt quá / đình chỉ /
+    không hoàn thành / thiếu TOEIC).
+    → app.py dòng 2833-2863 (_compute_delay_risk).
+    Phân ngưỡng: ≥70% Cao, ≥40% Trung bình, <40% Thấp (dòng 159-168).
+
+Q27. "Gợi ý cải thiện được sinh ra thế nào? Có khoa học không?"
+A27. Thuật toán SIMULATION:
+    → app.py dòng 2590-2760 (_build_future_attention_suggestions).
+    - Bước 1: xác định mục tiêu kế tiếp (Trung bình → Khá → Giỏi).
+    - Bước 2: với mỗi môn, thử tăng điểm theo bước +0.5 (max 3 bước),
+              hoặc đặt TOEIC=1.
+    - Bước 3: chạy lại mô hình → tính xác suất tới mục tiêu.
+    - Bước 4: chọn KỊCH BẢN ÍT BƯỚC NHẤT mà đạt mục tiêu.
+    - Bước 5: nếu không có kịch bản đơn → thử kết hợp 2 môn (top-8).
+
+Q28. "Khi TOEIC=1 nhưng mô hình vẫn dự đoán 'thiếu TOEIC', xử lý sao?"
+A28. Override sang nhãn tốt nhất KHÔNG-thiếu-TOEIC:
+    → app.py dòng 2112-2126 (trong _predict_student_by_mssv_core).
+    → app.py dòng 4557-4564 (trong batch_predict_students).
+    → app.py dòng 4782-4789 (trong batch_predict).
+
+Q29. "Hệ thống có hỗ trợ tiếng Anh không?"
+A29. Có. Dùng Flask-Babel:
+    → app.py dòng 5, 46-65, 102-108.
+    Thư mục translations/ chứa file .po cho vi, en.
+    Đổi qua URL ?lang=en.
+
+Q30. "Có deploy được lên Linux server không? Cấu hình thế nào?"
+A30. - app.py dòng 5646-5653: chạy qua FLASK_HOST, PORT env var.
+    - wsgi.py (file riêng) làm entrypoint cho gunicorn.
+    - Production yêu cầu JWT_SECRET_KEY & FLASK_SECRET_KEY (dòng 40-44).
+    - File requirements.txt liệt kê dependency.
+
+--------------------------------------------------------------------------------
+F.5. CÂU HỎI MỞ RỘNG / CHIẾN LƯỢC
+--------------------------------------------------------------------------------
+Q31. "Em đề xuất gì để cải thiện accuracy?"
+A31. - Thu thập thêm dữ liệu cho class AVG, COURSE_D (đang quá ít).
+    - Thử Grid Search tinh chỉnh hyperparameter
+      (learning_rate, max_depth, min_child_weight).
+    - Cân nhắc dùng Cross-Validation (KFold k=5) thay vì split 80/20.
+    - Thêm feature engineering: GPA tổng, số môn rớt, số môn học vượt.
+    - Thử thêm mô hình LightGBM/CatBoost rồi ensemble.
+
+Q32. "Em đảm bảo mô hình không bị overfit thế nào?"
+A32. - random_state cố định để tái lập.
+    - Test set 20% stratify (predictor.py 45-51) - SV chưa từng thấy.
+    - OUT-OF-SAMPLE validation trên 177 SV K16-17 hoàn toàn độc lập
+      → cho thấy mô hình tổng quát tốt với accuracy 82.49%.
+    - n_estimators=100 (vừa phải) + class_weight = balanced.
+
+Q33. "Mô hình có giải thích được vì sao SV này được Giỏi không?"
+A33. Có thể dùng XGBoost feature_importances_ hoặc thư viện SHAP để
+    giải thích từng dự đoán. Hiện hệ thống chưa tích hợp SHAP, nhưng
+    đã cho phép xem xác suất từng nhãn (probabilities) trên UI để
+    người dùng đánh giá độ tin cậy.
+
+Q34. "Em xử lý drift dữ liệu thế nào (khi thay đổi chương trình)?"
+A34. Mô hình dùng pkl tĩnh; nếu chương trình đổi (môn mới / bỏ môn) cần
+    RETRAIN: chỉnh file CSV trong splits/ → chạy
+    train_and_save_xgboost_splits() (predictor.py 355).
+    Bundle mới sẽ tự được sử dụng do load_xgboost_splits_models nạp
+    đầu app (app.py 2271-2283).
+
+Q35. "Em có ghi log không? Debug TOEIC thế nào?"
+A35. Có. Mọi sự kiện TOEIC quan trọng được log với prefix [TOEIC_TRACE]:
+    → app.py dòng 2322-2328 (_log_toeic_trace).
+    → Các call: app.py 2056, 2082, 2094, 4241, 4259, 4262, 4273.
+    Grep log file theo "[TOEIC_TRACE]" để debug.
+
+Q36. "Nếu sinh viên chưa nhập đủ môn thì sao?"
+A36. Hệ thống VẪN dự đoán được nhờ ensemble:
+    - predictor.py 262-316: chọn model con phù hợp với số môn đã có.
+    - Vd SV mới học kỳ 1 (5 môn) → ưu tiên model ki1, vẫn cho ra
+      dự đoán xác suất.
+    Càng nhiều môn (đến ki10) ⇒ kết quả càng tin cậy.
+
+Q37. "Hệ thống có tính năng dự đoán hàng loạt không?"
+A37. Có. 2 chế độ:
+    (a) /batch_predict_students - theo MSSV list hoặc theo lớp
+        (app.py 4453-4667).
+    (b) /batch_predict - upload file CSV/Excel
+        (app.py 4669-4919).
+    Kết quả lưu vào uploads/batch_results/<batch_id>.json để xem lại
+    qua /batch_dashboard/<batch_id> (app.py 4960).
+
+Q38. "Em test mô hình bằng các bộ dữ liệu nào?"
+A38. 3 cấp đánh giá:
+    (a) IN-SAMPLE: 20% test set của 787 mẫu (predictor.py 45-51, 93-94).
+    (b) OUT-OF-SAMPLE: 177 SV K16-17 (notebook ipynb).
+    (c) REAL-WORLD: hệ thống production để user nhập điểm thật và
+        so sánh với điểm tốt nghiệp thực tế (cập nhật DB).
+
+Q39. "Tại sao chia 10 model theo HỌC KỲ mà không theo NĂM hay LỚP?"
+A39. Vì mỗi học kỳ có một SỐ MÔN ĐÃ HỌC ổn định; SV cùng kỳ có cùng
+    feature space ⇒ model học chính xác hơn. Theo năm thì mỗi năm có
+    nhiều môn khác nhau (kỳ 1 vs kỳ 2). Theo lớp thì quá ít dữ liệu
+    cho mỗi model.
+
+Q40. "Có rủi ro privacy / GDPR không?"
+A40. Hệ thống lưu MSSV + điểm + lịch sử dự đoán trong DB nội bộ. Đã
+    có:
+    - Hash mật khẩu (werkzeug).
+    - Phân quyền (student/teacher/admin) tránh truy cập chéo
+      (app.py 1938, 1950).
+    - HTTPONLY cookies (app.py 30-31).
+    - Production yêu cầu HTTPS (app.py 38).
+    Khi triển khai thực tế cần thêm: chính sách lưu trữ tối đa,
+    quyền yêu cầu xóa dữ liệu.
+
+================================================================================
+HẾT FILE
+================================================================================

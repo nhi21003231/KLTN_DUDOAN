@@ -7,59 +7,11 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_users.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
 </head>
 <body>
 <div class="app-shell">
-    <aside class="app-sidebar" id="appSidebar">
-        <div class="sidebar-header">
-            <div class="sidebar-title">{{ _('CHỨC NĂNG') }}</div>
-            <button class="sidebar-toggle" type="button" id="sidebarToggle" aria-label="{{ _('Thu gọn/Mở rộng menu') }}">
-                <i class="fas fa-th"></i>
-            </button>
-        </div>
-        <a class="sidebar-link" href="/">
-            <i class="fas fa-home"></i>
-            <span class="sidebar-text">{{ _('Trang chủ') }}</span>
-        </a>
-        <a class="sidebar-link" href="/admin/scores">
-            <i class="fas fa-pen-to-square"></i>
-            <span class="sidebar-text">{{ _('Nhập/Cập nhật điểm') }}</span>
-        </a>
-        <div class="sidebar-group">
-            <button class="sidebar-link sidebar-dropdown-toggle active" type="button" aria-expanded="true" aria-controls="usersSubmenu" data-open-prefix="/admin/users">
-                <i class="fas fa-users-gear"></i>
-                <span class="sidebar-text">{{ _('Quản lý users') }}</span>
-                <i class="fas fa-chevron-down sidebar-chevron" aria-hidden="true"></i>
-            </button>
-            <div class="sidebar-sub" id="usersSubmenu" aria-label="{{ _('Chức năng quản lý users') }}">
-                <a class="sidebar-sublink" href="/admin/users?view=create" data-users-view="create">
-                    <i class="fas fa-user-plus"></i>
-                    <span class="sidebar-text">{{ _('Thêm user') }}</span>
-                </a>
-                <a class="sidebar-sublink" href="/admin/users?view=list" data-users-view="list">
-                    <i class="fas fa-list"></i>
-                    <span class="sidebar-text">{{ _('Danh sách users') }}</span>
-                </a>
-            </div>
-        </div>
-        <div class="sidebar-group">
-            <button class="sidebar-link sidebar-dropdown-toggle" type="button" aria-expanded="false" aria-controls="homeroomSubmenu" data-open-prefix="/admin/homeroom">
-                <i class="fas fa-chalkboard-user"></i>
-                <span class="sidebar-text">{{ _('Lớp chủ nhiệm') }}</span>
-                <i class="fas fa-chevron-down sidebar-chevron" aria-hidden="true"></i>
-            </button>
-            <div class="sidebar-sub" id="homeroomSubmenu" aria-label="{{ _('Chức năng lớp chủ nhiệm') }}">
-                <a class="sidebar-sublink" href="/admin/homeroom/manage">
-                    <i class="fas fa-list"></i>
-                    <span class="sidebar-text">{{ _('Quản lý lớp chủ nhiệm') }}</span>
-                </a>
-                <a class="sidebar-sublink" href="/admin/homeroom">
-                    <i class="fas fa-pen-to-square"></i>
-                    <span class="sidebar-text">{{ _('Cập nhật lớp chủ nhiệm') }}</span>
-                </a>
-            </div>
-        </div>
-    </aside>
+    {% with active='admin_users' %}{% include '_sidebar.html' %}{% endwith %}
 
     <div class="app-main">
         <nav class="navbar navbar-expand-lg navbar-light app-topbar">
@@ -136,13 +88,13 @@
             </form>
         </div>
         <div class="card-body">
-            <form method="post" class="row g-2">
+            <form method="post" class="row g-3">
                 <input type="hidden" name="action" value="create">
-                <div class="col-md-3">
+                <div class="col-md-4">
                     <label class="form-label">{{ _('Tài khoản') }}</label>
                     <input class="form-control" name="username" placeholder="{{ _('VD: Admin/gv001/21001234') }}" required>
                 </div>
-                <div class="col-md-3">
+                <div class="col-md-4">
                     <label class="form-label">{{ _('Mật khẩu') }}</label>
                     <div class="pw-field">
                         <input class="form-control" id="create_user_password" name="password" type="password" placeholder="{{ _('Nhập mật khẩu') }}" required>
@@ -151,16 +103,13 @@
                         </button>
                     </div>
                 </div>
-                <div class="col-md-3">
+                <div class="col-md-4">
                     <label class="form-label" for="role_create">{{ _('Role') }}</label>
                     <select class="form-select" name="role" id="role_create">
                         <option value="student" selected>{{ _('Sinh viên') }} (student)</option>
                         <option value="teacher">{{ _('Giảng viên') }} (teacher)</option>
                         <option value="admin">Admin</option>
                     </select>
-                </div>
-                <div class="col-md-3 d-flex align-items-end">
-                    <button class="btn btn-success w-100" type="submit"><i class="fas fa-user-plus me-1"></i>{{ _('Tạo user') }}</button>
                 </div>
 
                 <div class="col-md-6 create-student-only">
@@ -225,9 +174,11 @@
                     <input class="form-control" name="nganh" placeholder="{{ _('VD: Hệ thống thông tin') }}" value="{{ _('Hệ thống Thông tin') }}" readonly>
                 </div>
 
-                <!-- <div class="col-12">
-                    <div class="muted small">Gợi ý: tạo sinh viên thì nhập họ tên để hiển thị đẹp ở trang điểm/dự đoán.</div>
-                </div> -->
+                <div class="col-12 d-flex justify-content-end mt-2">
+                    <button class="btn btn-primary" type="submit">
+                        <i class="fas fa-user-plus me-1"></i>{{ _('Tạo user') }}
+                    </button>
+                </div>
             </form>
         </div>
     </div>
@@ -245,10 +196,10 @@
                     <div class="col-auto">
                         <label class="form-label mb-1" for="role_filter">{{ _('Lọc theo quyền') }}</label>
                         <select class="form-select" id="role_filter" name="role">
-                            <option value="" {% if not role_filter %}selected{% endif %}>{{ _('Tất cả') }}</option>
-                            <option value="student" {% if role_filter == 'student' %}selected{% endif %}>student</option>
-                            <option value="teacher" {% if role_filter == 'teacher' %}selected{% endif %}>teacher</option>
-                            <option value="admin" {% if role_filter == 'admin' %}selected{% endif %}>admin</option>
+                            <option value="student" {% if role_filter == 'student' %}selected{% endif %}>{{ _('Sinh viên') }}</option>
+                            <option value="teacher" {% if role_filter == 'teacher' %}selected{% endif %}>{{ _('Giảng viên') }}</option>
+                            <option value="admin" {% if role_filter == 'admin' %}selected{% endif %}>Admin</option>
+                            <option value="all" {% if not role_filter %}selected{% endif %}>{{ _('Tất cả') }}</option>
                         </select>
                     </div>
                     <div class="col-auto">
@@ -260,7 +211,7 @@
 
                 <form method="get" class="ms-auto">
                     <input type="hidden" name="page" value="1">
-                    {% if role_filter %}<input type="hidden" name="role" value="{{ role_filter }}">{% endif %}
+                    <input type="hidden" name="role" value="{{ role_filter or 'all' }}">
                     <div class="input-group input-group-sm">
                         <input class="form-control" name="q" value="{{ q|default('') }}" placeholder="{{ _('Tìm tài khoản...') }}" autocomplete="off">
                         <button class="btn btn-outline-secondary" type="submit" title="{{ _('Tìm kiếm') }}">
@@ -274,7 +225,7 @@
                 <table class="table table-hover align-middle">
                     <thead>
                         <tr>
-                            <th>ID</th>
+                            <th style="width: 64px;">{{ _('STT') }}</th>
                             <th>{{ _('Tài khoản') }}</th>
                             <th>{{ _('Role') }}</th>
                             <th class="text-end">{{ _('Thao tác') }}</th>
@@ -283,7 +234,7 @@
                     <tbody>
                         {% for u in users %}
                             <tr>
-                                <td>{{ u.id }}</td>
+                                <td class="text-muted">{{ (page - 1) * page_size + loop.index }}</td>
                                 <td><strong>{{ u.username }}</strong></td>
                                 <td>
                                     {% set r = (u.role or '')|lower %}
@@ -324,6 +275,7 @@
             </div>
 
             {% if total_pages > 1 %}
+                {% set role_qs = role_filter or 'all' %}
                 <nav aria-label="User pagination">
                     {% set start_page = page - 2 %}
                     {% set end_page = page + 2 %}
@@ -331,27 +283,27 @@
                     {% if end_page > total_pages %}{% set end_page = total_pages %}{% endif %}
 
                     <div class="d-flex justify-content-end gap-1 flex-wrap">
-                        <a class="btn btn-outline-secondary btn-sm {% if page <= 1 %}disabled{% endif %}" href="/admin/users?page={{ page - 1 }}{% if role_filter %}&role={{ role_filter }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}">&laquo;</a>
+                        <a class="btn btn-outline-secondary btn-sm {% if page <= 1 %}disabled{% endif %}" href="/admin/users?page={{ page - 1 }}&role={{ role_qs }}{% if q %}&q={{ q|urlencode }}{% endif %}">&laquo;</a>
 
                         {% if start_page > 1 %}
-                            <a class="btn btn-outline-secondary btn-sm" href="/admin/users?page=1{% if role_filter %}&role={{ role_filter }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}">1</a>
+                            <a class="btn btn-outline-secondary btn-sm" href="/admin/users?page=1&role={{ role_qs }}{% if q %}&q={{ q|urlencode }}{% endif %}">1</a>
                             {% if start_page > 2 %}
                                 <span class="btn btn-outline-secondary btn-sm disabled">…</span>
                             {% endif %}
                         {% endif %}
 
                         {% for p in range(start_page, end_page + 1) %}
-                            <a class="btn btn-sm {% if p == page %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="/admin/users?page={{ p }}{% if role_filter %}&role={{ role_filter }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}">{{ p }}</a>
+                            <a class="btn btn-sm {% if p == page %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="/admin/users?page={{ p }}&role={{ role_qs }}{% if q %}&q={{ q|urlencode }}{% endif %}">{{ p }}</a>
                         {% endfor %}
 
                         {% if end_page < total_pages %}
                             {% if end_page < total_pages - 1 %}
                                 <span class="btn btn-outline-secondary btn-sm disabled">…</span>
                             {% endif %}
-                            <a class="btn btn-outline-secondary btn-sm" href="/admin/users?page={{ total_pages }}{% if role_filter %}&role={{ role_filter }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}">{{ total_pages }}</a>
+                            <a class="btn btn-outline-secondary btn-sm" href="/admin/users?page={{ total_pages }}&role={{ role_qs }}{% if q %}&q={{ q|urlencode }}{% endif %}">{{ total_pages }}</a>
                         {% endif %}
 
-                        <a class="btn btn-outline-secondary btn-sm {% if page >= total_pages %}disabled{% endif %}" href="/admin/users?page={{ page + 1 }}{% if role_filter %}&role={{ role_filter }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}">&raquo;</a>
+                        <a class="btn btn-outline-secondary btn-sm {% if page >= total_pages %}disabled{% endif %}" href="/admin/users?page={{ page + 1 }}&role={{ role_qs }}{% if q %}&q={{ q|urlencode }}{% endif %}">&raquo;</a>
                     </div>
                 </nav>
             {% endif %}
@@ -482,28 +434,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     })();
 
-    // Sidebar dropdowns
-    (function () {
-        const groups = document.querySelectorAll('.app-sidebar .sidebar-group');
-        const path = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
-
-        groups.forEach(function (group) {
-            const toggle = group.querySelector('.sidebar-dropdown-toggle');
-            if (!toggle) return;
-
-            function setOpen(isOpen) {
-                group.classList.toggle('open', !!isOpen);
-                toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-            }
-
-            const prefix = (toggle.getAttribute('data-open-prefix') || '').trim();
-            if (prefix && path.startsWith(prefix)) setOpen(true);
-
-            toggle.addEventListener('click', function () {
-                setOpen(!group.classList.contains('open'));
-            });
-        });
-    })();
+    // Sidebar dropdowns: handled by _sidebar.html partial.
 
     // Users page: show only selected section (create/list)
     (function () {
